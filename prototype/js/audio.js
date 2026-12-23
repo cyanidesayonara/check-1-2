@@ -1,6 +1,8 @@
 // Plays six stems in step, so a cable that is out is an instrument that is gone.
 import { SR, STEMS, OTHERS, SECTIONS, SONG_LEN, BPM, render, checkOneTwo } from './song.js';
-const GAIN = { drums: 0.95, bass: 0.95, guitar: 1.5, keys: 0.85, vocals: 0.9, other: 1.1 };
+// Keys and OTHER sit louder than a record would have them: a part nobody can hear cannot be missed.
+const GAIN = { drums: 0.85, bass: 0.9, guitar: 1.6, keys: 1.25, vocals: 0.85 }, OTHER = { accordion: 2.1, harmonica: 1.6, theremin: 1.3, keytar: 1.9 };
+const DULL = { drums: 240, guitar: 380, other: 380 };
 
 export class Sound {
   constructor() { this.muted = false; this.raw = {}; this.buf = {}; this.progress = 0; this.song = null; this.src = []; this.alive = {}; this.playing = false; this.other = 'accordion'; }
@@ -10,8 +12,8 @@ export class Sound {
     let src = globalThis.SONG_SOURCE; try { src ??= await (await fetch(new URL('./song.js', import.meta.url))).text(); } catch {}
     const slow = async n => { const g = render(n); for (;;) { const t = performance.now(); let r; do { r = g.next(); } while (!r.done && performance.now() - t < 5); if (r.done) return done(n, r.value); await new Promise(f => setTimeout(f, 4)); } };
     const todo = ['guitar', 'keys', 'drums', 'bass', 'vocals', 'other:' + this.other], lanes = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1)); let url = null;
-    if (src) try { url = URL.createObjectURL(new Blob([src + '\n;onmessage=e=>{const g=render(e.data);let r;while(!(r=g.next()).done);postMessage(r.value,[r.value.buffer])}'], { type: 'text/javascript' })); } catch {}
-    const lane = async () => { let w = null; if (url) try { w = new Worker(url, { type: 'module' }); } catch {} for (let n; (n = todo.shift());) { let d = null; if (w) d = await new Promise(f => { w.onmessage = e => f(e.data); w.onerror = e => { e.preventDefault?.(); f(null); }; w.postMessage(n); }); if (d) done(n, d); else { w = null; await slow(n); } } w?.terminate(); };
+    if (src) try { url = URL.createObjectURL(new Blob([src.replace(/^export /gm, '') + '\n;onmessage=e=>{const g=render(e.data);let r;while(!(r=g.next()).done);postMessage(r.value,[r.value.buffer])}'], { type: 'text/javascript' })); } catch {}
+    const lane = async () => { let w = null; if (url) try { w = new Worker(url); } catch {} for (let n; (n = todo.shift());) { let d = null; if (w) d = await new Promise(f => { w.onmessage = e => f(e.data); w.onerror = e => { e.preventDefault?.(); f(null); }; w.postMessage(n); }); if (d) done(n, d); else { w = null; await slow(n); } } w?.terminate(); };
     await Promise.all(Array.from({ length: lanes }, lane)); this.ready = true; if (!this.song) this.song = this.ownSong();
   }
   // OTHER has opened a different case.
@@ -32,6 +34,7 @@ export class Sound {
     const song = { name: 'your song', len, custom: true, ...analyse(raw, sr, len), level: this.levels(raw, sr) }; this.buf = got; this.custom = true; this.song = song; return { song, names: Object.keys(got), home, bad, hint };
   }
   ownAgain() { this.custom = false; this.buf = {}; this.song = this.ready ? this.ownSong() : null; }
+  level(n) { return n === 'other' ? OTHER[this.other] : GAIN[n]; }
   has(n) { return this.custom ? !!this.buf[n] : true; }
   active(n, t) { const l = this.song.level[n]; return l ? Math.max(l[Math.floor(t * 4)] || 0, l[Math.floor(t * 4) + 1] || 0) > 0.09 : false; }
   loud(t) { let s = 0, k = 0; for (const n in this.song.level) { s += this.song.level[n][Math.floor(t * 4)] || 0; k++; } return k ? s / k : 0; }
@@ -52,15 +55,26 @@ export class Sound {
   buffer(n) { if (this.buf[n]) return this.buf[n]; const r = this.raw[n]; if (!r || !this.ctx) return null; const b = this.ctx.createBuffer(1, r.length, SR); b.copyToChannel(r, 0); return (this.buf[n] = b); }
   play(at = 0, delay = 0) {
     this.stop(); const c = this.ctx; if (!c || !this.song) return; this.t0 = c.currentTime + delay + 0.05 - at; this.gains = {};
-    const add = (key, b, v) => { const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; g.gain.value = this.alive[key] === false ? 0 : v; s.connect(g); g.connect(this.band); s.start(this.t0 + at, at); this.src.push(s); if (this.gains[key]) return; this.gains[key] = { g: g.gain, v }; };
-    if (this.custom) { for (const n in this.buf) if (this.buf[n].duration) add(n, this.buf[n], 0.9); } else for (const n of STEMS) add(n, this.buffer(n), GAIN[n]);
+    const add = (key, b, v) => { const s = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter(), k = c.createGain(), n = c.createGain(), p = c.createStereoPanner(); s.buffer = b; g.gain.value = this.alive[key] === false ? 0 : v; f.type = 'lowpass'; f.frequency.value = 20000; p.pan.value = this.pan?.[key] || 0; s.connect(g).connect(f).connect(k).connect(n).connect(p).connect(this.band); s.start(this.t0 + at, at); this.src.push(s); this.gains[key] = { g: g.gain, v, f: f.frequency, k: k.gain, n: n.gain, next: 0 }; };
+    if (this.custom) { for (const n in this.buf) if (this.buf[n].duration) add(n, this.buf[n], 0.9); } else for (const n of STEMS) add(n, this.buffer(n), this.level(n));
     this.playing = true;
   }
   stop() { this.src.forEach(s => { try { s.stop(); } catch {} }); this.src = []; this.playing = false; }
   time() { return this.playing && this.ctx.state === 'running' ? this.ctx.currentTime - this.t0 : null; }
   live(n, on) { if (this.alive[n] === on) return; this.alive[n] = on; const g = this.gains?.[n]; if (g && this.playing) g.g.setTargetAtTime(on ? g.v : 0, this.ctx.currentTime, on ? 0.012 : 0.006); }
-  // In the wings the show is a rumour heard through a curtain.
-  wings(k) { if (this.ctx) this.muffle.frequency.setTargetAtTime(k ? 3800 : 20000, this.ctx.currentTime, 0.12); }
+  // A fault you can only hear. null is well, 'cut' is silent, 'dull' is under a blanket, 'crackle' is a bad jack.
+  health(n, how) {
+    this.live(n, how !== 'cut'); const g = this.gains?.[n]; if (!g || !this.playing) return; const t = this.ctx.currentTime;
+    if (g.how !== how) { g.how = how; g.f.setTargetAtTime(how === 'dull' ? DULL[n] || 400 : 20000, t, 0.03); g.k.cancelScheduledValues(t); g.k.setTargetAtTime(1, t, 0.01); g.next = t; }
+    if (how === 'crackle') while (g.next < t + 0.2) { const off = 0.03 + Math.random() * 0.13, on = 0.03 + Math.random() * 0.16; g.next = Math.max(g.next, t); g.k.setValueAtTime(0.04, g.next); g.k.setValueAtTime(1.15, g.next + off); g.next += off + on; }
+  }
+  // Walk up to an amp and you hear more of it. Everybody else steps back a little.
+  near(x, z, onStage, items) {
+    if (!this.playing || !this.ctx) return; const t = this.ctx.currentTime, by = {}; let top = 0; for (const n in this.gains) { const i = items[n]; by[n] = onStage ? Math.max(0, 1 - Math.hypot(i.x - x, i.z - z) / 3) : 0; top = Math.max(top, by[n]); }
+    for (const n in by) this.gains[n].n.setTargetAtTime(1 + by[n] * 1.3 - (top - by[n]) * 0.35, t, 0.12);
+  }
+  // In the wings the show is a rumour heard through a curtain, but every part of it is there.
+  wings(k) { if (this.ctx) this.muffle.frequency.setTargetAtTime(k ? 6500 : 20000, this.ctx.currentTime, 0.12); }
   fadeOut(s = 1.5) { if (this.ctx && this.gains) for (const n in this.gains) this.gains[n].g.setTargetAtTime(0, this.ctx.currentTime, s / 3); }
   hold(on) { this.held = on; if (this.ctx) on ? this.ctx.suspend().catch(() => {}) : this.ctx.resume().catch(() => {}); }
   mute(m) { this.muted = m; if (this.ctx) this.out.gain.value = m ? 0 : 0.8; }
@@ -85,8 +99,8 @@ export class Sound {
   tap() { this.tone(130, 0.05, 'sine', 0.3, 70); }
   bell() { this.tone(1320, 0.5, 'sine', 0.16, 1316); this.tone(2640, 0.3, 'sine', 0.05, 2630); }
   sticks(when) { this.hiss(0.03, 2300, 0.8, 'bandpass', when); this.tone(1700, 0.03, 'square', 0.08, 1500, when); }
-  clip(n) { // soundcheck: one bar of the real part
-    const c = this.ctx, b = this.buffer(n); if (!c || !b) return; const at = this.custom ? this.firstLoud(n) : { drums: 14.55, bass: 7.27, guitar: 7.27, keys: 29.1, other: 30.92 }[n]; const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; g.gain.setValueAtTime(this.custom ? 0.8 : GAIN[n], c.currentTime); g.gain.setTargetAtTime(0, c.currentTime + 1.3, 0.1); s.connect(g); g.connect(this.band); s.start(0, at, 1.9); }
+  clip(n, secs = 1.3) { // soundcheck: one bar of the real part
+    const c = this.ctx, b = this.buffer(n); if (!c || !b) return; const at = this.custom ? this.firstLoud(n) : { drums: 14.55, bass: 7.27, guitar: 7.27, keys: 29.1, other: 30.92 }[n]; const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; g.gain.setValueAtTime(this.custom ? 0.8 : this.level(n), c.currentTime); g.gain.setTargetAtTime(0, c.currentTime + secs, 0.05); s.connect(g); g.connect(this.band); s.start(0, at, secs + 0.5); }
   firstLoud(n) { const l = this.song.level[n]; const i = l ? l.findIndex(x => x > 0.45) : 0; return Math.max(0, i / 4); }
   oneTwo(own) { const c = this.ctx; if (!c) return; if (!own && this.custom && this.buf.vocals) return this.clip('vocals'); const d = checkOneTwo(), b = c.createBuffer(1, d.length, SR); b.copyToChannel(d, 0); const s = c.createBufferSource(); s.buffer = b; s.connect(this.band); s.start(); }
 }
