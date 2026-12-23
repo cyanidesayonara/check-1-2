@@ -13,3 +13,6 @@ Checks, each about a minute, with a pretend controller in a real browser:
 - `checks/faults.mjs`: each fault changes only its own track.
 - `checks/live.mjs`: the first half minute with real sound, served or packed.
 - `checks/look.mjs desktop` or `phone`: pictures into `out/`.
+- `checks/watch.mjs`: just watching, with real sound.
+
+The song in `song/` is made by `music/`: see `music/README.md`.

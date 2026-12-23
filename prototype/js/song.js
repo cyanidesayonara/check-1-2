@@ -1,7 +1,6 @@
-// "I Did It All Myself": an original song, played by six separate synthesised instruments.
-// Pure arithmetic, no Web Audio, so it can be rendered and checked outside a browser.
-export const SR = 44100, BPM = 132, STEP = 60 / BPM / 4, BAR = STEP * 16;
-const hz = m => 440 * 2 ** ((m - 69) / 12);
+// "I Did It All Myself": an original song, as words and notes. music/render.py plays them on recorded
+// instruments and writes prototype/song/*.mp3, which is what the game loads.
+export const BPM = 132, STEP = 60 / BPM / 4, BAR = STEP * 16;
 
 const FORM = [['Intro', 4], ['Verse', 8], ['Build', 4], ['Chorus', 8], ['Verse', 8], ['Build', 4], ['Chorus', 8], ['Solo', 8], ['Break', 4], ['Chorus', 8], ['End', 2]];
 let b0 = 0;
@@ -98,85 +97,6 @@ for (const s of SECTIONS) for (let i = 0; i < s.bars; i++) {
   S.forEach(([k, l, m]) => LEAD.push({ t: (s + k) * STEP, len: l * STEP, midi: Array.isArray(m) ? m[0] : m, to: Array.isArray(m) ? m[1] : m })); }
 export const PARTS = { drums: DRUMS, bass: BASS, guitar: GTR, lead: LEAD, keys: KEYS, other: OTHER, vocals: VOX, crowd: CROWD };
 
-// ---------- Synthesis ----------
-let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 1073741823.5 - 1;
-function biquad(type, f, q, gain = 0) { const w = 2 * Math.PI * f / SR, c = Math.cos(w), s = Math.sin(w), al = s / (2 * q), A = 10 ** (gain / 40); let b, a;
-  if (type === 'lp') { b = [(1 - c) / 2, 1 - c, (1 - c) / 2]; a = [1 + al, -2 * c, 1 - al]; } else if (type === 'hp') { b = [(1 + c) / 2, -(1 + c), (1 + c) / 2]; a = [1 + al, -2 * c, 1 - al]; } else if (type === 'bp') { b = [al, 0, -al]; a = [1 + al, -2 * c, 1 - al]; } else { b = [1 + al * A, -2 * c, 1 - al * A]; a = [1 + al / A, -2 * c, 1 - al / A]; }
-  const [b0, b1, b2, a1, a2] = [b[0], b[1], b[2], a[1], a[2]].map(x => x / a[0]); let x1 = 0, x2 = 0, y1 = 0, y2 = 0; return x => { const y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = x; y2 = y1; y1 = y; return y; }; }
-// A plucked string: noise going round a delay line until it gives up.
-function pluck(out, t, f, dur, amp, { bright = 0.5, sustain = 0.996, to = f, vib = 0 } = {}) {
-  const n0 = Math.round(t * SR), n = Math.min(out.length - n0, Math.round((dur + 0.03) * SR)), L = Math.ceil(SR / Math.min(f, to)) + 4, line = new Float32Array(L); let w = 0, lp = 0, last = 0;
-  const P = SR / f; let e = 0; for (let i = 0; i < P; i++) { e += (rnd() - e) * bright; line[i] = e; } let m = 0; for (let i = 0; i < P; i++) m += line[i]; m /= P; for (let i = 0; i < P; i++) line[i] -= m; w = Math.floor(P) + 1;
-  const rel = 0.02 * SR, body = dur * SR;
-  for (let i = 0; i < n; i++) { const x = i / body, ff = to === f && !vib ? f : f + (to - f) * Math.min(1, Math.max(0, x * 3 - 0.25)) + (vib && x > 0.45 ? Math.sin(i / SR * 36) * f * 0.007 * vib : 0), per = SR / ff - 0.5; let p = w - per; while (p < 0) p += L; const k = p | 0, fr = p - k, y = line[k % L] * (1 - fr) + line[(k + 1) % L] * fr; lp = (y + last) * 0.5; last = y; line[w % L] = lp * sustain; w = (w + 1) % L; out[n0 + i] += y * amp * (i > body ? Math.max(0, 1 - (i - body) / rel) : 1); }
-}
-function* amp(x, { drive, hp = 90, lp = 4600, mid = 3, level }) { const a = biquad('hp', hp, 0.7), p = biquad('pk', 900, 0.8, mid), l1 = biquad('lp', lp, 0.8), l2 = biquad('lp', lp * 1.1, 0.7), dc = biquad('hp', 60, 0.7); let prev = 0; for (let i = 0; i < x.length; i++) { const v = a(x[i]) * drive, m = (v + prev) / 2; prev = v; const y = (Math.tanh(v + 0.12) + Math.tanh(m + 0.12)) / 2; x[i] = l2(l1(p(dc(y)))) * level; if (i % 60000 === 0) yield; } }
-
-function* drums(o) {
-  const hits = { kk(n, a) { let ph = 0; for (let i = 0; i < 0.32 * SR; i++) { const t = i / SR; ph += (46 + 130 * Math.exp(-t * 38)) / SR; const v = Math.sin(ph * 6.283) * Math.exp(-t * 11) + (i < 180 ? rnd() * 0.35 * (1 - i / 180) : 0); add(n + i, Math.tanh(v * 1.8) * 0.75 * a); } },
-    sn(n, a) { const bp = biquad('bp', 1900, 0.5), h = biquad('hp', 260, 0.7); let ph = 0; for (let i = 0; i < 0.3 * SR; i++) { const t = i / SR; ph += (188 + 90 * Math.exp(-t * 60)) / SR; const z = rnd(); add(n + i, (Math.tanh((Math.sin(ph * 6.283) * Math.exp(-t * 22) * 0.9 + h(bp(z) * 1.9 + z * 0.25) * Math.exp(-t * 15)) * 1.6)) * 0.62 * a); } },
-    cl(n, a) { const bp = biquad('bp', 1300, 1.4); for (let i = 0; i < 0.2 * SR; i++) { const t = i / SR, e = [0, 0.011, 0.023].reduce((s, d) => s + (t > d ? Math.exp(-(t - d) * 110) : 0), 0) + Math.exp(-t * 24) * 0.35; add(n + i, bp(rnd()) * e * 1.3 * a); } },
-    hh(n, a) { metal(n, a * 0.23, 0.06, 7600); }, oh(n, a) { metal(n, a * 0.26, 0.34, 6400); }, rd(n, a) { metal(n, a * 0.22, 0.5, 5200); }, cr(n, a) { metal(n, a * 0.42, 1.7, 3600); },
-    t1(n, a) { tom(n, a, 165); }, t2(n, a) { tom(n, a, 122); }, t3(n, a) { tom(n, a, 88); } };
-  const add = (i, v) => { if (i < o.length) o[i] += v; };
-  const tom = (n, a, f) => { let ph = 0; for (let i = 0; i < 0.34 * SR; i++) { const t = i / SR; ph += f * (1 + 0.7 * Math.exp(-t * 26)) / SR; add(n + i, Math.tanh((Math.sin(ph * 6.283) * Math.exp(-t * 10) + rnd() * 0.18 * Math.exp(-t * 50)) * 1.5) * 0.6 * a); } };
-  const metal = (n, a, dur, cut) => { const h = biquad('hp', cut, 0.8), R = [1, 1.342, 1.531, 1.932, 2.506, 2.79]; for (let i = 0; i < dur * 2.2 * SR; i++) { const t = i / SR; let s = 0; for (const r of R) s += (((t * 523 * r) % 1) < 0.5 ? 1 : -1); add(n + i, h(s * 0.13 + rnd() * 0.75) * Math.exp(-t * 4.2 / dur) * a); } };
-  let k = 0; for (const h of DRUMS) { hits[h.d](Math.round((h.t + Math.abs(rnd()) * 0.003) * SR), h.a * (0.94 + Math.abs(rnd()) * 0.08)); if (++k % 6 === 0) yield; }
-}
-function* bass(o) { let k = 0; for (const n of BASS) { pluck(o, n.t, hz(n.midi), n.len, 0.9 * n.a, { bright: 0.42, sustain: 0.9985 }); const n0 = Math.round(n.t * SR), L = Math.round(n.len * SR), f = hz(n.midi); for (let i = 0; i < L && n0 + i < o.length; i++) o[n0 + i] += Math.sin(i / SR * f * 6.283) * 0.32 * n.a * Math.min(1, i / 200, (L - i) / 500); if (++k % 12 === 0) yield; } yield* amp(o, { drive: 1.7, hp: 30, lp: 1500, mid: 2, level: 0.62 }); }
-function* guitar(o) {
-  const lead = new Float32Array(o.length); let k = 0;
-  for (const n of GTR) { for (const [iv, a] of [[0, 1], [7, 0.8], [12, 0.65]]) pluck(o, n.t + iv * 0.0006, hz(n.midi + iv) * (1 + rnd() * 0.0012), n.len, 0.5 * a * n.a, n.mute ? { bright: 0.3, sustain: 0.93 } : { bright: 0.75, sustain: 0.9992 }); if (++k % 6 === 0) yield; }
-  yield* amp(o, { drive: 6.5, hp: 105, lp: 4300, mid: 4, level: 0.42 });
-  for (const n of LEAD) { pluck(lead, n.t, hz(n.midi), n.len * 1.04, 0.95, { bright: 0.8, sustain: 1, to: hz(n.to), vib: n.len > 0.4 ? 1 : 0 }); if (++k % 8 === 0) yield; }
-  yield* amp(lead, { drive: 9, hp: 260, lp: 3900, mid: 7, level: 0.5 }); const D = Math.round(STEP * 3 * SR); for (let i = 0; i < o.length; i++) { if (i >= D) lead[i] += lead[i - D] * 0.26; o[i] += lead[i]; if (i % 400000 === 0) yield; }
-}
-function* keys(o) { // A tired organ with a rotating speaker.
-  const draw = [[0.5, 0.35], [1, 1], [2, 0.7], [3, 0.45], [4, 0.3], [6, 0.12]]; let k = 0;
-  for (const n of KEYS) { const f = hz(n.midi), n0 = Math.round(n.t * SR), L = Math.round((n.len + 0.03) * SR); for (const [m, a] of draw) { const w = f * m * 6.28318 / SR; if (f * m > 9000) continue; let ph = Math.abs(rnd()) * 6; for (let i = 0; i < L && n0 + i < o.length; i++) { ph += w * (1 + 0.0022 * Math.sin((n0 + i) / SR * 41)); o[n0 + i] += Math.sin(ph) * a * 0.075 * n.a * Math.min(1, i / 260, (L - i) / 900) * (1 + 0.16 * Math.sin((n0 + i) / SR * 41 + 1)); } } if (++k % 4 === 0) yield; }
-  for (let i = 0; i < o.length; i++) o[i] = Math.tanh(o[i] * 1.9) * 0.5;
-}
 // Whatever came out of the case.
-export const OTHERS = {
-  accordion: { h: [1, 0.75, 0.6, 0.42, 0.32, 0.2, 0.14, 0.08], det: [0, 9, -7], vib: 0.001, rate: 30, glide: 0.02, att: 0.03 },
-  harmonica: { h: [1, 0.55, 0.75, 0.3, 0.35, 0.12, 0.1], det: [0], vib: 0.006, rate: 36, glide: 0.0012, att: 0.025, wah: 0.45, scoop: 0.94 },
-  theremin: { h: [1, 0.1, 0.03], det: [0], vib: 0.02, rate: 39, glide: 0.00022, att: 0.09 },
-  keytar: { h: [1, 0.5, 0.33, 0.25, 0.2, 0.16, 0.14, 0.12], det: [0, 12], vib: 0.007, rate: 34, glide: 0.0015, att: 0.008, scoop: 0.97 },
-};
-function* other(o, kind = 'accordion') {
-  const q = OTHERS[kind] || OTHERS.accordion, ph = q.det.map(() => 0), pe = 1.0; let cur = hz(OTHER[0].midi), k = 0;
-  OTHER.forEach((n, j) => { n.join = OTHER[j + 1] && OTHER[j + 1].t - n.t - n.len < 0.03; });
-  for (const n of OTHER) { const n0 = Math.round(n.t * SR), L = Math.round((n.len + 0.02) * SR), f = hz(n.midi); for (let i = 0; i < L && n0 + i < o.length; i++) { const t = i / SR; cur += (f * (q.scoop ? 1 - (1 - q.scoop) * Math.exp(-t * 14) : 1) - cur) * q.glide; const v = 1 + q.vib * Math.sin(t * q.rate) * Math.min(1, t * 4), env = Math.min(1, t / q.att, (L - i) / (0.025 * SR)) * (1 - (q.wah || 0) * (0.5 + 0.5 * Math.sin(t * q.rate + 1)) * Math.min(1, t * 3)); let y = 0; for (let d = 0; d < ph.length; d++) { ph[d] += cur * v * 2 ** (q.det[d] / 1200) / SR; const w = ph[d] * 6.28318; for (let h = 0; h < q.h.length; h++) y += Math.sin(w * (h + 1)) * q.h[h]; } o[n0 + i] += y / ph.length * 0.3 * env * n.a * pe; } if (++k % 3 === 0) yield; }
-}
-const VOW = { a: [730, 1090, 2440, 3400], i: [290, 2200, 2950, 3500], I: [400, 1920, 2550, 3450], e: [550, 1780, 2500, 3450], u: [320, 900, 2240, 3300], o: [560, 860, 2410, 3300], A: [680, 1660, 2430, 3400], V: [630, 1200, 2400, 3350], r: [480, 1330, 1720, 3200] };
-const GLIDE = { ai: ['a', 'I'], ei: ['e', 'i'], o: ['o', 'u'] };
-const CONS = { s: [6500, 0.1, 0.5, 0], f: [5200, 0.07, 0.25, 0], h: [1500, 0.06, 0.3, 0], t: [4200, 0.035, 0.6, 0.02], k: [2100, 0.035, 0.6, 0.02], p: [900, 0.025, 0.5, 0.02], d: [3300, 0.018, 0.35, 0.02], b: [600, 0.015, 0.3, 0.02], g: [1700, 0.02, 0.35, 0.02] };
-function* sing(o, notes, { level = 1, shift = 0, det = 0, grit = 0.5, size = 1 } = {}) {
-  let ph = Math.abs(rnd()), cur = hz(notes[0]?.midi + shift || 60), k = 0, F = [...VOW.a];
-  const st = [0, 0, 0, 0].map(() => [0, 0]), co = [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]], GA = [1, 0.75, 0.5, 0.3], BW = [90, 110, 160, 220];
-  notes.forEach((n, ix) => { n.next = notes[ix + 1]; });
-  for (const n of notes) {
-    const gap = n.next ? n.next.t - n.t - n.len : 1, L = Math.round((n.len + (gap < 0.02 ? 0 : 0.05)) * SR), n0 = Math.round(n.t * SR), target = hz(n.midi + shift) * 2 ** (det / 1200), path = GLIDE[n.v] || [n.v, n.v], c = CONS[n.c], soft = 'mnlrwy'.includes(n.c) && n.c, cb = c && biquad('bp', c[0], 1.1), hold = c ? c[3] : 0, tail = gap < 0.02 ? 0.012 : 0.05; let amp1 = 0, tilt = 0;
-    for (let i = 0; i < L && n0 + i < o.length; i++) {
-      const t = i / SR, x = i / L; cur += (target * (1 - 0.05 * Math.exp(-t * 26)) - cur) * 0.0016; const vib = n.len > 0.42 && t > 0.28 ? Math.sin(t * 34) * 0.0085 * Math.min(1, (t - 0.28) * 4) : 0, f = cur * (1 + vib + rnd() * 0.0016);
-      if (i % 48 === 0) { const from = VOW[path[0]], to = VOW[path[1]], g = Math.min(1, Math.max(0, x * 1.9 - 0.75)); for (let q = 0; q < 4; q++) { let tf = (from[q] + (to[q] - from[q]) * g) * size; if (soft && t < 0.07) tf = [280, 1100, 2300, 3300][q]; if (q === 0) tf = Math.max(tf, f * 1.02); F[q] += (tf - F[q]) * 0.09; const R = Math.exp(-Math.PI * BW[q] / SR); co[q][0] = 2 * R * Math.cos(6.28318 * F[q] / SR); co[q][1] = -R * R; co[q][2] = (1 - R) * 5.5; } }
-      ph += f / SR; if (ph >= 1) ph -= 1; const dt = f / SR; let saw = 2 * ph - 1; if (ph < dt) { const z = ph / dt; saw -= 2 * z - z * z - 1; } else if (ph > 1 - dt) { const z = (ph - 1) / dt; saw -= z * z + 2 * z + 1; }
-      tilt += (saw - tilt) * 0.32; const env = Math.min(1, Math.max(0, (t - hold) * (soft ? 22 : 55))) * Math.min(1, (L - i) / (tail * SR)) * (soft && t < 0.06 ? 0.55 : 1); amp1 += (env - amp1) * 0.02;
-      const src = (tilt * (1 + grit * 0.25 * Math.sin(ph * 3.1416)) + rnd() * 0.07) * amp1; let y = 0; for (let q = 0; q < 4; q++) { const s = st[q], v = src * co[q][2] + co[q][0] * s[0] + co[q][1] * s[1]; s[1] = s[0]; s[0] = v; y += v * GA[q] * (q % 2 ? -1 : 1); }
-      if (c) { const ct = t; if (ct < c[1] * 1.6) y += cb(rnd()) * c[2] * 1.3 * Math.min(1, ct * 90) * Math.max(0, 1 - ct / (c[1] * 1.6)); }
-      o[n0 + i] += Math.tanh(y * (0.9 + grit)) * 0.5 * level;
-    }
-    if (++k % 3 === 0) yield;
-  }
-}
-function* vocals(o) {
-  yield* sing(o, VOX, { level: 1 }); const ch = VOX.filter(n => n.sec === 'Chorus');
-  // He sings his own backing vocals too. Of course he does.
-  const third = m => ({ 67: 72, 72: 76, 76: 79, 74: 79, 79: 84, 71: 74, 69: 72, 77: 81 }[m] ?? m + 4); yield* sing(o, ch.map(n => ({ ...n, midi: third(n.midi) - 12 })), { level: 0.42, det: 7, size: 1.05 }); yield* sing(o, ch, { level: 0.3, det: -11, size: 0.96 });
-  for (const [s, d, z] of [[0, 9, 1.1], [-12, -14, 0.9], [0, -21, 0.97], [-12, 16, 1.03]]) yield* sing(o, CROWD, { level: 0.42, shift: s, det: d, size: z, grit: 0.9 });
-}
-const MAKE = { drums, bass, guitar, keys, vocals, other }, PEAK = { drums: 0.8, bass: 0.5, guitar: 0.42, keys: 0.3, vocals: 0.55, other: 0.22 };
-export const STEMS = Object.keys(MAKE);
-export function* render(full, secs = SONG_LEN) { const [name, kind] = full.split(':'), o = new Float32Array(Math.ceil(secs * SR)); seed = 7 + name.length * 131; yield* MAKE[name](o, kind); let p = 0; for (let i = 0; i < o.length; i++) p = Math.max(p, Math.abs(o[i])); const g = PEAK[name] / (p || 1); for (let i = 0; i < o.length; i++) o[i] *= g; return o; }
-// "One, two." The only words the crew is allowed to say into the microphone.
-export function checkOneTwo() { const o = new Float32Array(SR * 1.3), g = sing(o, [{ t: 0.05, len: 0.32, midi: 50, v: 'V', c: 'w' }, { t: 0.62, len: 0.4, midi: 47, v: 'u', c: 't' }], { level: 0.9, grit: 0.2 }); while (!g.next().done); return o; }
+export const OTHERS = ['accordion', 'harmonica', 'theremin', 'keytar'];
+export const STEMS = ['drums', 'bass', 'guitar', 'keys', 'vocals', 'other'];

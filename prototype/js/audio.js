@@ -1,30 +1,27 @@
 // Plays six stems in step, so a cable that is out is an instrument that is gone.
-import { SR, STEMS, OTHERS, SECTIONS, SONG_LEN, BPM, render, checkOneTwo } from './song.js';
-// Keys and OTHER sit louder than a record would have them: a part nobody can hear cannot be missed.
-const GAIN = { drums: 0.85, bass: 0.9, guitar: 1.6, keys: 1.25, vocals: 0.85 }, OTHER = { accordion: 2.1, harmonica: 1.6, theremin: 1.3, keytar: 1.9 };
+import { STEMS, OTHERS, SECTIONS, SONG_LEN, BPM } from './song.js';
 const DULL = { drums: 240, guitar: 380, other: 380 };
 
 export class Sound {
   constructor() { this.muted = false; this.raw = {}; this.buf = {}; this.progress = 0; this.song = null; this.src = []; this.alive = {}; this.playing = false; this.other = 'accordion'; }
-  // The band rehearses in background threads while you read the title screen.
+  // The recordings, loaded while you read the title screen. Decoding needs no permission to make a sound.
+  async track(file) { const at = globalThis.SONG_FILES?.[file] || new URL(`../song/${file}.mp3`, import.meta.url), d = await (await fetch(at)).arrayBuffer(); return new OfflineAudioContext(1, 1, 44100).decodeAudioData(d); }
   async rehearse() {
-    const done = (n, d) => { n = n.split(':')[0]; this.raw[n] = d; this.progress = Object.keys(this.raw).length / STEMS.length; this.onProgress?.(this.progress); };
-    let src = globalThis.SONG_SOURCE; try { src ??= await (await fetch(new URL('./song.js', import.meta.url))).text(); } catch {}
-    const slow = async n => { const g = render(n); for (;;) { const t = performance.now(); let r; do { r = g.next(); } while (!r.done && performance.now() - t < 5); if (r.done) return done(n, r.value); await new Promise(f => setTimeout(f, 4)); } };
-    const todo = ['guitar', 'keys', 'drums', 'bass', 'vocals', 'other:' + this.other], lanes = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1)); let url = null;
-    if (src) try { url = URL.createObjectURL(new Blob([src.replace(/^export /gm, '') + '\n;onmessage=e=>{const g=render(e.data);let r;while(!(r=g.next()).done);postMessage(r.value,[r.value.buffer])}'], { type: 'text/javascript' })); } catch {}
-    const lane = async () => { let w = null; if (url) try { w = new Worker(url); } catch {} for (let n; (n = todo.shift());) { let d = null; if (w) d = await new Promise(f => { w.onmessage = e => f(e.data); w.onerror = e => { e.preventDefault?.(); f(null); }; w.postMessage(n); }); if (d) done(n, d); else { w = null; await slow(n); } } w?.terminate(); };
-    await Promise.all(Array.from({ length: lanes }, lane)); this.ready = true; if (!this.song) this.song = this.ownSong();
+    const todo = STEMS.map(n => [n, n === 'other' ? 'other-' + this.other : n]); let n = 0;
+    this.check = await this.track('one-two').catch(() => null);
+    const lane = async () => { for (let t; (t = todo.shift());) { const b = await this.track(t[1]); if (t[0] !== 'other' || t[1] === 'other-' + this.other) this.raw[t[0]] = b; this.onProgress?.(this.progress = ++n / STEMS.length); } };
+    await Promise.all([lane(), lane()]); this.ready = true; if (!this.raw.other) await this.fetchOther(this.other); if (!this.song) this.song = this.ownSong();
   }
   // OTHER has opened a different case.
-  async setOther(kind) { this.want = kind; if (this.other === kind || this.custom) { this.other = kind; return; } this.other = kind; if (!this.ready) return; const g = render('other:' + kind); for (;;) { const t = performance.now(); let r; do { r = g.next(); } while (!r.done && performance.now() - t < 7); if (this.other !== kind) return; if (r.done) { this.raw.other = r.value; if (!this.custom) { delete this.buf.other; this.song = this.ownSong(); } return; } await new Promise(f => setTimeout(f, 4)); } }
-  ownSong() { return { name: null, len: SONG_LEN, bpm: BPM, phase: 0, sections: SECTIONS.map(s => ({ name: s.name, t: s.t, end: s.end })), moments: SECTIONS.filter(s => /Chorus|Solo|Break/.test(s.name)).map(s => ({ t: s.t, name: s.name })), level: this.levels(this.raw, SR) }; }
+  async setOther(kind) { const same = this.other === kind; this.other = kind; if (!same && this.ready) await this.fetchOther(kind).catch(() => {}); }
+  async fetchOther(kind) { const b = await this.track('other-' + kind); if (this.other !== kind) return; this.raw.other = b; if (!this.custom && this.ready) this.song = this.ownSong(); }
+  ownSong() { return { name: null, len: SONG_LEN, bpm: BPM, phase: 0, sections: SECTIONS.map(s => ({ name: s.name, t: s.t, end: s.end })), moments: SECTIONS.filter(s => /Chorus|Solo|Break/.test(s.name)).map(s => ({ t: s.t, name: s.name })), level: this.levels(Object.fromEntries(Object.entries(this.raw).map(([n, b]) => [n, b.getChannelData(0)])), 44100) }; }
   levels(raw, sr) { const out = {}; for (const n in raw) { const d = raw[n], w = Math.round(sr / 4), a = new Float32Array(Math.ceil(d.length / w)); let mx = 0; for (let i = 0; i < a.length; i++) { let s = 0; for (let k = i * w, e = Math.min(d.length, k + w); k < e; k += 7) s += d[k] * d[k]; a[i] = Math.sqrt(s / (w / 7)); mx = Math.max(mx, a[i]); } for (let i = 0; i < a.length; i++) a[i] /= mx || 1; out[n] = a; } return out; }
 
   // ---------- Your own stems ----------
   async load(files) {
     this.start(); const kind = s => /vox|voc|sing/.test(s) && !/no.?voc|instrumental/.test(s) ? 'vocals' : /drum|perc/.test(s) ? 'drums' : /bass/.test(s) && !/bassoon/.test(s) ? 'bass' : /guit|gtr/.test(s) ? 'guitar' : /accord|harmonica|mouth|theremin|keytar|sax|violin|fiddle|flute|brass|horn|trumpet|string|other|rest|inst|no.?voc|else/.test(s) ? 'other' : /pian|key|organ|synth/.test(s) ? 'keys' : null;
-    const got = {}, bad = []; let hint = null; for (const f of files) { const s = f.name.toLowerCase(), k = kind(s); if (!k || got[k]) { bad.push(f.name); continue; } try { got[k] = await this.ctx.decodeAudioData(await f.arrayBuffer()); if (k === 'other') hint = Object.keys(OTHERS).find(x => s.includes(x)); } catch { bad.push(f.name); } }
+    const got = {}, bad = []; let hint = null; for (const f of files) { const s = f.name.toLowerCase(), k = kind(s); if (!k || got[k]) { bad.push(f.name); continue; } try { got[k] = await this.ctx.decodeAudioData(await f.arrayBuffer()); if (k === 'other') hint = OTHERS.find(x => s.includes(x)); } catch { bad.push(f.name); } }
     if (Object.keys(got).length < 2) throw new Error('I need at least two files, with names like vocals, drums, bass, guitar, piano or other.');
     const mono = b => { const o = new Float32Array(b.getChannelData(0)); if (b.numberOfChannels > 1) { const r = b.getChannelData(1); for (let i = 0; i < o.length; i++) o[i] = (o[i] + r[i]) / 2; } return o; };
     const sr = this.ctx.sampleRate, raw = {}, top = {}; for (const n in got) { const d = raw[n] = mono(got[n]), w = sr >> 2; top[n] = 0; for (let i = 0; i + w <= d.length; i += w) { let s = 0; for (let k = i; k < i + w; k += 7) s += d[k] * d[k]; top[n] = Math.max(top[n], Math.sqrt(s / (w / 7))); } }
@@ -34,7 +31,6 @@ export class Sound {
     const song = { name: 'your song', len, custom: true, ...analyse(raw, sr, len), level: this.levels(raw, sr) }; this.buf = got; this.custom = true; this.song = song; return { song, names: Object.keys(got), home, bad, hint };
   }
   ownAgain() { this.custom = false; this.buf = {}; this.song = this.ready ? this.ownSong() : null; }
-  level(n) { return n === 'other' ? OTHER[this.other] : GAIN[n]; }
   has(n) { return this.custom ? !!this.buf[n] : true; }
   active(n, t) { const l = this.song.level[n]; return l ? Math.max(l[Math.floor(t * 4)] || 0, l[Math.floor(t * 4) + 1] || 0) > 0.09 : false; }
   loud(t) { let s = 0, k = 0; for (const n in this.song.level) { s += this.song.level[n][Math.floor(t * 4)] || 0; k++; } return k ? s / k : 0; }
@@ -52,11 +48,11 @@ export class Sound {
     const o = c.createOscillator(), o2 = c.createOscillator(); this.hum = c.createGain(); this.hum.gain.value = 0; o.type = 'sawtooth'; o.frequency.value = 50; o2.type = 'square'; o2.frequency.value = 100.3; const hl = c.createBiquadFilter(); hl.type = 'lowpass'; hl.frequency.value = 700; o.connect(hl); o2.connect(hl); hl.connect(this.hum); this.hum.connect(this.out); o.start(); o2.start();
     const boo = this.booG = c.createGain(); boo.gain.value = 0; const bf = c.createBiquadFilter(); bf.type = 'bandpass'; bf.frequency.value = 380; bf.Q.value = 2.4; for (const f of [98, 107, 116, 131, 142]) { const q = c.createOscillator(); q.type = 'sawtooth'; q.frequency.value = f; q.connect(bf); q.start(); } bf.connect(boo); boo.connect(this.out);
   }
-  buffer(n) { if (this.buf[n]) return this.buf[n]; const r = this.raw[n]; if (!r || !this.ctx) return null; const b = this.ctx.createBuffer(1, r.length, SR); b.copyToChannel(r, 0); return (this.buf[n] = b); }
+  buffer(n) { return this.custom ? this.buf[n] : this.raw[n]; }
   play(at = 0, delay = 0) {
     this.stop(); const c = this.ctx; if (!c || !this.song) return; this.t0 = c.currentTime + delay + 0.05 - at; this.gains = {};
-    const add = (key, b, v) => { const s = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter(), k = c.createGain(), n = c.createGain(), p = c.createStereoPanner(); s.buffer = b; g.gain.value = this.alive[key] === false ? 0 : v; f.type = 'lowpass'; f.frequency.value = 20000; p.pan.value = this.pan?.[key] || 0; s.connect(g).connect(f).connect(k).connect(n).connect(p).connect(this.band); s.start(this.t0 + at, at); this.src.push(s); this.gains[key] = { g: g.gain, v, f: f.frequency, k: k.gain, n: n.gain, next: 0 }; };
-    if (this.custom) { for (const n in this.buf) if (this.buf[n].duration) add(n, this.buf[n], 0.9); } else for (const n of STEMS) add(n, this.buffer(n), this.level(n));
+    const add = (key, b, v) => { const s = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter(), k = c.createGain(), n = c.createGain(), p = c.createStereoPanner(); s.buffer = b; g.gain.value = this.alive[key] === false ? 0 : v; f.type = 'lowpass'; f.frequency.value = 20000; p.pan.value = this.pan?.[key] || 0; const m = c.createAnalyser(); m.fftSize = 1024; k.connect(m); s.connect(g).connect(f).connect(k).connect(n).connect(p).connect(this.band); s.start(this.t0 + at, at); this.src.push(s); this.gains[key] = { g: g.gain, v, f: f.frequency, k: k.gain, n: n.gain, next: 0, m, top: 0.05 }; };
+    if (this.custom) { for (const n in this.buf) if (this.buf[n].duration) add(n, this.buf[n], 0.9); } else for (const n of STEMS) add(n, this.buffer(n), 1);
     this.playing = true;
   }
   stop() { this.src.forEach(s => { try { s.stop(); } catch {} }); this.src = []; this.playing = false; }
@@ -67,6 +63,11 @@ export class Sound {
     this.live(n, how !== 'cut'); const g = this.gains?.[n]; if (!g || !this.playing) return; const t = this.ctx.currentTime;
     if (g.how !== how) { g.how = how; g.f.setTargetAtTime(how === 'dull' ? DULL[n] || 400 : 20000, t, 0.03); g.k.cancelScheduledValues(t); g.k.setTargetAtTime(1, t, 0.01); g.next = t; }
     if (how === 'crackle') while (g.next < t + 0.2) { const off = 0.03 + Math.random() * 0.13, on = 0.03 + Math.random() * 0.16; g.next = Math.max(g.next, t); g.k.setValueAtTime(0.04, g.next); g.k.setValueAtTime(1.15, g.next + off); g.next += off + on; }
+  }
+  // How hard this one is playing right now, 0 to 1, for the lights.
+  meter(n) {
+    const g = this.gains?.[n]; if (!g || !this.playing) return this.song && this.alive[n] !== false && this.active(n, 0) ? 0.5 : 0; const a = (this.wave ??= new Float32Array(1024)); g.m.getFloatTimeDomainData(a); let s = 0; for (const v of a) s += v * v;
+    s = Math.sqrt(s / 1024); g.top = Math.max(s, g.top * 0.9995, 0.02); return Math.min(1, s / g.top * 1.15);
   }
   // Walk up to an amp and you hear more of it. Everybody else steps back a little.
   near(x, z, onStage, items) {
@@ -100,9 +101,9 @@ export class Sound {
   bell() { this.tone(1320, 0.5, 'sine', 0.16, 1316); this.tone(2640, 0.3, 'sine', 0.05, 2630); }
   sticks(when) { this.hiss(0.03, 2300, 0.8, 'bandpass', when); this.tone(1700, 0.03, 'square', 0.08, 1500, when); }
   clip(n, secs = 1.3) { // soundcheck: one bar of the real part
-    const c = this.ctx, b = this.buffer(n); if (!c || !b) return; const at = this.custom ? this.firstLoud(n) : { drums: 14.55, bass: 7.27, guitar: 7.27, keys: 29.1, other: 30.92 }[n]; const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; g.gain.setValueAtTime(this.custom ? 0.8 : this.level(n), c.currentTime); g.gain.setTargetAtTime(0, c.currentTime + secs, 0.05); s.connect(g); g.connect(this.band); s.start(0, at, secs + 0.5); }
+    const c = this.ctx, b = this.buffer(n); if (!c || !b) return; const at = this.custom ? this.firstLoud(n) : { drums: 14.55, bass: 7.27, guitar: 7.27, keys: 29.1, other: 31.4 }[n]; const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; g.gain.setValueAtTime(this.custom ? 0.8 : 1, c.currentTime); g.gain.setTargetAtTime(0, c.currentTime + secs, 0.05); s.connect(g); g.connect(this.band); s.start(0, at, secs + 0.5); }
   firstLoud(n) { const l = this.song.level[n]; const i = l ? l.findIndex(x => x > 0.45) : 0; return Math.max(0, i / 4); }
-  oneTwo(own) { const c = this.ctx; if (!c) return; if (!own && this.custom && this.buf.vocals) return this.clip('vocals'); const d = checkOneTwo(), b = c.createBuffer(1, d.length, SR); b.copyToChannel(d, 0); const s = c.createBufferSource(); s.buffer = b; s.connect(this.band); s.start(); }
+  oneTwo(own) { const c = this.ctx; if (!c) return; if (!own && this.custom && this.buf.vocals) return this.clip('vocals'); if (!this.check) return; const s = c.createBufferSource(); s.buffer = this.check; s.connect(this.band); s.start(); }
 }
 
 // Finds the beat and the big moments in somebody else's song. Simple on purpose.
