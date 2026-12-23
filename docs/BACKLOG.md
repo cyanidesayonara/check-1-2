@@ -2,7 +2,7 @@
 
 One ordered list. Take the top item you can.
 
-1. **By ear or by eye.** The prototype with the desk hidden, faults you can only hear, and a singer who blames the wrong person. Santtu plays it. If finding a fault by ear is not fun, nothing below matters.
+1. **By ear or by eye.** The prototype with the desk hidden, faults you can only hear, and a singer who blames the wrong person. Built, waiting for Santtu to play it. If finding a fault by ear is not fun, nothing below matters.
 2. **One minute that looks and sounds right.** One small club in the real code: a recorded song, recorded effects, haze, beams and a crowd that fills the bottom of the picture, with the camera close enough to see faces. Measured for smoothness on a phone and a laptop.
 3. **Faults worth finding.** Different to hear and different to fix: a cable to chase, a jack to wiggle, an amp to thump, a mic stand to hold up while the singer sings into it.
 4. **Your own song.** Pick a Stemma folder, get that band. The reader is done and tested on made-up files (`src/audio/stems.ts`). The three silence limits need real exports in several styles.
