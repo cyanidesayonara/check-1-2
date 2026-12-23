@@ -1,0 +1,25 @@
+{
+  "name": "check-1-2",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "You are the roadie, not the star. Fix the show by ear.",
+  "scripts": {
+    "proto": "node prototype/serve.mjs",
+    "proto:build": "node prototype/build.mjs",
+    "types": "tsc --noEmit",
+    "test": "vitest run",
+    "rules": "node tools/check.mjs",
+    "check": "npm run types && npm run rules && npm run test"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.188.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  }
+}
