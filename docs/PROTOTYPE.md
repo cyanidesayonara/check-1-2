@@ -55,3 +55,42 @@ Checked by machine on 2026-12-23:
 - With a new mix the keys went from 25% to 59% and OTHER's accordion from 16% to about 34% on the measure above. The bass still needs headphones.
 
 Not checked: whether any of it is fun, how it sounds to a person, a real controller, a real phone, or songs from Stemma with real leakage between tracks.
+
+## Played by Santtu, 2026-12-23
+
+"Very fun, difficult also." The instruments could not be told apart, because they were all synthesized. The checks above had missed that: they ask whether a track is loud enough to be missed, not whether anyone could name it.
+
+## The song on recorded instruments
+
+`music/render.py` plays the same notes on recordings. `music/hear.py` adds the missing question: it plays each track alone to YAMNet, a model that names sounds. Its best guess before and after:
+
+| Track | Synthesized | Recorded |
+|---|---|---|
+| Drums | Drum machine | Percussion, drum kit |
+| Bass | Synthesizer | Bass guitar |
+| Guitar | Synthesizer | Plucked string, guitar, distortion |
+| Keys | Keyboard, organ | Keyboard, piano (unsure) |
+| Vocals | Synthesizer | Grunt, groan, speech |
+| Accordion | Ringtone | Accordion |
+| Harmonica | Violin | Harmonica |
+| Theremin | Theremin | Theremin, more surely |
+| Keytar | Air horn | Trumpet (it is a synthesizer) |
+
+How often a track would be missed, on the same measure as above:
+
+| Track | On headphones | On a phone's speaker |
+|---|---|---|
+| Vocals | 60% | 55% |
+| OTHER (accordion) | 54% | 54% |
+| Bass | 48% | 8% |
+| Drums | 47% | 21% |
+| Guitar | 31% | 27% |
+| Keys | 29% | 11% |
+
+The theremin scores 4%, because it is close to one pure tone and the measure wants two bands. Whether a person misses it is not known.
+
+`music/tune.py` compares the notes with the score. It found the lowest bass notes two thirds of a semitone sharp in the recordings, which is corrected.
+
+## Just watching
+
+The band plays, nothing breaks, the camera comes closer, every player has a lamp as bright as they are loud, and you can pull anybody's plug. `checks/watch.mjs` holds that a pulled plug silences that player only. It is there to find out whether Stemma wants a visualizer, and it works with a player's own tracks.

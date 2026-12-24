@@ -5,7 +5,7 @@ import { extname, join, normalize } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = fileURLToPath(new URL('.', import.meta.url)), three = join(root, '../node_modules/three/build');
-const TYPE = { '.html': 'text/html', '.js': 'text/javascript' };
+const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.mp3': 'audio/mpeg' };
 export function serve(port) {
   return http.createServer(async (q, r) => {
     const path = normalize(decodeURIComponent(q.url.split(/[?#]/)[0])).replace(/^(\.\.[/\\])+/, '');

@@ -15,12 +15,19 @@ What is settled, with the reason. To change one, propose it. Do not argue it aga
 4. **OTHER is called OTHER.** The solemnity is the joke.
 5. **Fake brands only.**
 
+6. **Shipped songs are played on recorded instruments.** 2026-12-23, after Santtu played the by-ear version: "It's hard to tell which instrument falls out because they all sound like MIDI crap." `music/` arranges the song on free recordings. Synthesis stays only where the real thing is electronic: the theremin.
+
 ## Open
+
+- **What this becomes.** Santtu, 2026-12-23: very fun, difficult, and not sure whether it is a full game, an Easter egg inside Stemma or almost a visualizer for it. A release on itch.io, CrazyGames or Steam stays possible. Until that is settled:
+  - Both are kept playable from one page: "Start the show" is the game, "Just watch the band" is the visualizer.
+  - They share the band, the stage, the sound and the song reader. Only the game knows about faults, ego and being seen.
+  - Nothing goes in that would tie it to Stemma or keep it out of a store.
 
 - **The name.** Looked up on 2026-12-23 in the US trademark register and on the web. The EU register could not be reached, so check it before committing to any of these.
   - *Check 1, 2*: no game found. US filings for the phrase are dead, apart from one live CHECK ONE, TWO for health education events. Very hard to search for, since every sound engineer on the internet says it.
   - *Who Unplugged Gary?*: nothing found anywhere. The easiest to own and to search for. Somebody has to be Gary.
   - *The Show Must Go Wrong*: taken by a card game on itch.io.
   - *It Worked in Soundcheck*: nothing found.
-- **The songs.** Who plays on the ones we ship.
+- **The songs.** Whether anybody records a part by hand. The recorded instruments may make that unnecessary.
 - **Where it is sold or given away**, if it is.
