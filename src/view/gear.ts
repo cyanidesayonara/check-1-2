@@ -63,6 +63,7 @@ export interface GearRig {
   group: THREE.Group;
   ledMat: THREE.MeshBasicMaterial;
   halo: THREE.Sprite;
+  tape: THREE.Group;
   top: number;
   lid?: THREE.Group;
   blades?: THREE.Group;
@@ -237,11 +238,21 @@ export function buildGearRig(kind: GearKind): GearRig {
     top = 1.15;
   }
 
+  const tapeMat = std(0xd8dde4, 0.36, { metalness: 0.25 });
+  const tape = new THREE.Group();
+  tape.visible = false;
+  for (const [rz, zOff] of [[0.22, 0.36], [-0.18, 0.56]] as const) {
+    const strip = box(0.72, 0.014, 0.11, tapeMat, 0, 0.015, zOff, false);
+    strip.rotation.y = rz;
+    tape.add(strip);
+  }
+  group.add(tape);
+
   const ledMat = new THREE.MeshBasicMaterial({ color: 0x3dff7a });
   const led = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), ledMat);
   led.position.set(...ledPos);
   const halo = glowSprite(0x3dff7a, 0.4, 0.65);
   halo.position.copy(led.position);
   (stand ?? group).add(led, halo);
-  return { group, ledMat, halo, top, lid, blades, stand };
+  return { group, ledMat, halo, tape, top, lid, blades, stand };
 }

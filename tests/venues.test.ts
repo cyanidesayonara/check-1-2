@@ -11,7 +11,7 @@ const IDLE: SimInput = { moveX: 0, moveY: 0, useDown: false, usePressed: false, 
 function runVenueWithGoodEars(venue: VenueId, seed: number): ShowState {
   const s = createShow(seed, undefined, venue);
   const rng = createRng(seed ^ 0x517cc1b7);
-  startGig(s, 'show');
+  startGig(s, 'show', { skipSetup: true });
   let faultSeenCount = 0;
   let waitT = 0;
   let guess: PlayerKind | null = null;

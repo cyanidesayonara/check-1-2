@@ -13,7 +13,7 @@ const IDLE: SimInput = { moveX: 0, moveY: 0, useDown: false, usePressed: false, 
 function playSeededShow(seed: number, accuracy: number, listenSeconds: number): ShowState {
   const s = createShow(seed);
   const rng = createRng(seed ^ 0x9e3779b9);
-  startGig(s, 'show');
+  startGig(s, 'show', { skipSetup: true });
   let faultSeenCount = 0;
   let waitT = 0;
   let guess: PlayerKind | null = null;
@@ -247,7 +247,7 @@ describe('pure show simulation', () => {
   it('requires distinct physical fixes for cut, crackle, dull and drooping mic faults', () => {
     const setupShow = () => {
       const s = createShow(505);
-      startGig(s, 'show');
+      startGig(s, 'show', { skipSetup: true });
       for (let i = 0; i < 60 * 14; i++) stepShow(s, IDLE, 1 / 60);
       for (const k of PLAYERS) { s.gear[k].fault = null; s.gear[k].diagnosed = false; s.gear[k].fixHits = 0; }
       s.dueFaultT = 999;

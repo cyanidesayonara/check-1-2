@@ -61,6 +61,7 @@ export interface FaultCandidateGear {
   placed: boolean;
   strip: number | null;
   fault: FaultSound | null;
+  taped?: boolean;
 }
 
 /** Picks the next fair audible fault, or null if nobody eligible will stay playing long enough. */
@@ -87,6 +88,9 @@ export function nextFault(opts: {
     const g = gear[k];
     return g.has && g.placed && g.strip !== null && g.fault === null && k !== last?.kind && staysAudible(k);
   });
+  // What you skipped taping during setup breaks first, unless every playing track is taped.
+  const untaped = candidates.filter((k) => !gear[k].taped);
+  if (untaped.length > 0) candidates = untaped;
   // Open the night on an unmistakable instrument when either is playing.
   if (past.length === 0 && candidates.some((k) => k === 'drums' || k === 'guitar')) {
     candidates = candidates.filter((k) => k === 'drums' || k === 'guitar');
@@ -97,8 +101,10 @@ export function nextFault(opts: {
   candidates = candidates.filter((k) => countOf(k) === fewest);
   const kind = pickOne(candidates, rng);
   const possible = FAULT_SOUNDS[kind];
-  const ways = possible.filter((s) => (past.length > 1 ? s !== last?.sound || possible.length < 2 : s === 'cut'));
-  return { kind, sound: pickOne(ways.length ? ways : possible, rng) };
+  const nonCut = gear[kind].taped ? possible.filter((s) => s !== 'cut') : possible;
+  const pool = nonCut.length > 0 ? nonCut : possible;
+  const ways = pool.filter((s) => (past.length > 1 ? s !== last?.sound || pool.length < 2 : s === 'cut' || Boolean(gear[kind].taped)));
+  return { kind, sound: pickOne(ways.length ? ways : pool, rng) };
 }
 
 /** Picks an innocent bandmate for the singer to accuse; never picks the broken track or the singer. */
