@@ -24,6 +24,64 @@ def start_server():
     return httpd, port
 
 
+# Every key a player might skip the intro with. Some of them also mean "start" or "reroll" on the title.
+SKIP_KEYS = ('Enter', 'Escape', 'KeyP', 'Space', 'KeyE', 'KeyR', 'Digit2', 'KeyQ')
+
+
+def check_intro_keys(page):
+    """Presses real keys: a skip lands on the title and does nothing else, and a held key does not skip."""
+    look = """() => JSON.stringify([clubDebug.state.mode, document.body.hasAttribute('data-intro'),
+      clubDebug.state.venue, clubDebug.state.cast.band.name])"""
+    problems = []
+    for key in SKIP_KEYS:
+        page.evaluate("""() => {
+          clubDebug.returnToTitle();
+          clubDebug.playIntro(1.0, false);
+          clubDebug.step(1 / 60);
+        }""")
+        before = json.loads(page.evaluate(look))
+        assert before[:2] == ['title', True], f'intro not playing before {key}: {before}'
+        page.keyboard.down(key)
+        page.evaluate('clubDebug.step(1 / 60);')
+        page.keyboard.down(key)  # A second down without an up is what auto-repeat sends.
+        page.evaluate('clubDebug.step(1 / 60);')
+        page.keyboard.up(key)
+        page.evaluate('clubDebug.step(1 / 60);')
+        after = json.loads(page.evaluate(look))
+        if after != ['title', False, *before[2:]]:
+            problems.append(f'skip with {key}: {before} became {after}')
+
+    # Hold the key that taps the mic for longer than the skip guard.
+    page.evaluate('clubDebug.returnToTitle(); clubDebug.startIntro(); clubDebug.step(1 / 60);')
+    page.keyboard.down('KeyE')
+    page.evaluate('for (let i = 0; i < 30; i++) clubDebug.step(1 / 60);')
+    page.keyboard.down('KeyE')
+    page.evaluate('clubDebug.step(1 / 60);')
+    if not json.loads(page.evaluate(look))[1]:
+        problems.append('holding the first key skipped the intro')
+    page.keyboard.up('KeyE')
+
+    # Replay has focus after it is used from the keyboard: holding Enter to skip must not press it again.
+    page.evaluate("""() => {
+      clubDebug.skipIntro();
+      clubDebug.step(1 / 60);
+      document.getElementById('replayIntroBtn').focus();
+    }""")
+    page.keyboard.press('Enter')
+    page.evaluate('for (let i = 0; i < 30; i++) clubDebug.step(1 / 60);')
+    if not json.loads(page.evaluate(look))[1]:
+        problems.append('Replay intro did not start from the keyboard')
+    for _ in range(3):
+        page.keyboard.down('Enter')
+        page.evaluate('clubDebug.step(1 / 60);')
+    page.keyboard.up('Enter')
+    page.evaluate('clubDebug.step(1 / 60);')
+    if json.loads(page.evaluate(look))[:2] != ['title', False]:
+        problems.append(f'holding Enter to skip a replay ended at {page.evaluate(look)}')
+    page.evaluate('clubDebug.returnToTitle(); clubDebug.skipIntro(); clubDebug.step(1 / 60);')
+    assert not problems, 'intro keys: ' + '; '.join(problems)
+
+
 def run_check(browser, url, label, viewport, touch=False):
     ctx = browser.new_context(viewport=viewport, has_touch=touch, is_mobile=touch)
     page = ctx.new_page()
@@ -35,17 +93,17 @@ def run_check(browser, url, label, viewport, touch=False):
     page.goto(url, wait_until='domcontentloaded')
     page.wait_for_function('Boolean(window.clubDebug && window.clubDebug.mixer.ready)', timeout=90000)
     page.evaluate('clubDebug.freeze(true);')
+    page.evaluate('clubDebug.startIntro(); clubDebug.step(1 / 60);')
+    page.screenshot(path=str(OUT / f'club_{label}_0intro_wait.png'))
+    page.evaluate('clubDebug.playIntro(0.55, false); clubDebug.step(1 / 60);')
+    page.screenshot(path=str(OUT / f'club_{label}_0intro_mic.png'))
+    page.evaluate('clubDebug.playIntro(2.75, false); clubDebug.step(1 / 60);')
+    page.screenshot(path=str(OUT / f'club_{label}_0intro_zoom.png'))
+    page.evaluate('clubDebug.skipIntro(); clubDebug.step(1 / 60);')
     if label == 'desktop':
-        page.evaluate('clubDebug.startIntro(); clubDebug.step(1 / 60);')
-        page.screenshot(path=str(OUT / f'club_{label}_0intro_wait.png'))
-        page.evaluate('clubDebug.playIntro(0.55, false); clubDebug.step(1 / 60);')
-        page.screenshot(path=str(OUT / f'club_{label}_0intro_mic.png'))
-        page.evaluate('clubDebug.playIntro(2.75, false); clubDebug.step(1 / 60);')
-        page.screenshot(path=str(OUT / f'club_{label}_0intro_zoom.png'))
-        page.evaluate('clubDebug.skipIntro(); clubDebug.step(1 / 60);')
-        print(f'[{label}] intro ok', flush=True)
-    else:
-        page.evaluate('clubDebug.step(1 / 60);')
+        check_intro_keys(page)
+        print(f'[{label}] intro keys ok', flush=True)
+    print(f'[{label}] intro ok', flush=True)
     page.screenshot(path=str(OUT / f'club_{label}_1title.png'))
     print(f'[{label}] title ok', flush=True)
 
