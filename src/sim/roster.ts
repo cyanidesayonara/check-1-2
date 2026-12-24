@@ -121,7 +121,7 @@ export interface PlayerProfile {
 
 export type MarkName =
   | 'forklift' | 'goose' | 'crumpet' | 'goblin' | 'thermometer' | 'fish' | 'invoice' | 'moth'
-  | 'colander' | 'eclipse' | 'tooth' | 'parking' | 'cardigan' | 'turnip' | 'bolt' | 'cathedral' | 'doorknob';
+  | 'colander' | 'eclipse' | 'tooth' | 'parking' | 'cardigan' | 'turnip' | 'bolt' | 'cathedral';
 
 export interface BandIdentity {
   words: readonly [string, string];
@@ -170,14 +170,13 @@ const RAW_BANDS: readonly (readonly [string, string, MarkName])[] = [
   ['Lukewarm', 'Fury', 'thermometer'], ['Chrome', 'Haddock', 'fish'], ['Badger', 'Invoice', 'invoice'], ['Moth', 'Lawyer', 'moth'],
   ['Midnight', 'Colander', 'colander'], ['Sausage', 'Eclipse', 'eclipse'], ['Leather', 'Dentist', 'tooth'], ['Wizard', 'Parking', 'parking'],
   ['Satan\u2019s', 'Cardigan', 'cardigan'], ['Electric', 'Turnip', 'turnip'], ['Thunder', 'Nan', 'bolt'], ['Damp', 'Cathedral', 'cathedral'],
-  ['Sponge', 'Doorknobs', 'doorknob'], // Santtu's idea; check or drop before a public release (docs/DECISIONS.md)
 ];
 
 export const BANDS: readonly BandIdentity[] = RAW_BANDS.map(([a, b, mark]) => ({
   words: [a, b],
   name: `${a} ${b}`,
   mark,
-  hand: /goblin|eclipse|tooth|turnip|doorknob/.test(mark),
+  hand: /goblin|eclipse|tooth|turnip/.test(mark),
 }));
 
 export const HIRED_SEATS = ['guitar', 'bass', 'drums', 'piano'] as const;
