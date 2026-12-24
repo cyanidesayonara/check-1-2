@@ -29,6 +29,16 @@ Allowed: made by Santtu, CC0, CC BY with the credit shown in the game, or bought
 | `sfx/roadie-check.mp3` | Arranged by `music/sfx.py` on Karoryfer *272 Merry Orks* (placeholder for recorded roadie voice) | CC0 | None required |
 | `sfx/squeak.mp3` | Synthesized by `music/sfx.py` (PA mic feedback ring) | Own / CC0 | None required |
 
+## Fonts
+
+Used on the stage and in the menus. Each license file sits beside its font, as the licenses ask.
+
+| File | From | License | Credit |
+|---|---|---|---|
+| `fonts/archivo.woff2`, `fonts/archivo-license.txt` | Archivo, Omnibus-Type, Fontsource 5.3.1 | SIL OFL 1.1 | None required in the game |
+| `fonts/new-rocker.woff2`, `fonts/new-rocker-license.txt` | New Rocker, Impallari Type, Fontsource 5.3.1 | SIL OFL 1.1 | None required in the game |
+| `fonts/permanent-marker.woff2`, `fonts/permanent-marker-license.txt` | Permanent Marker, Font Diner, Fontsource 5.3.1 | Apache 2.0 | None required in the game |
+
 ## The prototype's song
 
 `prototype/song/*.mp3` is an original song, arranged by `music/render.py` on recordings that `music/samples.py` fetches at fixed versions. The recordings themselves are not in this repo. All five libraries are CC0, so no credit is required.
@@ -50,7 +60,7 @@ The accordion is a harmonica played three reeds to a note, since both are free r
 |---|---|
 | three.js | MIT |
 
-The prototype loads three fonts from Google Fonts: Archivo, New Rocker and Permanent Marker. The game will carry its own copies, listed above.
+The prototype loads three fonts from Google Fonts: Archivo, New Rocker and Permanent Marker. The game carries its own copies, listed above.
 
 ## Leads for sound, not checked in full
 

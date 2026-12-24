@@ -2,8 +2,9 @@
 // Imports only src/sim; no three.js, no Web Audio (tools/check.mjs).
 
 import { FIX_LABEL, FOUND_LABEL } from '../sim/ears.ts';
-import { GEAR, KINDS, NAMES, PLAYERS, type GearKind, type PlayerKind } from '../sim/roster.ts';
+import { GEAR, KINDS, PLAYERS, type GearKind, type PlayerKind } from '../sim/roster.ts';
 import { STAGE_EDGE_X, trackHealth, tutorialBanner, type ShowState, type TourProgress, type VenueId } from '../sim/show.ts';
+import { renderReport } from './review.ts';
 import { renderTourBanner, renderTourStrip } from './tour.ts';
 
 export type InputDevice = 'pad' | 'keys' | 'touch';
@@ -79,7 +80,8 @@ export class ClubHud {
     };
 
     const ownBox = el('ownBox');
-    window.addEventListener('dragover', (e) => { e.preventDefault(); ownBox.classList.add('over'); });
+    el('ownToggle').onclick = () => this.showOwnBox(Boolean(ownBox.hidden));
+    window.addEventListener('dragover', (e) => { e.preventDefault(); this.showOwnBox(true); ownBox.classList.add('over'); });
     window.addEventListener('dragleave', () => ownBox.classList.remove('over'));
     window.addEventListener('drop', (e) => {
       e.preventDefault();
@@ -124,7 +126,7 @@ export class ClubHud {
       return;
     }
     setText(start, ready ? 'Start the show' : `Tuning up\u2026 ${Math.round(pct * 100)}%`);
-    setText(watch, ready ? 'Just watch the band' : 'Loading tracks\u2026');
+    setText(watch, ready ? 'Just watch' : 'Loading tracks\u2026');
   }
 
   setDevice(device: InputDevice, padConnected: boolean, canRumble: boolean, blocked: boolean): void {
@@ -140,19 +142,29 @@ export class ClubHud {
     setText(el('padState'), msg);
   }
 
+  private showOwnBox(open: boolean): void {
+    el('ownBox').hidden = !open;
+    el('ownToggle').setAttribute('aria-expanded', String(open));
+    if (open) el('ownBox').scrollIntoView({ block: 'nearest' });
+  }
+
   setCustomStatus(note: string, active: boolean): void {
+    this.showOwnBox(true);
     setText(el('ownNote'), note);
     el('ownResetBtn').hidden = !active;
   }
 
   syncBandCard(state: ShowState): void {
     setText(el('tonightName'), state.cast.band.name);
+    el('tonightName').classList.toggle('hand', state.cast.band.hand);
     setText(el('egoName'), state.cast.vocals.short);
     const list = el('tonightWho');
     list.replaceChildren(
       ...PLAYERS.filter((k) => state.gear[k].has).map((k) => {
         const item = document.createElement('i');
-        item.textContent = k === 'other' ? 'OTHER' : `${state.cast[k].name}, ${GEAR[k].short.toLowerCase()}`;
+        const part = document.createElement('small');
+        part.textContent = k === 'other' ? '' : GEAR[k].short.toLowerCase();
+        item.append(k === 'other' ? 'OTHER' : state.cast[k].name, ' ', part);
         return item;
       }),
     );
@@ -246,7 +258,7 @@ export class ClubHud {
 
     if (mode === 'review' && state.report && state.report !== this.lastReportRef) {
       this.lastReportRef = state.report;
-      this.renderReport(state.report);
+      renderReport(state.report);
     }
     if (mode === 'title' || mode === 'review') return;
 
@@ -366,30 +378,5 @@ export class ClubHud {
     }
     tipEl.hidden = !tip;
     setText(tipEl, tip);
-  }
-
-  private renderReport(rep: NonNullable<ShowState['report']>): void {
-    setText(el('paperTitle'), NAMES.paper);
-    setText(el('rSong'), rep.songLine);
-    setText(el('rHead'), rep.headline);
-    setText(el('rSub'), rep.subhead);
-    setText(el('rAlso'), rep.alsoLine);
-    setText(el('rStars'), rep.starsLine);
-    setText(el('rNote'), rep.note);
-    const slip = el('slip');
-    const rows = [...rep.slip, [rep.totalLabel, rep.totalValue] as const];
-    slip.replaceChildren(
-      ...rows.map(([label, val], idx) => {
-        const row = document.createElement('div');
-        if (idx === rows.length - 1) row.className = 'sum';
-        const dt = document.createElement('dt');
-        const dd = document.createElement('dd');
-        dt.textContent = label;
-        dd.textContent = val;
-        row.append(dt, dd);
-        return row;
-      }),
-    );
-    el<HTMLButtonElement>('againBtn').focus({ preventScroll: true });
   }
 }

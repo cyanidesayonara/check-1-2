@@ -7,7 +7,9 @@ import { animateBand } from './animate.ts';
 import { StageEffects } from './effects.ts';
 import { applyIntroCamera, sampleIntroVisuals, type IntroState, type IntroVisuals } from './intro.ts';
 import { RoadieRig, type PersonRig } from './person.ts';
+import { Quality } from './quality.ts';
 import { buildClubStage, type BuiltStage } from './stage.ts';
+import { buildReflections, RIM } from './surface.ts';
 import { VENUE_LOOKS } from './venues.ts';
 import { mountBand } from './wardrobe.ts';
 
@@ -19,6 +21,11 @@ const SECTION_LOOK: Record<string, readonly [number, number, number]> = {
 const STEM_TINT: Record<PlayerKind, number> = {
   vocals: 0xffe2a8, drums: 0xff5a2a, bass: 0x3a5cff, guitar: 0xff2f6e, piano: 0x20d6d0, other: 0x9a4cff,
 };
+// Set by eye against pictures of every venue: pale skin keeps its color in the brightest chorus.
+const EXPOSURE = 1.12;
+const KEY_POWER = 105;
+const MOVER_POWER = 95;
+const RIM_POWER = 0.85;
 const WHITE = new THREE.Color(0xffffff);
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -39,11 +46,8 @@ export class ClubView {
   private readonly projVec = new THREE.Vector3();
   private readonly endA = new THREE.Vector3();
   private readonly endB = new THREE.Vector3();
-  private readonly instMat = new THREE.Matrix4();
-  private readonly instScale = new THREE.Vector3();
-  private readonly instQuat = new THREE.Quaternion();
-  private readonly instPos = new THREE.Vector3();
   private readonly stemGlow: Record<PlayerKind, number> = { vocals: 0, drums: 0, bass: 0, guitar: 0, piano: 0, other: 0 };
+  private readonly quality = new Quality();
   private windSpeed = 0.7;
   private snapCamera = true;
   private readonly reducedMotion = window.matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -53,7 +57,8 @@ export class ClubView {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.18;
+    this.renderer.toneMappingExposure = EXPOSURE;
+    buildReflections(this.renderer);
 
     this.stage = buildClubStage(this.scene);
     this.lastVenue = initialState.venue;
@@ -70,8 +75,13 @@ export class ClubView {
 
   resize(): void {
     const mobile = window.innerWidth < 820;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? 1.6 : 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? 1.6 : 2) * this.quality.scale);
     this.renderer.setSize(window.innerWidth, window.innerHeight, false);
+  }
+
+  /** Real seconds since the last frame, before any clamping. */
+  noteFrame(dt: number): void {
+    if (this.quality.note(dt)) this.resize();
   }
 
   snap(): void {
@@ -232,11 +242,12 @@ export class ClubView {
     const power = (isSetup ? 0.22 : state.mode === 'doors' ? 0.38 : 1) * dark * powerBase;
     const introDark = Boolean(introVis && !introVis.bandVisible);
 
-    const baseHemi = isSetup ? 1.25 : state.mode === 'doors' ? 0.95 : state.venue === 'festival' ? 0.62 : 0.46;
+    const baseHemi = isSetup ? 1.25 : state.mode === 'doors' ? 0.95 : state.venue === 'festival' ? 0.62 : 0.52;
     this.stage.hemi.intensity = introVis ? 0.025 + introVis.revealProgress * (baseHemi - 0.025) : baseHemi;
     this.stage.backdropMat.color.setHex(introDark ? 0x0c0a12 : c2).multiplyScalar(introDark ? 1 : (0.52 + pulse * 0.48) * dark + 0.04);
     this.stage.crowdRim.color.setHex(introDark ? 0xd9c2a0 : c1);
-    this.stage.crowdRim.intensity = introDark ? 0.14 : (0.7 + pulse * 0.55) * dark;
+    this.stage.crowdRim.intensity = introDark ? 0.14 : (0.55 + pulse * 0.4) * dark;
+    RIM.value.setHex(introDark ? 0xffe2ac : c1).lerp(WHITE, 0.25).multiplyScalar(introDark ? 0.35 : RIM_POWER * (0.7 + pulse * 0.3) * Math.max(dark, 0.25));
     for (const wl of this.stage.wingLights) wl.intensity = introVis ? introVis.revealProgress * 15 : 15;
 
     if (introDark) {
@@ -246,7 +257,7 @@ export class ClubView {
       const starKind: PlayerKind = state.section === 'Solo' && state.gear.guitar.has ? 'guitar' : state.gear.vocals.has ? 'vocals' : 'drums';
       const star = state.band[starKind];
       this.stage.keyLight.target.position.lerp(this.projVec.set(star.x, 1.15, star.z), Math.min(1, dt * 4.5));
-      this.stage.keyLight.intensity = state.blackout ? 18 : 340;
+      this.stage.keyLight.intensity = state.blackout ? 6 : KEY_POWER;
     }
 
     this.stage.movers.forEach((m, idx) => {
@@ -280,7 +291,7 @@ export class ClubView {
       m.beam.aim(m.x, 0, m.z, power * 0.96, col, danger, pool.r);
       m.light.target.position.set(m.x, 0, m.z);
       m.light.color.setHex(danger ? 0xff4422 : col).lerp(WHITE, 0.42);
-      m.light.intensity = 225 * power;
+      m.light.intensity = MOVER_POWER * power;
     });
 
     if (introDark) {
@@ -313,32 +324,9 @@ export class ClubView {
   }
 
   private syncCrowd(state: ShowState, beat: number, introVis?: IntroVisuals): void {
-    const emptyRoom = state.mode === 'setup' || Boolean(introVis && !introVis.bandVisible);
-    this.stage.crowdBody.visible = !emptyRoom;
-    this.stage.crowdHead.visible = !emptyRoom;
-    this.stage.crowdArm.visible = !emptyRoom;
-    if (emptyRoom) return;
+    const empty = state.mode === 'setup' || Boolean(introVis && !introVis.bandVisible);
     const energy = state.mode === 'show' ? (state.ego / 100) * (1 - state.booLevel * 0.75) : 0.74;
-    const boo = state.booLevel;
-    this.stage.crowd.forEach((c, idx) => {
-      const bounce = Math.abs(Math.sin((beat + c.phase * 0.22) * Math.PI)) * (0.06 + 0.16 * energy);
-      const y = c.baseY + bounce;
-      this.instScale.setScalar(c.scale);
-      this.instPos.set(c.x, y, c.z);
-      this.stage.crowdBody.setMatrixAt(idx, this.instMat.compose(this.instPos, this.instQuat, this.instScale));
-
-      const headShake = boo > 0 ? Math.sin(state.t * 9 + idx) * 0.05 * boo : Math.sin(beat * 0.5 + idx) * 0.025;
-      this.instPos.set(c.x + headShake, y + 0.68 * c.scale, c.z);
-      this.stage.crowdHead.setMatrixAt(idx, this.instMat.compose(this.instPos, this.instQuat, this.instScale));
-
-      const armUp = c.armChance < (boo > 0 ? boo * 0.55 : Math.max(0.14, (energy - 0.3) * 0.85));
-      const armWave = armUp ? Math.sin(state.t * (boo > 0 ? 13 : 7) + idx * 1.7) * 0.09 : 0;
-      this.instPos.set(c.x + (idx % 2 ? 0.23 : -0.23), armUp ? y + 0.86 * c.scale + armWave : y - 0.1, c.z);
-      this.stage.crowdArm.setMatrixAt(idx, this.instMat.compose(this.instPos, this.instQuat, this.instScale));
-    });
-    this.stage.crowdBody.instanceMatrix.needsUpdate = true;
-    this.stage.crowdHead.instanceMatrix.needsUpdate = true;
-    this.stage.crowdArm.instanceMatrix.needsUpdate = true;
+    this.stage.crowd.sync(!empty, state.t, beat, energy, state.booLevel);
   }
 
   private syncCamera(state: ShowState, dt: number, intro?: IntroState): void {

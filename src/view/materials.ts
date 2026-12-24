@@ -1,6 +1,7 @@
 // Shared materials, procedural cellar textures and band logo painters for the 3D club.
 
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { BandIdentity, MarkName } from '../sim/roster.ts';
 
 export const DISPLAY_FONT = '"New Rocker", Impact, serif';
@@ -22,15 +23,22 @@ export const M = {
   tape: std(0xf2ecdc, 0.9),
 } as const;
 
+/** Boxes thinner than this keep square edges: nobody can see the difference and it is 25 times the triangles. */
+const ROUND_FROM = 0.05;
+
 export function box(w: number, h: number, d: number, mat: THREE.Material, x = 0, y = 0, z = 0, cast = true): THREE.Mesh {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  const thin = Math.min(w, h, d);
+  const geo = thin >= ROUND_FROM && Math.max(w, h, d) < 4
+    ? new RoundedBoxGeometry(w, h, d, Math.max(w, h, d) > 0.6 ? 2 : 1, Math.min(0.035, thin * 0.2))
+    : new THREE.BoxGeometry(w, h, d);
+  const m = new THREE.Mesh(geo, mat);
   m.position.set(x, y, z);
   m.castShadow = cast;
   m.receiveShadow = true;
   return m;
 }
 
-export function cyl(r1: number, r2: number, h: number, mat: THREE.Material, x = 0, y = 0, z = 0, segs = 14): THREE.Mesh {
+export function cyl(r1: number, r2: number, h: number, mat: THREE.Material, x = 0, y = 0, z = 0, segs = Math.max(r1, r2) < 0.03 ? 8 : 18): THREE.Mesh {
   const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, segs), mat);
   m.position.set(x, y, z);
   m.castShadow = true;
@@ -56,7 +64,7 @@ export function labelMesh(
   h: number,
   opts: { bg?: string; fg?: string; font?: string; basic?: boolean; px?: number } = {},
 ): THREE.Mesh {
-  const { bg = '#f2ecdc', fg = '#1a181d', font = HAND_FONT, basic = false, px = 90 } = opts;
+  const { bg = '#f2ecdc', fg = '#1a181d', font = HAND_FONT, basic = false, px = 200 } = opts;
   const map = makeTexture(Math.max(16, Math.round(w * px)), Math.max(16, Math.round(h * px)), (g, W, H) => {
     if (bg) { g.fillStyle = bg; g.fillRect(0, 0, W, H); }
     g.fillStyle = fg;

@@ -18,32 +18,36 @@
   </div>
 
   <section id="titleSheet">
-    <div>
-      <h1>Check 1, 2</h1>
-      <p class="lede"><b>Put headphones on.</b> One track in the band will cut out, crackle, go dull or droop. Listen, sneak on stage, fix the right amp, and vanish before the singer spots you.</p>
+    <div id="rack">
+      <h1><span>Check</span><span>1, 2</span></h1>
+      <p class="lede"><b>Put headphones on.</b> Something in the band will break. Find it by ear, fix it and get off the stage before the singer sees you.</p>
+      <div id="tonight">
+        <div>
+          <small>Tonight</small>
+          <b id="tonightName"></b>
+        </div>
+        <button id="rerollBtn">Different band<span class="pad"> (B)</span></button>
+        <div id="tonightWho"></div>
+      </div>
       <div id="tourBox">
         <div id="venues"></div>
         <p id="venueNote" role="status"></p>
-      </div>
-      <div id="tonight">
-        <div>
-          <b>Tonight: <span id="tonightName"></span></b>
-          <span id="tonightWho"></span>
-        </div>
-        <button id="rerollBtn">Different band<span class="pad"> (B)</span></button>
       </div>
       <div class="go">
         <button class="main" id="startBtn">Start the show</button>
         <button id="tutorialBtn">30s tutorial</button>
         <button id="watchBtn">Just watch</button>
-        <button data-setting="desk">Desk: off (by ear)</button>
       </div>
-      <div id="ownBox">
+      <div id="extras">
+        <button class="quiet" id="ownToggle" aria-expanded="false" aria-controls="ownBox">Play your own song</button>
+        <button class="quiet" data-setting="desk">Desk: off (by ear)</button>
+        <button class="quiet" id="replayIntroBtn">Replay intro</button>
+      </div>
+      <div id="ownBox" hidden>
         <div class="row">
-          <button id="ownBtn">Use your own stems</button>
+          <button id="ownBtn">Pick your stems</button>
           <button id="ownResetBtn" hidden>Back to house song</button>
           <button id="otherBtn">OTHER plays: whatever is in the case</button>
-          <button id="replayIntroBtn">Replay intro</button>
         </div>
         <p id="ownNote" role="status">Drop or pick 2 to 6 stems from a Stemma export folder. Files stay on this device.</p>
         <input id="filesInput" type="file" accept="audio/*,.wav,.mp3,.flac,.ogg,.m4a" multiple hidden>
@@ -64,8 +68,8 @@
   <div id="hud">
     <div id="zone"></div>
     <div id="left">
-      <div><span id="egoName">Rex</span>’s ego<div class="track"><div id="egoBar"></div></div></div>
-      <div id="seenRow">You, spotted<div class="track"><div id="seenBar"></div></div></div>
+      <div><span class="label"><span id="egoName">Rex</span>’s ego</span><div class="track"><div id="egoBar"></div></div></div>
+      <div id="seenRow"><span class="label">You, spotted</span><div class="track"><div id="seenBar"></div></div></div>
     </div>
     <div id="setupBar" hidden>
       <b id="setupClock">Soundcheck: 22s</b>
@@ -94,11 +98,13 @@
     <div>
       <h2>Tea break</h2>
       <button class="main" id="resumeBtn">Back to work</button>
+      <div class="knobs">
       <button id="muteBtn">Sound: on</button>
       <button id="rumbleBtn">Rumble: on</button>
       <button data-setting="desk">Desk: off (by ear)</button>
       <button data-setting="captions">Captions: on</button>
       <button data-setting="pointing">Pointing singer: on</button>
+      </div>
       <button id="quitBtn">Title screen</button>
     </div>
   </div>
@@ -106,7 +112,8 @@
   <div id="reviewSheet" class="sheet" hidden>
     <article>
       <div id="news">
-        <header><b id="paperTitle">Loud &amp; Wrong</b><span id="rSong"></span></header>
+        <header><b id="paperTitle">Loud &amp; Wrong</b></header>
+        <p id="rSong"></p>
         <h2 id="rHead"></h2>
         <p id="rSub"></p>
         <p id="rAlso"></p>
