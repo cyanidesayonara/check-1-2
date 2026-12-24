@@ -3,32 +3,18 @@
 import { ClubMixer } from '../audio/mixer.ts';
 import { GEAR, PLAYERS, type PlayerKind } from '../sim/roster.ts';
 import {
-  createShow, createTourProgress, cycleOtherPick, finishShow, parseTourProgress, recordGigResult,
-  rerollBand, setSong, setVenue, skipSetup, STAGE_EDGE_X, startGig, startTutorial, stepShow,
-  toggleWatchPlug, trackHealth, type ShowState, type SimEvent, type TourProgress, type VenueId,
+  createShow, cycleOtherPick, finishShow, recordGigResult, rerollBand, setSong, setVenue,
+  skipSetup, STAGE_EDGE_X, startGig, startTutorial, stepShow, toggleWatchPlug, trackHealth,
+  type ShowState, type SimEvent, type VenueId,
 } from '../sim/show.ts';
 import { ClubHud } from '../ui/hud.ts';
 import { ClubView } from '../view/club.ts';
 import { ControllerInput } from './input.ts';
+import { IntroController } from './introFlow.ts';
+import { loadTour, saveTour } from './storage.ts';
 
 const MAX_DT_S = 0.05;
-const TOUR_STORAGE_KEY = 'check-1-2.tour.v1';
 const DEFAULT_OWN_NOTE = 'Drop or pick 2 to 6 stems from a Stemma export folder. Files stay on this device.';
-
-function loadTour(): TourProgress {
-  try {
-    const raw = window.localStorage.getItem(TOUR_STORAGE_KEY);
-    return raw ? parseTourProgress(JSON.parse(raw)) : createTourProgress();
-  } catch {
-    return createTourProgress();
-  }
-}
-
-function saveTour(tour: TourProgress): void {
-  try {
-    window.localStorage.setItem(TOUR_STORAGE_KEY, JSON.stringify(tour));
-  } catch { /* private mode or storage blocked */ }
-}
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
 const loadEl = document.getElementById('load') as HTMLElement;
@@ -45,6 +31,16 @@ try {
 
 const mixer = new ClubMixer();
 const input = new ControllerInput();
+const introCtrl = new IntroController({
+  isDebug: window.location.hash === '#debug',
+  isTitle: () => state.mode === 'title',
+  isReady: () => mixer.ready,
+  unlockAudio: () => mixer.unlock(),
+  sfx: (name) => mixer.playSfx(name),
+  puff: (x, y, z, color) => view.spawnPuff(x, y, z, color, 0.28),
+  bump: (strong, weak, ms) => input.bump(strong, weak, ms),
+  snapCamera: () => view.snap(),
+});
 let paused = false;
 let pendingLaunch: 'show' | 'watch' | 'tutorial' | null = null;
 let songStarted = false;
@@ -239,6 +235,7 @@ mixer.preload().then(
     if (!mixer.custom) setSong(state, song);
     hud.setLoading(true, 1);
     hud.syncBandCard(state);
+    introCtrl.onAudioReady();
     if (pendingLaunch) launch(pendingLaunch);
   },
   () => hud.setLoading(false, 0, true),
@@ -258,20 +255,28 @@ function stepFrame(dt: number): void {
 
   const isPad = input.device === 'pad';
   const mode = state.mode;
+  const introActive = introCtrl.active();
+  if (introActive) {
+    const padHit = isPad && (input.take('use') || input.take('start') || input.take('crouch'));
+    introCtrl.step(dt, padHit);
+  } else {
+    introCtrl.step(dt, false);
+  }
+
   if (input.takeKey('KeyM')) {
     mixer.setMuted(!mixer.muted);
     const muteBtn = document.getElementById('muteBtn');
     if (muteBtn) muteBtn.textContent = `Sound: ${mixer.muted ? 'off' : 'on'}`;
   }
-  if (mode === 'title') {
+  if (mode === 'title' && !introActive) {
     if (input.takeKey('Digit1')) chooseVenue('cellar');
     if (input.takeKey('Digit2')) chooseVenue('ballroom');
     if (input.takeKey('Digit3')) chooseVenue('festival');
     if (input.takeKey('KeyR')) { rerollBand(state); hud.syncBandCard(state); }
   }
-  if (mode === 'title' && (input.take('start') || (isPad && input.take('use')))) {
+  if (mode === 'title' && !introActive && (input.take('start') || (isPad && input.take('use')))) {
     launch('show');
-  } else if (mode === 'title' && isPad && input.take('crouch')) {
+  } else if (mode === 'title' && !introActive && isPad && input.take('crouch')) {
     rerollBand(state);
     hud.syncBandCard(state);
   } else if (mode === 'setup' && !paused && input.take('skip')) {
@@ -326,7 +331,7 @@ function stepFrame(dt: number): void {
     }
   }
 
-  view.render(state, dt, (k) => mixer.meter(k));
+  view.render(state, dt, (k) => mixer.meter(k), introCtrl.state);
   hud.update(state, dt, view);
   if (state.mode === 'title' || state.mode === 'review') input.clear();
 }
@@ -348,6 +353,9 @@ if (window.location.hash === '#debug') {
     hud,
     launch,
     returnToTitle,
+    startIntro: () => introCtrl.debugWait(),
+    playIntro: (atT = 0, forceDroop?: boolean) => introCtrl.debugPlay(atT, forceDroop),
+    skipIntro: () => introCtrl.skip(),
     skipSetup: () => handleEvents(skipSetup(state)),
     setVenue: (id: VenueId) => chooseVenue(id, true),
     finish: () => { finishShow(state); mixer.stopSong(); recordCurrentReport(); },

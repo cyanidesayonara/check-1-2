@@ -353,9 +353,9 @@ export class ClubMixer {
     const src = c.createBufferSource();
     const g = c.createGain();
     src.buffer = buf;
-    g.gain.value = quiet ? 0.35 : name === 'boo' || name === 'cheer' ? 0.62 : 0.78;
+    g.gain.value = quiet ? 0.35 : name === 'squeak' ? 0.4 : name === 'roadieCheck' ? 0.96 : name === 'boo' || name === 'cheer' ? 0.62 : 0.78;
     src.connect(g);
-    g.connect(out);
+    g.connect(name === 'roadieCheck' || name === 'tap' || name === 'squeak' ? (this.bandBus ?? out) : out);
     src.start();
   }
 

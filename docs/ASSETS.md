@@ -26,6 +26,8 @@ Allowed: made by Santtu, CC0, CC BY with the credit shown in the game, or bought
 | `sfx/splat.mp3` | Arranged by `music/sfx.py` on Karoryfer *Big Rusty Drums* and *272 Merry Orks* | CC0 | None required |
 | `sfx/boo.mp3` | Arranged by `music/sfx.py` on Karoryfer *272 Merry Orks* | CC0 | None required |
 | `sfx/cheer.mp3` | Arranged by `music/sfx.py` on Versilian *VCSL* claps and Karoryfer *272 Merry Orks* | CC0 | None required |
+| `sfx/roadie-check.mp3` | Arranged by `music/sfx.py` on Karoryfer *272 Merry Orks* (placeholder for recorded roadie voice) | CC0 | None required |
+| `sfx/squeak.mp3` | Synthesized by `music/sfx.py` (PA mic feedback ring) | Own / CC0 | None required |
 
 ## The prototype's song
 

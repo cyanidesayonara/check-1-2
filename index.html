@@ -11,6 +11,12 @@
   <canvas id="view"></canvas>
   <div id="load">Parking the van…</div>
 
+  <div id="introCurtain" hidden>
+    <p id="introSub" role="status"></p>
+    <button class="main" id="tapMicBtn">Tap the mic</button>
+    <small id="introHint">Put headphones on. Click, tap or press any key.</small>
+  </div>
+
   <section id="titleSheet">
     <div>
       <h1>Check 1, 2</h1>
@@ -37,6 +43,7 @@
           <button id="ownBtn">Use your own stems</button>
           <button id="ownResetBtn" hidden>Back to house song</button>
           <button id="otherBtn">OTHER plays: whatever is in the case</button>
+          <button id="replayIntroBtn">Replay intro</button>
         </div>
         <p id="ownNote" role="status">Drop or pick 2 to 6 stems from a Stemma export folder. Files stay on this device.</p>
         <input id="filesInput" type="file" accept="audio/*,.wav,.mp3,.flac,.ogg,.m4a" multiple hidden>

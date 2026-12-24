@@ -38,6 +38,8 @@ export const SFX_URLS: Record<RecordedCue, string> = {
   splat: new URL('../../assets/sfx/splat.mp3', import.meta.url).href,
   boo: new URL('../../assets/sfx/boo.mp3', import.meta.url).href,
   cheer: new URL('../../assets/sfx/cheer.mp3', import.meta.url).href,
+  roadieCheck: new URL('../../assets/sfx/roadie-check.mp3', import.meta.url).href,
+  squeak: new URL('../../assets/sfx/squeak.mp3', import.meta.url).href,
 };
 
 export function envelopeOf(buffer: AudioBuffer): Float32Array {

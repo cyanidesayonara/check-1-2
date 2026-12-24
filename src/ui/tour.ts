@@ -74,3 +74,35 @@ export function renderTourBanner(
     bannerEl.textContent = '';
   }
 }
+
+export function syncIntroCurtain(
+  phase: 'wait' | 'play' | 'done',
+  subtitle: string,
+  ready: boolean,
+  pending: boolean,
+): void {
+  const active = phase !== 'done';
+  document.body.toggleAttribute('data-intro', active);
+  const curtain = document.getElementById('introCurtain');
+  if (!curtain) return;
+  curtain.hidden = !active;
+  if (!active) return;
+
+  const sub = document.getElementById('introSub');
+  if (sub && sub.textContent !== subtitle) sub.textContent = subtitle;
+
+  const btn = document.getElementById('tapMicBtn') as HTMLButtonElement | null;
+  if (btn) {
+    btn.hidden = phase !== 'wait';
+    const label = pending && !ready ? 'Warming up mic\u2026' : 'Tap the mic';
+    if (btn.textContent !== label) btn.textContent = label;
+  }
+
+  const hint = document.getElementById('introHint');
+  if (hint) {
+    const text = phase === 'wait'
+      ? 'Put headphones on. Click, tap or press any key.'
+      : 'Click or press any key to skip';
+    if (hint.textContent !== text) hint.textContent = text;
+  }
+}

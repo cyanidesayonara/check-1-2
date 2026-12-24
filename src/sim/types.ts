@@ -45,7 +45,7 @@ export const FIRST_FAULT_S = 8.5;
 export const END_GRACE_S = 10;
 
 export type ShowMode = 'title' | 'setup' | 'doors' | 'show' | 'review';
-export type SfxName = 'step' | 'case' | 'plug' | 'pop' | 'thump' | 'tap' | 'sticks' | 'splat' | 'boo' | 'cheer' | 'onetwo' | 'clip';
+export type SfxName = 'step' | 'case' | 'plug' | 'pop' | 'thump' | 'tap' | 'sticks' | 'splat' | 'boo' | 'cheer' | 'roadieCheck' | 'squeak' | 'onetwo' | 'clip';
 
 export type SimEvent =
   | { type: 'sfx'; name: SfxName; track?: PlayerKind; quiet?: boolean }

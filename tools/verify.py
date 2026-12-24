@@ -34,7 +34,18 @@ def run_check(browser, url, label, viewport, touch=False):
     print(f'[{label}] loading {url}', flush=True)
     page.goto(url, wait_until='domcontentloaded')
     page.wait_for_function('Boolean(window.clubDebug && window.clubDebug.mixer.ready)', timeout=90000)
-    page.evaluate('clubDebug.freeze(true); clubDebug.step(1 / 60);')
+    page.evaluate('clubDebug.freeze(true);')
+    if label == 'desktop':
+        page.evaluate('clubDebug.startIntro(); clubDebug.step(1 / 60);')
+        page.screenshot(path=str(OUT / f'club_{label}_0intro_wait.png'))
+        page.evaluate('clubDebug.playIntro(0.55, false); clubDebug.step(1 / 60);')
+        page.screenshot(path=str(OUT / f'club_{label}_0intro_mic.png'))
+        page.evaluate('clubDebug.playIntro(2.75, false); clubDebug.step(1 / 60);')
+        page.screenshot(path=str(OUT / f'club_{label}_0intro_zoom.png'))
+        page.evaluate('clubDebug.skipIntro(); clubDebug.step(1 / 60);')
+        print(f'[{label}] intro ok', flush=True)
+    else:
+        page.evaluate('clubDebug.step(1 / 60);')
     page.screenshot(path=str(OUT / f'club_{label}_1title.png'))
     print(f'[{label}] title ok', flush=True)
 
