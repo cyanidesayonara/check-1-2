@@ -3,9 +3,9 @@
 
 import type { FaultSound } from '../sim/ears.ts';
 import { GEAR, OTHERS, PLAYERS, type OtherInstrument, type PlayerKind } from '../sim/roster.ts';
-import type { SfxName } from '../sim/show.ts';
+import { VENUES, type SfxName, type VenueId } from '../sim/show.ts';
 import { ACTIVITY_HZ, createShippedSong, type SongSpec } from '../sim/song.ts';
-import { decodeStemmaSelection, envelopeOf, OTHER_URLS, SFX_URLS, SONG_URLS, type RecordedCue } from './tracks.ts';
+import { buildVenueImpulse, decodeStemmaSelection, envelopeOf, OTHER_URLS, SFX_URLS, SONG_URLS, type RecordedCue } from './tracks.ts';
 
 /** Low-pass cutoff in Hz when a track has gone dull ("blanket on the amp"). */
 const DULL_HZ: Partial<Record<PlayerKind, number>> = { drums: 240, guitar: 380, other: 380 };
@@ -16,8 +16,6 @@ const DROOP_GAIN = 0.36;
 const CLEAR_HP_HZ = 20;
 /** Open low-pass cutoff in Hz when a track is healthy. */
 const CLEAR_HZ = 20000;
-/** Backstage curtain low-pass cutoff in Hz when listening from the wings. */
-const WINGS_HZ = 6500;
 /** Master output gain when unmuted. */
 const MASTER_GAIN = 0.82;
 /** Distance in meters within which walking up to an amp boosts its stem. */
@@ -43,12 +41,15 @@ export class ClubMixer {
   custom = false;
   progress = 0;
   otherKind: OtherInstrument = 'accordion';
+  venueId: VenueId = 'cellar';
   onProgress?: (p: number) => void;
 
   private ctx: AudioContext | null = null;
   private outGain: GainNode | null = null;
   private bandBus: GainNode | null = null;
   private muffleFilter: BiquadFilterNode | null = null;
+  private convolver: ConvolverNode | null = null;
+  private wetGain: GainNode | null = null;
   private shippedBuffers: Partial<Record<Exclude<PlayerKind, 'other'>, AudioBuffer>> = {};
   private otherBuffers: Partial<Record<OtherInstrument, AudioBuffer>> = {};
   private customBuffers: Partial<Record<PlayerKind, AudioBuffer>> = {};
@@ -108,6 +109,14 @@ export class ClubMixer {
     return !this.custom && this.ready ? this.shippedSongSpec() : null;
   }
 
+  setVenue(id: VenueId): void {
+    this.venueId = id;
+    if (!this.ctx || !this.convolver || !this.wetGain) return;
+    const v = VENUES[id];
+    this.convolver.buffer = buildVenueImpulse(this.ctx, v.reverbS, v.reverbDecay);
+    this.wetGain.gain.setTargetAtTime(v.reverbWet, this.ctx.currentTime, 0.08);
+  }
+
   unlock(): void {
     if (this.ctx) {
       if (!this.held) void this.ctx.resume().catch(() => {});
@@ -126,27 +135,16 @@ export class ClubMixer {
     out.connect(comp);
     comp.connect(c.destination);
 
-    const irLen = Math.round(c.sampleRate * 0.85);
-    const ir = c.createBuffer(2, irLen, c.sampleRate);
-    let seed = 19;
-    for (let ch = 0; ch < 2; ch++) {
-      const data = ir.getChannelData(ch);
-      let lp = 0;
-      for (let i = 0; i < irLen; i++) {
-        seed = (seed * 16807) % 2147483647;
-        lp += ((seed / 2147483647) * 2 - 1 - lp) * 0.48;
-        data[i] = lp * Math.exp((-i / c.sampleRate) * 7.6);
-      }
-    }
+    const v = VENUES[this.venueId];
     const bus = (this.bandBus = c.createGain());
     bus.gain.value = 0.74;
     const muffle = (this.muffleFilter = c.createBiquadFilter());
     muffle.type = 'lowpass';
     muffle.frequency.value = CLEAR_HZ;
-    const conv = c.createConvolver();
-    conv.buffer = ir;
-    const wet = c.createGain();
-    wet.gain.value = 0.18;
+    const conv = (this.convolver = c.createConvolver());
+    conv.buffer = buildVenueImpulse(c, v.reverbS, v.reverbDecay);
+    const wet = (this.wetGain = c.createGain());
+    wet.gain.value = v.reverbWet;
     bus.connect(muffle);
     muffle.connect(out);
     bus.connect(conv);
@@ -270,7 +268,8 @@ export class ClubMixer {
     const c = this.ctx;
     if (!c || !this.playing) return;
     const now = c.currentTime;
-    if (this.muffleFilter) this.muffleFilter.frequency.setTargetAtTime(inWings ? WINGS_HZ : CLEAR_HZ, now, 0.12);
+    const wingsHz = VENUES[this.venueId].wingsHz;
+    if (this.muffleFilter) this.muffleFilter.frequency.setTargetAtTime(inWings ? wingsHz : CLEAR_HZ, now, 0.12);
     const nearBy: Partial<Record<PlayerKind, number>> = {};
     let maxNear = 0;
     for (const k of PLAYERS) {

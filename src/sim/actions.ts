@@ -6,6 +6,7 @@ import {
   BREAKER_HOLD_S, CHECK_HOLD_S, clamp, DROOP_HOLD_S, gearHealth, recomputeLoads, REPAIR_EGO,
   THUMP_HITS, WIGGLE_TAPS, WRONG_CHECK_EGO, type ShowState, type SimEvent,
 } from './types.ts';
+import { VENUES } from './venues.ts';
 
 export interface ActionSpec {
   id: string;
@@ -40,12 +41,13 @@ export function currentAction(state: ShowState, events: SimEvent[]): ActionSpec 
   if (state.mode !== 'doors' && state.mode !== 'show') return null;
   if (state.watch || state.throwT > 0) return null;
   const r = state.roadie;
+  const venue = VENUES[state.venue];
   const say = (tmpl: string, secs = 3.0) =>
     events.push({ type: 'caption', text: `${state.cast.vocals.short}: \u201c${fill(tmpl, state.cast)}\u201d`, secs, aid: true });
   const repaired = (kind: GearKind | null, detail?: string) => {
     state.fixesTotal++;
     state.ego = clamp(state.ego + REPAIR_EGO, 0, 100);
-    state.dueFaultT = state.songTime + restSeconds(state.pastFaults.length);
+    state.dueFaultT = state.songTime + restSeconds(state.pastFaults.length) * venue.restScale;
     const msg = kind ? `${detail ? `${detail}. ` : ''}${GEAR[kind].short} back` : 'Power back';
     events.push({ type: 'toast', text: msg }, { type: 'sfx', name: 'cheer' });
     if (state.mode === 'show' && !state.stormedOff) {
@@ -273,10 +275,14 @@ export function currentAction(state: ShowState, events: SimEvent[]): ActionSpec 
 }
 
 export function finishShow(state: ShowState): void {
+  const venue = VENUES[state.venue];
   state.mode = 'review';
   state.prompt = null;
   state.report = buildReview({
     cast: state.cast,
+    venueName: venue.name,
+    feeEur: venue.feeEur,
+    extraDeduction: venue.extraDeduction,
     customSong: state.song.custom,
     songTitle: state.song.title,
     present: state.song.present,

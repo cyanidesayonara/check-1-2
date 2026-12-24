@@ -99,11 +99,26 @@ kbd {
   text-shadow: 0 1px 6px #000000;
 }
 
+#tourBox { margin-top: 12px; max-width: 520px; }
+#venues { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.venueBtn {
+  background: rgb(23 20 26 / 0.88); color: var(--tape); border: 2px solid rgb(242 236 220 / 0.25);
+  padding: 7px 9px; min-height: 44px; text-align: left; display: grid; gap: 2px;
+}
+.venueBtn:hover { background: rgb(42 36 48 / 0.95); }
+.venueBtn b { font: 800 14px/1.1 var(--hand); display: block; }
+.venueBtn small { font: 700 11px/1.1 var(--body); color: var(--amber); display: block; }
+.venueBtn.active { background: var(--tape); color: var(--ink); border-color: var(--amber); }
+.venueBtn.active small { color: var(--deep); }
+.venueBtn.locked { opacity: 0.62; }
+.venueBtn.locked small { color: var(--tape-dim); }
+#venueNote { font-size: 13px; margin: 6px 0 0; color: var(--tape); text-shadow: 0 1px 4px #000000; }
+
 #tonight {
   display: flex;
   gap: 12px;
   align-items: center;
-  margin-top: 14px;
+  margin-top: 10px;
   max-width: 520px;
   background: var(--amber);
   color: var(--ink);
@@ -115,7 +130,7 @@ kbd {
 #tonight i { font-style: normal; display: inline-block; margin-right: 12px; }
 #tonight button { flex: none; background: var(--ink); color: #ffffff; }
 
-.go { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.go { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 
 #ownBox {
   margin-top: 14px;
@@ -376,6 +391,14 @@ kbd {
 #slip dd { margin: 0; font-weight: 700; white-space: nowrap; }
 #slip .sum { border: 0; border-top: 3px solid var(--ink); font-weight: 700; font-size: 16px; padding-top: 7px; }
 #rNote { font-size: 14px; margin: 10px 0 0; }
+#tourBanner {
+  grid-column: 1 / -1;
+  background: var(--amber);
+  color: var(--ink);
+  font-weight: 700;
+  padding: 10px 14px;
+  font-size: 15px;
+}
 #reviewSheet .go { grid-column: 1 / -1; margin: 0; }
 
 @media (max-width: 820px) {
@@ -386,10 +409,17 @@ kbd {
 }
 
 @media (max-height: 440px) {
-  #titleSheet h1 { font-size: 40px; }
-  #titleSheet .lede { margin-top: 6px; font-size: 14px; }
-  #tonight, #ownBox { margin-top: 8px; padding: 7px 10px; }
-  .go { margin-top: 8px; }
+  #titleSheet { padding-top: 8px; gap: 8px; }
+  #titleSheet h1 { font-size: 32px; }
+  #titleSheet .lede { margin-top: 4px; font-size: 12px; line-height: 1.25; }
+  #tourBox { margin-top: 5px; }
+  .venueBtn { min-height: 32px; padding: 3px 7px; }
+  #venueNote { margin-top: 3px; font-size: 11px; }
+  #tonight, #ownBox { margin-top: 5px; padding: 5px 9px; }
+  #tonight b { font-size: 16px; margin-bottom: 1px; }
+  #tonight span { font-size: 11px; }
+  .go { margin-top: 6px; gap: 6px; }
+  #titleSheet .go button { min-height: 36px; padding: 6px 12px; font-size: 14px; }
   #left { width: 156px; }
   #left > div { padding: 4px 7px; font-size: 12px; }
   #caption { max-width: calc(100vw - 340px); padding: 5px 10px; }

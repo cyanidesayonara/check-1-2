@@ -6,22 +6,28 @@ import { BLAME, FAULT_COST, FOUND_LABEL, HECKLE, HINT, nextFault, scapegoat, WRO
 import { fill, GEAR, KINDS, pickOne, PLAYERS, STRIP_CAPACITY, type PlayerKind } from './roster.ts';
 import { isTrackActive, nextMoment, sectionAt } from './song.ts';
 import {
-  BLACKOUT_LEAD_S, BOUNDS, clamp, CROUCH_SPEED, DISGUISE_STILL_S, END_GRACE_S,
+  BOUNDS, clamp, CROUCH_SPEED, DISGUISE_STILL_S, END_GRACE_S,
   HINT_DELAY_S, SINGER_LOOK_S, SINGER_WARN_S, STAGE_EDGE_X, trackHealth, WALK_SPEED,
   type LightPool, type RoadieState, type ShowState, type SimEvent, type SimInput,
 } from './types.ts';
+import { VENUES, type VenueSpec } from './venues.ts';
 
 export * from './types.ts';
+export * from './venues.ts';
 export { finishShow, toggleWatchPlug } from './actions.ts';
-export { createShow, cycleOtherPick, rerollBand, setSong, startGig } from './setup.ts';
+export { createShow, cycleOtherPick, rerollBand, setSong, setVenue, startGig } from './setup.ts';
 
-function computeLightPools(t: number, big: boolean, sec: string): LightPool[] {
-  const sp = big ? 1.5 : sec === 'Break' ? 0.4 : 0.8;
-  return [
-    { x: -2.9 + Math.sin(t * 0.62 * sp) * 2.7, z: -0.9 + Math.cos(t * 0.47 * sp) * 1.6, r: 1.35 },
-    { x: Math.sin(t * 0.5 * sp + 2) * 3.8, z: 0.9 + Math.cos(t * 0.71 * sp) * 0.9, r: 1.35 },
-    { x: 2.9 + Math.sin(t * 0.55 * sp + 4) * 2.7, z: -0.9 + Math.sin(t * 0.43 * sp + 1) * 1.6, r: 1.35 },
+function computeLightPools(t: number, big: boolean, sec: string, venue: VenueSpec): LightPool[] {
+  const sp = (big ? 1.5 : sec === 'Break' ? 0.4 : 0.8) * venue.poolSpeed;
+  const r = venue.poolRadius;
+  const all: LightPool[] = [
+    { x: -2.9 + Math.sin(t * 0.62 * sp) * 2.7, z: -0.9 + Math.cos(t * 0.47 * sp) * 1.6, r },
+    { x: Math.sin(t * 0.5 * sp + 2) * 3.8, z: 0.9 + Math.cos(t * 0.71 * sp) * 0.9, r },
+    { x: 2.9 + Math.sin(t * 0.55 * sp + 4) * 2.7, z: -0.9 + Math.sin(t * 0.43 * sp + 1) * 1.6, r },
+    { x: Math.cos(t * 0.48 * sp + 0.7) * 4.5, z: -1.8 + Math.sin(t * 0.52 * sp) * 1.3, r },
+    { x: Math.sin(t * 0.67 * sp + 3.1) * 4.9, z: 0.15 + Math.cos(t * 0.58 * sp + 1.4) * 1.45, r },
   ];
+  return all.slice(0, venue.moverCount);
 }
 
 function pushOut(r: RoadieState, cx: number, cz: number, radius: number): void {
@@ -36,6 +42,7 @@ function pushOut(r: RoadieState, cx: number, cz: number, radius: number): void {
 
 export function stepShow(state: ShowState, input: SimInput, dt: number): SimEvent[] {
   const events: SimEvent[] = [];
+  const venue = VENUES[state.venue];
   state.t += dt;
   state.shake = Math.max(0, state.shake - dt * 2);
   state.splatT = Math.max(0, state.splatT - dt);
@@ -48,8 +55,8 @@ export function stepShow(state: ShowState, input: SimInput, dt: number): SimEven
   const moment = state.mode === 'show' ? nextMoment(state.song, state.songTime) : null;
   state.section = sec;
   state.bigSection = /Chorus|Big/.test(sec);
-  state.blackout = state.mode === 'show' && !!moment && moment.t - state.songTime < BLACKOUT_LEAD_S && moment.t - state.songTime > 0.04;
-  state.pools = computeLightPools(state.mode === 'show' ? state.songTime : state.t, state.bigSection, sec);
+  state.blackout = state.mode === 'show' && !!moment && moment.t - state.songTime < venue.blackoutLeadS && moment.t - state.songTime > 0.04;
+  state.pools = computeLightPools(state.mode === 'show' ? state.songTime : state.t, state.bigSection, sec, venue);
 
   if (state.watch && state.mode === 'show') {
     state.watchPickT = Math.max(0, state.watchPickT - dt);
@@ -300,7 +307,7 @@ export function stepShow(state: ShowState, input: SimInput, dt: number): SimEven
     }
     if (state.lookT <= 0 && state.lookActiveT <= 0) {
       state.lookActiveT = SINGER_LOOK_S;
-      state.lookT = 13 + state.rng() * 6;
+      state.lookT = venue.lookMinS + state.rng() * venue.lookSpanS;
       state.warnedLook = false;
     }
     state.lookActiveT = Math.max(0, state.lookActiveT - dt);
@@ -312,8 +319,8 @@ export function stepShow(state: ShowState, input: SimInput, dt: number): SimEven
     let exposure = 0;
     if (onStage && !hidden && !state.blackout) {
       state.inPool = state.pools.some((p) => Math.hypot(p.x - r.x, p.z - r.z) < p.r);
-      exposure = (state.inPool ? 36 : behindAmp ? 0 : 5) * (r.crouch ? 0.42 : 1);
-      if (state.lookActiveT > 0 && !behindAmp) exposure += 32 * (r.crouch ? 0.7 : 1);
+      exposure = (state.inPool ? 36 * venue.seenRate : behindAmp ? 0 : 5 * venue.seenRate) * (r.crouch ? 0.42 : 1);
+      if (state.lookActiveT > 0 && !behindAmp) exposure += 32 * venue.seenRate * (r.crouch ? 0.7 : 1);
     }
     state.seen = clamp(state.seen + (exposure > 0 ? exposure : onStage ? (hidden ? -16 : -8) : -24) * dt, 0, 100);
     if (state.seen >= 100) {

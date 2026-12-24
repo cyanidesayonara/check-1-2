@@ -4,13 +4,14 @@ import { GEAR, KINDS, OTHERS, pickOne, PLAYERS, rollCast, STRIPS, type GearKind,
 import { createShippedSong, type SongSpec } from './song.ts';
 import { FIRST_FAULT_S, INITIAL_EGO, recomputeLoads, type GearState, type MusicianState, type ShowState, type SimEvent, type StripState } from './types.ts';
 import { createRng } from './roster.ts';
+import type { VenueId } from './venues.ts';
 
 export function rollOtherInstrument(rng: Rng, prev?: OtherInstrument): OtherInstrument {
   const choices = prev ? OTHERS.filter((o) => o !== prev) : OTHERS;
   return pickOne(choices, rng);
 }
 
-export function createShow(seed = 12022026, song: SongSpec = createShippedSong()): ShowState {
+export function createShow(seed = 12022026, song: SongSpec = createShippedSong(), venue: VenueId = 'cellar'): ShowState {
   const rng = createRng(seed);
   const cast = rollCast(rng);
   const otherActive = rollOtherInstrument(rng);
@@ -31,7 +32,7 @@ export function createShow(seed = 12022026, song: SongSpec = createShippedSong()
   ) as Record<PlayerKind, MusicianState>;
 
   const state: ShowState = {
-    seed, rng, mode: 'title', watch: false, t: 0, songTime: 0, song, cast,
+    seed, rng, venue, mode: 'title', watch: false, t: 0, songTime: 0, song, cast,
     otherPick: 'random', otherActive,
     settings: { desk: false, captions: true, pointing: true },
     ego: INITIAL_EGO, seen: 0, section: 'Intro', bigSection: false, blackout: false, inPool: false,
@@ -50,6 +51,10 @@ export function createShow(seed = 12022026, song: SongSpec = createShippedSong()
   };
   recomputeLoads(state);
   return state;
+}
+
+export function setVenue(state: ShowState, venue: VenueId): void {
+  state.venue = venue;
 }
 
 export function setSong(state: ShowState, song: SongSpec): void {

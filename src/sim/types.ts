@@ -3,6 +3,7 @@
 import type { FaultSound, GigReport, PastFault } from './ears.ts';
 import { GEAR, KINDS, type Cast, type GearKind, type OtherInstrument, type PlayerKind, type Rng } from './roster.ts';
 import type { SongSpec } from './song.ts';
+import type { VenueId } from './venues.ts';
 
 /** Walking speed in meters per second across the stage boards. */
 export const WALK_SPEED = 5.2;
@@ -149,6 +150,7 @@ export interface SimInput {
 export interface ShowState {
   seed: number;
   rng: Rng;
+  venue: VenueId;
   mode: ShowMode;
   watch: boolean;
   t: number;

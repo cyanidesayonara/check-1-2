@@ -65,6 +65,23 @@ export function envelopeOf(buffer: AudioBuffer): Float32Array {
   return out;
 }
 
+/** Deterministic synthetic room impulse response tuned per venue (cellar, ballroom, open festival). */
+export function buildVenueImpulse(ctx: AudioContext, reverbS: number, decay: number): AudioBuffer {
+  const irLen = Math.max(128, Math.round(ctx.sampleRate * reverbS));
+  const ir = ctx.createBuffer(2, irLen, ctx.sampleRate);
+  let seed = 19;
+  for (let ch = 0; ch < 2; ch++) {
+    const data = ir.getChannelData(ch);
+    let lp = 0;
+    for (let i = 0; i < irLen; i++) {
+      seed = (seed * 16807) % 2147483647;
+      lp += ((seed / 2147483647) * 2 - 1 - lp) * 0.48;
+      data[i] = lp * Math.exp((-i / ctx.sampleRate) * decay);
+    }
+  }
+  return ir;
+}
+
 function monoDownmix(buffer: AudioBuffer): Float32Array {
   const left = buffer.getChannelData(0);
   if (buffer.numberOfChannels < 2) return left;

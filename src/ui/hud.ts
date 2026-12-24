@@ -3,13 +3,16 @@
 
 import { FIX_LABEL, FOUND_LABEL } from '../sim/ears.ts';
 import { GEAR, KINDS, NAMES, PLAYERS, type GearKind, type PlayerKind } from '../sim/roster.ts';
-import { STAGE_EDGE_X, trackHealth, type ShowState } from '../sim/show.ts';
+import { STAGE_EDGE_X, trackHealth, type ShowState, type TourProgress, type VenueId } from '../sim/show.ts';
+import { renderTourBanner, renderTourStrip } from './tour.ts';
 
 export type InputDevice = 'pad' | 'keys' | 'touch';
 
 export interface HudCallbacks {
   onStartShow: () => void;
   onStartWatch: () => void;
+  onSelectVenue: (id: VenueId) => void;
+  onNextVenue: (id: VenueId) => void;
   onRerollBand: () => void;
   onCycleOther: () => void;
   onPickFiles: (files: File[]) => void;
@@ -36,6 +39,7 @@ const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElem
 const setText = (node: Element | null, text: string) => { if (node && node.textContent !== text) node.textContent = text; };
 
 export class ClubHud {
+  private readonly cb: HudCallbacks;
   private device: InputDevice = 'keys';
   private captionT = 0;
   private captionLocked = false;
@@ -43,6 +47,7 @@ export class ClubHud {
   private lastReportRef: ShowState['report'] = null;
 
   constructor(cb: HudCallbacks) {
+    this.cb = cb;
     const desk = el('desk');
     desk.replaceChildren(
       ...KINDS.map((k) => {
@@ -81,6 +86,10 @@ export class ClubHud {
     el<HTMLButtonElement>('pauseBtn').onclick = () => cb.onTogglePause(true);
     el<HTMLButtonElement>('resumeBtn').onclick = () => cb.onTogglePause(false);
     el<HTMLButtonElement>('quitBtn').onclick = () => cb.onQuitToTitle();
+    el<HTMLButtonElement>('nextVenueBtn').onclick = (ev) => {
+      const next = (ev.currentTarget as HTMLButtonElement).dataset.nextVenue as VenueId | undefined;
+      if (next) cb.onNextVenue(next);
+    };
     el<HTMLButtonElement>('againBtn').onclick = () => cb.onStartShow();
     el<HTMLButtonElement>('toTitleBtn').onclick = () => cb.onQuitToTitle();
 
@@ -145,6 +154,11 @@ export class ClubHud {
     const otherLabel = state.otherPick === 'random' ? 'whatever is in the case' : state.otherActive;
     setText(el('otherBtn'), `OTHER plays: ${otherLabel}`);
     this.syncSettingButtons(state);
+  }
+
+  syncTour(state: ShowState, tour: TourProgress, unlockedNext: VenueId | null = null, lockedHint: VenueId | null = null): void {
+    renderTourStrip(el('venues'), el('venueNote'), state.venue, tour, (id) => this.cb.onSelectVenue(id), lockedHint);
+    renderTourBanner(el('tourBanner'), el<HTMLButtonElement>('nextVenueBtn'), state.venue, tour, unlockedNext);
   }
 
   syncSettingButtons(state: ShowState): void {

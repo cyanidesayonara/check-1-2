@@ -2,11 +2,13 @@
 
 import * as THREE from 'three';
 import { GEAR, KINDS, STRIPS, type BandIdentity, type GearKind } from '../sim/roster.ts';
+import type { VenueId } from '../sim/venues.ts';
 import { BeamRig, buildGearRig, CableRig, type GearRig, type StripRig } from './gear.ts';
 import {
   box, cyl, glowSprite, HAZE_TEX, labelMesh, M, makeTexture, paintBanner, paintDrumhead, std,
 } from './materials.ts';
 import { flightCaseMesh } from './person.ts';
+import { buildVenueShells, VENUE_LOOKS } from './venues.ts';
 
 export interface CrowdPerson {
   x: number;
@@ -18,6 +20,7 @@ export interface CrowdPerson {
 }
 
 export interface BuiltStage {
+  applyVenue: (id: VenueId) => void;
   paintLogos: (band: BandIdentity) => void;
   backdropMat: THREE.MeshBasicMaterial;
   cymbals: THREE.Mesh[];
@@ -38,8 +41,10 @@ export interface BuiltStage {
 }
 
 export function buildClubStage(scene: THREE.Scene): BuiltStage {
-  scene.background = new THREE.Color(0x09070c);
-  scene.fog = new THREE.Fog(0x09070c, 15, 34);
+  const bgColor = new THREE.Color(VENUE_LOOKS.cellar.bg);
+  const fog = new THREE.Fog(VENUE_LOOKS.cellar.bg, VENUE_LOOKS.cellar.fogNear, VENUE_LOOKS.cellar.fogFar);
+  scene.background = bgColor;
+  scene.fog = fog;
 
   const plankTex = makeTexture(512, 512, (g) => {
     for (let i = 0; i < 8; i++) {
@@ -55,7 +60,8 @@ export function buildClubStage(scene: THREE.Scene): BuiltStage {
   plankTex.wrapT = THREE.RepeatWrapping;
   plankTex.repeat.set(4, 2);
 
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(21.6, 8.0), new THREE.MeshStandardMaterial({ map: plankTex, roughness: 0.6 }));
+  const floorMat = new THREE.MeshStandardMaterial({ map: plankTex, roughness: 0.6 });
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(21.6, 8.0), floorMat);
   floor.rotation.x = -Math.PI / 2;
   floor.position.set(0, 0, -0.9);
   floor.receiveShadow = true;
@@ -66,32 +72,7 @@ export function buildClubStage(scene: THREE.Scene): BuiltStage {
   pit.position.set(0, -1.25, 10);
   scene.add(pit);
 
-  const brickTex = makeTexture(512, 256, (g) => {
-    g.fillStyle = '#1b1619';
-    g.fillRect(0, 0, 512, 256);
-    for (let r = 0; r < 16; r++) {
-      for (let c = -1; c < 11; c++) {
-        const v = (r * 31 + c * 17) % 13;
-        g.fillStyle = `rgb(${64 + v * 2},${40 + v},${39 + v})`;
-        g.fillRect(c * 50 + (r % 2) * 25 + 1, r * 16 + 1, 47, 13);
-      }
-    }
-  });
-  brickTex.wrapS = THREE.RepeatWrapping;
-  brickTex.wrapT = THREE.RepeatWrapping;
-  brickTex.repeat.set(3, 2);
-  const backWall = new THREE.Mesh(new THREE.PlaneGeometry(21.6, 8), new THREE.MeshStandardMaterial({ map: brickTex, roughness: 0.95 }));
-  backWall.position.set(0, 4, -4.9);
-  backWall.receiveShadow = true;
-  scene.add(backWall);
-
-  for (const s of [-1, 1]) {
-    scene.add(box(0.3, 8, 8.3, std(0x362c31, 0.95), s * 10.9, 4, -0.9));
-    for (const [z, depth] of [[-4, 1.2], [-1.35, 0.9]] as const) {
-      scene.add(box(0.14, 6.6, depth, M.cloth, s * 6.25, 3.3, z));
-    }
-  }
-  scene.add(box(21.6, 0.4, 0.4, M.black, 0, 7.1, 2.6));
+  const venueShells = buildVenueShells(scene);
 
   const bannerTex = makeTexture(1024, 420, () => {});
   const headTex = makeTexture(256, 256, () => {});
@@ -246,7 +227,7 @@ export function buildClubStage(scene: THREE.Scene): BuiltStage {
     return pt;
   });
 
-  const movers = ([[-3.6, -2.2], [0, 1.65], [3.6, -2.2]] as const).map(([x, z]) => {
+  const movers = ([[-3.6, -2.2], [0, 1.65], [3.6, -2.2], [-1.8, 1.65], [1.8, -2.2]] as const).map(([x, z]) => {
     const beam = new BeamRig(scene, x, 6.18, z, 0xffffff, 1.35, true);
     const light = new THREE.SpotLight(0xffffff, 220, 22, 0.28, 0.48, 1.1);
     light.position.copy(beam.from);
@@ -264,8 +245,22 @@ export function buildClubStage(scene: THREE.Scene): BuiltStage {
     return cloud;
   });
 
+  const applyVenue = (id: VenueId) => {
+    const look = VENUE_LOOKS[id];
+    bgColor.setHex(look.bg);
+    fog.color.setHex(look.bg);
+    fog.near = look.fogNear;
+    fog.far = look.fogFar;
+    floorMat.color.setHex(look.floorTint);
+    hemi.color.setHex(look.hemiSky);
+    hemi.groundColor.setHex(look.hemiGround);
+    for (const [k, grp] of Object.entries(venueShells) as [VenueId, THREE.Group][]) {
+      grp.visible = k === id;
+    }
+  };
+
   return {
-    paintLogos, backdropMat, cymbals, gearRigs, cables, stripRigs,
+    applyVenue, paintLogos, backdropMat, cymbals, gearRigs, cables, stripRigs,
     crowd, crowdBody, crowdHead, crowdArm,
     hemi, keyLight, wingLights, crowdRim, movers, pars, haze,
   };

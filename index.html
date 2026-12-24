@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Check 1, 2 — The Damp Cellar</title>
+  <title>Check 1, 2</title>
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%2317141a'/%3E%3Ccircle cx='16' cy='14' r='7' fill='%23f5b932'/%3E%3Crect x='14' y='20' width='4' height='9' fill='%23f2ecdc'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./src/styles.css">
@@ -14,7 +14,11 @@
   <section id="titleSheet">
     <div>
       <h1>Check 1, 2</h1>
-      <p class="lede"><b>Put headphones on.</b> One track in the band will cut out, crackle or go dull. Listen, sneak on stage, hold the button at the right amp, and vanish before the singer spots you.</p>
+      <p class="lede"><b>Put headphones on.</b> One track in the band will cut out, crackle, go dull or droop. Listen, sneak on stage, fix the right amp, and vanish before the singer spots you.</p>
+      <div id="tourBox">
+        <div id="venues"></div>
+        <p id="venueNote" role="status"></p>
+      </div>
       <div id="tonight">
         <div>
           <b>Tonight: <span id="tonightName"></span></b>
@@ -96,7 +100,9 @@
         <dl id="slip"></dl>
         <p id="rNote"></p>
       </div>
+      <div id="tourBanner" hidden></div>
       <div class="go">
+        <button class="main" id="nextVenueBtn" hidden></button>
         <button class="main" id="againBtn">Another show<span class="pad"> (A)</span></button>
         <button data-setting="desk">Desk: off (by ear)</button>
         <button id="toTitleBtn">Title screen</button>

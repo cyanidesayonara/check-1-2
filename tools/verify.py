@@ -105,6 +105,18 @@ def run_check(browser, url, label, viewport, touch=False):
     page.evaluate('clubDebug.finish(); clubDebug.step(1 / 60);')
     page.screenshot(path=str(OUT / f'club_{label}_4review.png'))
 
+    if label == 'desktop':
+        for vid in ('ballroom', 'festival'):
+            page.evaluate(f"""() => {{
+              clubDebug.returnToTitle();
+              clubDebug.setVenue('{vid}');
+              clubDebug.launch('watch');
+              clubDebug.simStep(0.4);
+              clubDebug.step(1 / 60);
+            }}""")
+            page.screenshot(path=str(OUT / f'club_{label}_venue_{vid}.png'))
+            print(f'[{label}] venue {vid} ok', flush=True)
+
     ctx.close()
     assert not errors, f'{label} browser errors: {errors}'
     return perf
