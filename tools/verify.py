@@ -1,0 +1,137 @@
+"""Verifies the built Vite game in headless Chromium: audio fault isolation, smoothness and screenshots.
+
+    npm run build && python3 tools/verify.py
+"""
+import functools, http.server, json, pathlib, shutil, socketserver, threading
+from playwright.sync_api import sync_playwright
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+DIST = ROOT / 'dist'
+OUT = ROOT / 'out'
+OUT.mkdir(parents=True, exist_ok=True)
+
+
+class QuietHandler(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, format, *args):
+        pass
+
+
+def start_server():
+    handler = functools.partial(QuietHandler, directory=str(DIST))
+    httpd = socketserver.TCPServer(('127.0.0.1', 0), handler)
+    port = httpd.server_address[1]
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    return httpd, port
+
+
+def run_check(browser, url, label, viewport, touch=False):
+    ctx = browser.new_context(viewport=viewport, has_touch=touch, is_mobile=touch)
+    page = ctx.new_page()
+    errors = []
+    page.on('pageerror', lambda e: errors.append(f'pageerror: {e}'))
+    page.on('console', lambda m: errors.append(f'console: {m.text}') if m.type == 'error' else None)
+
+    print(f'[{label}] loading {url}', flush=True)
+    page.goto(url, wait_until='domcontentloaded')
+    page.wait_for_function('Boolean(window.clubDebug && window.clubDebug.mixer.ready)', timeout=90000)
+    page.evaluate('clubDebug.freeze(true); clubDebug.step(1 / 60);')
+    page.screenshot(path=str(OUT / f'club_{label}_1title.png'))
+    print(f'[{label}] title ok', flush=True)
+
+    # Launch watch mode and check single-track plug isolation.
+    page.evaluate('clubDebug.launch("watch"); clubDebug.simStep(0.4); clubDebug.step(1 / 60);')
+    page.screenshot(path=str(OUT / f'club_{label}_2watch.png'))
+
+    watch_ok = page.evaluate("""() => {
+      clubDebug.pull('bass');
+      clubDebug.simStep(1 / 60);
+      const snap = Object.fromEntries(clubDebug.players.map(k => [k, clubDebug.mixer.inspectTrack(k)]));
+      clubDebug.pull('bass');
+      clubDebug.simStep(1 / 60);
+      return snap;
+    }""")
+    assert watch_ok['bass']['fault'] == 'cut', f'watch bass fault missing: {watch_ok}'
+    for k, info in watch_ok.items():
+        if k != 'bass':
+            assert info['fault'] is None, f'watch mode leaked fault onto {k}: {info}'
+    print(f'[{label}] watch isolation ok', flush=True)
+
+    # Launch live show, step quickly past walk-on, verify every fault isolates strictly to its own track.
+    page.evaluate("""() => {
+      clubDebug.returnToTitle();
+      clubDebug.launch('show');
+      for (let i = 0; i < 60 * 14; i++) clubDebug.simStep(1 / 60);
+    }""")
+    fault_matrix = page.evaluate("""() => {
+      const sounds = {
+        vocals: ['cut', 'crackle'], guitar: ['cut', 'dull', 'crackle'], bass: ['cut', 'crackle'],
+        drums: ['cut', 'dull'], piano: ['cut', 'crackle'], other: ['cut', 'dull', 'crackle'],
+      };
+      const problems = [];
+      for (const k of clubDebug.players) {
+        for (const s of sounds[k]) {
+          clubDebug.setFault(k, s);
+          for (const other of clubDebug.players) {
+            const info = clubDebug.mixer.inspectTrack(other);
+            const want = other === k ? s : null;
+            if (info.fault !== want) problems.push(`${k}:${s} leaked onto ${other}:${info.fault}`);
+          }
+          clubDebug.setFault(k, null);
+        }
+      }
+      return problems;
+    }""")
+    assert not fault_matrix, f'Fault isolation breaches: {fault_matrix}'
+    print(f'[{label}] all 14 track faults isolated', flush=True)
+
+    # Measure 12 full rendered frames (SwiftShader software WebGL + draw call / triangle count).
+    perf = page.evaluate("""() => {
+      clubDebug.state.roadie.x = -2.1;
+      clubDebug.state.roadie.z = -0.35;
+      clubDebug.state.roadie.crouch = true;
+      const times = [];
+      for (let i = 0; i < 12; i++) {
+        const t0 = performance.now();
+        clubDebug.step(1 / 60);
+        times.push(performance.now() - t0);
+      }
+      times.sort((a, b) => a - b);
+      const mean = times.reduce((a, b) => a + b, 0) / times.length;
+      const p95 = times[Math.floor(times.length * 0.95)];
+      return { meanMs: +mean.toFixed(2), p95Ms: +p95.toFixed(2), ...clubDebug.stats() };
+    }""")
+    page.screenshot(path=str(OUT / f'club_{label}_3show.png'))
+
+    page.evaluate('clubDebug.finish(); clubDebug.step(1 / 60);')
+    page.screenshot(path=str(OUT / f'club_{label}_4review.png'))
+
+    ctx.close()
+    assert not errors, f'{label} browser errors: {errors}'
+    return perf
+
+
+def main():
+    httpd, port = start_server()
+    url = f'http://127.0.0.1:{port}/#debug'
+    chrome = shutil.which('google-chrome') or shutil.which('chromium')
+    launch_opts = {
+        'args': [
+            '--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist',
+            '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required',
+        ],
+    }
+    if chrome:
+        launch_opts['executable_path'] = chrome
+    try:
+        with sync_playwright() as p:
+            browser = p.chromium.launch(**launch_opts)
+            desktop = run_check(browser, url, 'desktop', {'width': 1280, 'height': 720}, touch=False)
+            phone = run_check(browser, url, 'phone', {'width': 780, 'height': 360}, touch=True)
+            browser.close()
+    finally:
+        httpd.shutdown()
+    print(json.dumps({'desktop': desktop, 'phone': phone}, indent=2), flush=True)
+
+
+if __name__ == '__main__':
+    main()

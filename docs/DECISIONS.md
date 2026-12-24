@@ -17,16 +17,16 @@ What is settled, with the reason. To change one, propose it. Do not argue it aga
 
 6. **Shipped songs are played on recorded instruments.** 2026-12-23, after Santtu played the by-ear version: "It's hard to tell which instrument falls out because they all sound like MIDI crap." `music/` arranges the song on free recordings. Synthesis stays only where the real thing is electronic: the theremin.
 
-7. **Another night, another band.** 2026-12-23, Santtu's idea: a band name picked at random, and members picked from a roster of funny-looking characters with odd names. Six singers, sixteen players who can each end up on any instrument, and OTHER, who is always OTHER. They live in `prototype/js/roster.js`. Every joke takes its names and pronouns from there.
+7. **Another night, another band.** 2026-12-23, Santtu's idea: a band name picked at random, and members picked from a roster of funny-looking characters with odd names. Six singers, sixteen players who can each end up on any instrument, and OTHER, who is always OTHER. They live in `src/sim/roster.ts` (and `prototype/js/roster.js`). Every joke takes its names and pronouns from there.
+
+8. **Primarily a game, self-contained enough to also live as an Easter egg in Stemma.** 2026-12-23, after Santtu played `random-bands`: recorded instruments sound much better, difficulty feels fine, random bands look good, and it is primarily a game that could also ship as an Easter egg inside Stemma.
+   - Build the game properly in `src/` with pure seeded `sim/`, strict layer checks and pull requests.
+   - Keep "Start the show" first and keep "Just watch the band" sharing the same stage, band and stems.
+   - Keep it compact and free of outside calls so it can sit inside Stemma or ship standalone on itch.io, CrazyGames or Steam.
 
 ## Open
 
-- **Sponge Doorknobs.** Santtu's idea, and in the prototype. It is not free of a real band: Santtu remembers the Meat Puppets using it as a made-up name once, and a fan's list of recordings has it beside a show at Slim's in San Francisco on 1993-04-18 (seen only in a search result, the page could not be opened). The US trademark register has nothing under the name, no band was found using it now, and the EU register could not be reached. That makes trouble unlikely, not impossible, and this is not legal advice. Before a public release, ask the band or drop the line from `roster.js`.
-
-- **What this becomes.** Santtu, 2026-12-23: very fun, difficult, and not sure whether it is a full game, an Easter egg inside Stemma or almost a visualizer for it. A release on itch.io, CrazyGames or Steam stays possible. Until that is settled:
-  - Both are kept playable from one page: "Start the show" is the game, "Just watch the band" is the visualizer.
-  - They share the band, the stage, the sound and the song reader. Only the game knows about faults, ego and being seen.
-  - Nothing goes in that would tie it to Stemma or keep it out of a store.
+- **Sponge Doorknobs.** Santtu's idea, and in the roster. It is not free of a real band: Santtu remembers the Meat Puppets using it as a made-up name once, and a fan's list of recordings has it beside a show at Slim's in San Francisco on 1993-04-18 (seen only in a search result, the page could not be opened). The US trademark register has nothing under the name, no band was found using it now, and the EU register could not be reached. That makes trouble unlikely, not impossible, and this is not legal advice. Before a public release, ask the band or drop the line from `roster.ts`.
 
 - **The name.** Looked up on 2026-12-23 in the US trademark register and on the web. The EU register could not be reached, so check it before committing to any of these.
   - *Check 1, 2*: no game found. US filings for the phrase are dead, apart from one live CHECK ONE, TWO for health education events. Very hard to search for, since every sound engineer on the internet says it.

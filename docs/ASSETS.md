@@ -6,8 +6,26 @@ Allowed: made by Santtu, CC0, CC BY with the credit shown in the game, or bought
 
 | File | From | License | Credit |
 |---|---|---|---|
-
-Nothing yet.
+| `song/drums.mp3` | Arranged by `music/render.py` on Karoryfer *Big Rusty Drums* and Versilian *VCSL* claps | CC0 | None required |
+| `song/bass.mp3` | Arranged by `music/render.py` on Karoryfer *Growlybass* | CC0 | None required |
+| `song/guitar.mp3` | Arranged by `music/render.py` on Karoryfer *Black and Green Guitars* | CC0 | None required |
+| `song/keys.mp3` | Arranged by `music/render.py` on Versilian *VCSL* Steinway B | CC0 | None required |
+| `song/vocals.mp3` | Arranged by `music/render.py` on Karoryfer *272 Merry Orks* | CC0 | None required |
+| `song/one-two.mp3` | Arranged by `music/render.py` on Karoryfer *272 Merry Orks* | CC0 | None required |
+| `song/other-accordion.mp3` | Arranged by `music/render.py` on Versilian *VCSL* Hohner Super 64 | CC0 | None required |
+| `song/other-harmonica.mp3` | Arranged by `music/render.py` on Versilian *VCSL* Hohner Super 64 | CC0 | None required |
+| `song/other-keytar.mp3` | Arranged by `music/render.py` on Versilian *VCSL* TX81Z Clavisynth | CC0 | None required |
+| `song/other-theremin.mp3` | Synthesized by `music/render.py` (original score) | Own / CC0 | None required |
+| `sfx/step.mp3` | Arranged by `music/sfx.py` on Karoryfer *Big Rusty Drums* | CC0 | None required |
+| `sfx/case.mp3` | Arranged by `music/sfx.py` on Karoryfer *Big Rusty Drums* | CC0 | None required |
+| `sfx/plug.mp3` | Arranged by `music/sfx.py` on Karoryfer *Big Rusty Drums* | CC0 | None required |
+| `sfx/pop.mp3` | Arranged by `music/sfx.py` on Karoryfer *Black and Green Guitars* and *Big Rusty Drums* | CC0 | None required |
+| `sfx/thump.mp3` | Arranged by `music/sfx.py` on Karoryfer *Big Rusty Drums* | CC0 | None required |
+| `sfx/tap.mp3` | Arranged by `music/sfx.py` on Karoryfer *Big Rusty Drums* and *272 Merry Orks* | CC0 | None required |
+| `sfx/sticks.mp3` | Arranged by `music/sfx.py` on Karoryfer *Big Rusty Drums* | CC0 | None required |
+| `sfx/splat.mp3` | Arranged by `music/sfx.py` on Karoryfer *Big Rusty Drums* and *272 Merry Orks* | CC0 | None required |
+| `sfx/boo.mp3` | Arranged by `music/sfx.py` on Karoryfer *272 Merry Orks* | CC0 | None required |
+| `sfx/cheer.mp3` | Arranged by `music/sfx.py` on Versilian *VCSL* claps and Karoryfer *272 Merry Orks* | CC0 | None required |
 
 ## The prototype's song
 

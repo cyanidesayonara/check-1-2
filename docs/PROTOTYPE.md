@@ -98,3 +98,7 @@ The band plays, nothing breaks, the camera comes closer, every player has a lamp
 ## A different band every night
 
 `js/roster.js` holds who they are, `js/cast.js` dresses them and `js/logo.js` draws the banner and the drumhead. Nobody comes back the very next night. `checks/cast.mjs` dresses all of them, fills every joke for 200 bands, rolls 5,000 bands to see that nobody plays two instruments, and takes pictures into `out/`. The voice in the recording is the same for every singer.
+
+## Played by Santtu again, 2026-12-23
+
+Recorded instruments sound much better, difficulty feels fine now, and the random bands look good. It is primarily a game, and could also live as an Easter egg inside Stemma. Time to build it properly in `src/`.
