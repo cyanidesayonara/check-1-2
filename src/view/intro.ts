@@ -166,8 +166,8 @@ export function applyIntroCamera(
   endLook: THREE.Vector3,
 ): number {
   const drift = Math.sin(nowT * 0.75) * 0.035;
-  const closePos = new THREE.Vector3(1.16 + drift, 1.54, wide ? 2.48 : 2.85);
-  const closeLook = new THREE.Vector3(-0.22, 1.36, 1.38);
+  const closePos = new THREE.Vector3(1.2 + drift, 1.58, wide ? 2.62 : 2.95);
+  const closeLook = new THREE.Vector3(-0.22, 1.46, 1.38);
 
   if (intro.phase === 'wait' || intro.t < INTRO_REVEAL_S) {
     const lean = intro.phase === 'play' && intro.t >= 0.42 && intro.t < 2.02 ? smooth((intro.t - 0.42) / 0.35) * 0.16 : 0;

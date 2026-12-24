@@ -3,7 +3,9 @@
 
 import * as THREE from 'three';
 import type { VenueId } from '../sim/venues.ts';
+import { bake } from './bake.ts';
 import { box, cyl, glowSprite, M, makeTexture, std } from './materials.ts';
+import { brickSurface, posterTexture } from './textures.ts';
 
 export interface VenueLook {
   bg: number;
@@ -49,21 +51,7 @@ export const VENUE_LOOKS: Record<VenueId, VenueLook> = {
 
 function buildCellarShell(): THREE.Group {
   const g = new THREE.Group();
-  const brickTex = makeTexture(512, 256, (q) => {
-    q.fillStyle = '#1b1619';
-    q.fillRect(0, 0, 512, 256);
-    for (let r = 0; r < 16; r++) {
-      for (let c = -1; c < 11; c++) {
-        const v = (r * 31 + c * 17) % 13;
-        q.fillStyle = `rgb(${64 + v * 2},${40 + v},${39 + v})`;
-        q.fillRect(c * 50 + (r % 2) * 25 + 1, r * 16 + 1, 47, 13);
-      }
-    }
-  });
-  brickTex.wrapS = THREE.RepeatWrapping;
-  brickTex.wrapT = THREE.RepeatWrapping;
-  brickTex.repeat.set(3, 2);
-  const backWall = new THREE.Mesh(new THREE.PlaneGeometry(21.6, 8), new THREE.MeshStandardMaterial({ map: brickTex, roughness: 0.95 }));
+  const backWall = new THREE.Mesh(new THREE.PlaneGeometry(21.6, 8), new THREE.MeshStandardMaterial({ ...brickSurface(), bumpScale: 3, roughness: 0.94 }));
   backWall.position.set(0, 4, -4.9);
   backWall.receiveShadow = true;
   g.add(backWall);
@@ -75,6 +63,24 @@ function buildCellarShell(): THREE.Group {
     }
   }
   g.add(box(21.6, 0.4, 0.4, M.black, 0, 7.1, 2.6));
+  // Pipes that have been painted over more often than fixed, and what is left of last month's posters.
+  const pipe = std(0x4a3f42, 0.5, { metalness: 0.35 });
+  for (const [y, r] of [[5.75, 0.07], [5.98, 0.045]] as const) {
+    const run = cyl(r, r, 21, pipe, 0, y, -4.78, 12);
+    run.rotation.z = Math.PI / 2;
+    g.add(run);
+  }
+  for (const x of [-5.55, 5.2]) {
+    g.add(cyl(0.055, 0.055, 5.75, pipe, x, 2.88, -4.8, 12));
+    for (const y of [1.1, 3.6]) g.add(cyl(0.085, 0.085, 0.07, M.metal, x, y, -4.8, 12));
+  }
+  ([[-5.1, 2.5, 0.05], [4.75, 2.35, -0.07], [5.75, 2.6, 0.04], [-7.0, 2.2, -0.03]] as const).forEach(([x, y, tilt], i) => {
+    const poster = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.87), new THREE.MeshStandardMaterial({ map: posterTexture(i), roughness: 0.95 }));
+    poster.position.set(x, y, -4.86);
+    poster.rotation.z = tilt;
+    poster.receiveShadow = true;
+    g.add(poster);
+  });
   return g;
 }
 
@@ -181,7 +187,7 @@ export function buildVenueShells(scene: THREE.Scene): Record<VenueId, THREE.Grou
   };
   for (const [id, group] of Object.entries(shells) as [VenueId, THREE.Group][]) {
     group.visible = id === 'cellar';
-    scene.add(group);
+    scene.add(bake(group));
   }
   return shells;
 }

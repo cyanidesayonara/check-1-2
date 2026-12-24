@@ -9,6 +9,7 @@ import {
 } from '../sim/show.ts';
 import { ClubHud } from '../ui/hud.ts';
 import { ClubView } from '../view/club.ts';
+import { loadFonts } from './fonts.ts';
 import { ControllerInput } from './input.ts';
 import { IntroController } from './introFlow.ts';
 import { loadTour, saveTour } from './storage.ts';
@@ -22,6 +23,7 @@ const loadEl = document.getElementById('load') as HTMLElement;
 let tour = loadTour();
 const state = createShow(Date.now() & 0x7fffffff);
 let view: ClubView;
+await loadFonts();
 try {
   view = new ClubView(canvas, state);
 } catch (err) {
@@ -341,8 +343,11 @@ let prevNow = performance.now();
 function loop(now: number): void {
   requestAnimationFrame(loop);
   const dt = Math.min(MAX_DT_S, Math.max(0.001, (now - prevNow) / 1000));
+  if (!frozenForTest) {
+    view.noteFrame((now - prevNow) / 1000);
+    stepFrame(dt);
+  }
   prevNow = now;
-  if (!frozenForTest) stepFrame(dt);
 }
 requestAnimationFrame(loop);
 

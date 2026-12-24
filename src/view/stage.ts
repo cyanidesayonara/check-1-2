@@ -3,21 +3,17 @@
 import * as THREE from 'three';
 import { GEAR, KINDS, STRIPS, type BandIdentity, type GearKind } from '../sim/roster.ts';
 import type { VenueId } from '../sim/venues.ts';
+import { bake } from './bake.ts';
+import { contactShadow } from './body.ts';
+import { Crowd } from './crowd.ts';
 import { BeamRig, buildGearRig, CableRig, type GearRig, type StripRig } from './gear.ts';
+import { buildKit } from './kit.ts';
 import {
-  box, cyl, glowSprite, HAZE_TEX, labelMesh, M, makeTexture, paintBanner, paintDrumhead, std,
+  box, cyl, glowSprite, HAZE_TEX, labelMesh, M, makeTexture, paintBanner, paintDrumhead, SOFT_GLOW, std,
 } from './materials.ts';
 import { flightCaseMesh } from './person.ts';
+import { drawFolds, plankSurface } from './textures.ts';
 import { buildVenueShells, VENUE_LOOKS } from './venues.ts';
-
-export interface CrowdPerson {
-  x: number;
-  z: number;
-  baseY: number;
-  phase: number;
-  armChance: number;
-  scale: number;
-}
 
 export interface BuiltStage {
   applyVenue: (id: VenueId) => void;
@@ -27,10 +23,7 @@ export interface BuiltStage {
   gearRigs: Record<GearKind, GearRig>;
   cables: Record<GearKind, CableRig>;
   stripRigs: StripRig[];
-  crowd: CrowdPerson[];
-  crowdBody: THREE.InstancedMesh;
-  crowdHead: THREE.InstancedMesh;
-  crowdArm: THREE.InstancedMesh;
+  crowd: Crowd;
   hemi: THREE.HemisphereLight;
   keyLight: THREE.SpotLight;
   wingLights: THREE.PointLight[];
@@ -40,32 +33,34 @@ export interface BuiltStage {
   haze: THREE.Sprite[];
 }
 
+/** A floor monitor, facing the band. Low enough to see every foot behind it. */
+function wedge(x: number): THREE.Group {
+  const g = new THREE.Group();
+  g.position.set(x, 0, 2.98);
+  const cab = box(0.62, 0.24, 0.26, M.tolex, 0, 0.13, 0);
+  cab.rotation.x = 0.42;
+  const back = box(0.5, 0.05, 0.02, M.metal, 0, 0.13, 0.15, false);
+  back.rotation.x = 0.42;
+  g.add(cab, back);
+  return g;
+}
+
 export function buildClubStage(scene: THREE.Scene): BuiltStage {
   const bgColor = new THREE.Color(VENUE_LOOKS.cellar.bg);
   const fog = new THREE.Fog(VENUE_LOOKS.cellar.bg, VENUE_LOOKS.cellar.fogNear, VENUE_LOOKS.cellar.fogFar);
   scene.background = bgColor;
   scene.fog = fog;
 
-  const plankTex = makeTexture(512, 512, (g) => {
-    for (let i = 0; i < 8; i++) {
-      const v = 38 + ((i * 37) % 16);
-      g.fillStyle = `rgb(${v + 10},${v},${v - 4})`;
-      g.fillRect(0, i * 64, 512, 63);
-      g.fillStyle = 'rgba(0,0,0,0.68)';
-      g.fillRect(0, i * 64 + 62, 512, 2);
-      g.fillRect((i * 173) % 512, i * 64, 2, 64);
-    }
-  });
-  plankTex.wrapS = THREE.RepeatWrapping;
-  plankTex.wrapT = THREE.RepeatWrapping;
-  plankTex.repeat.set(4, 2);
-
-  const floorMat = new THREE.MeshStandardMaterial({ map: plankTex, roughness: 0.6 });
+  const floorMat = new THREE.MeshStandardMaterial({ ...plankSurface(), bumpScale: 2.2, roughness: 0.52 });
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(21.6, 8.0), floorMat);
   floor.rotation.x = -Math.PI / 2;
   floor.position.set(0, 0, -0.9);
   floor.receiveShadow = true;
-  scene.add(floor, box(21.6, 1.3, 0.32, M.black, 0, -0.66, 3.1));
+  // The lip of the stage: a skirt, a worn metal edge and wedges beyond where anyone can walk.
+  const lip = new THREE.Group();
+  lip.add(box(21.6, 1.3, 0.32, M.black, 0, -0.66, 3.1), box(21.6, 0.045, 0.05, M.metal, 0, -0.01, 3.255, false));
+  for (const x of [-4.6, -1.45, 1.05, 4.2]) lip.add(wedge(x));
+  scene.add(floor, bake(lip));
 
   const pit = new THREE.Mesh(new THREE.PlaneGeometry(44, 18), std(0x110e15, 0.92));
   pit.rotation.x = -Math.PI / 2;
@@ -74,20 +69,28 @@ export function buildClubStage(scene: THREE.Scene): BuiltStage {
 
   const venueShells = buildVenueShells(scene);
 
-  const bannerTex = makeTexture(1024, 420, () => {});
-  const headTex = makeTexture(256, 256, () => {});
+  const bannerTex = makeTexture(1536, 630, () => {});
+  const headTex = makeTexture(512, 512, () => {});
   const paintLogos = (band: BandIdentity) => {
     const bImg = bannerTex.image as HTMLCanvasElement;
     const hImg = headTex.image as HTMLCanvasElement;
-    paintBanner(bImg.getContext('2d')!, bImg.width, bImg.height, band);
-    paintDrumhead(hImg.getContext('2d')!, hImg.width, hImg.height, band);
+    // Both painters think in their first sizes, 1024 by 420 and 256 square.
+    const onCanvas = (img: HTMLCanvasElement, w: number, paint: (g: CanvasRenderingContext2D) => void) => {
+      const g = img.getContext('2d')!;
+      g.setTransform(img.width / w, 0, 0, img.width / w, 0, 0);
+      paint(g);
+    };
+    onCanvas(bImg, 1024, (g) => { paintBanner(g, 1024, 420, band); drawFolds(g, 1024, 420, 9, 0.42); });
+    onCanvas(hImg, 256, (g) => paintDrumhead(g, 256, 256, band));
     bannerTex.needsUpdate = true;
     headTex.needsUpdate = true;
   };
   const backdropMat = new THREE.MeshBasicMaterial({ map: bannerTex, color: 0x888888 });
   const backdrop = new THREE.Mesh(new THREE.PlaneGeometry(9.2, 3.78), backdropMat);
   backdrop.position.set(0, 3.65, -4.75);
-  scene.add(backdrop);
+  const rail = cyl(0.035, 0.035, 9.7, M.metal, 0, 5.58, -4.72, 12);
+  rail.rotation.z = Math.PI / 2;
+  scene.add(backdrop, rail);
 
   const truss = new THREE.Group();
   for (const [y, z] of [[6.3, -2.2], [6.6, -2.2], [6.3, 1.65], [6.6, 1.65]] as const) {
@@ -100,29 +103,13 @@ export function buildClubStage(scene: THREE.Scene): BuiltStage {
       truss.add(strut);
     }
   }
-  scene.add(truss);
+  scene.add(bake(truss));
 
-  scene.add(box(3.4, 0.4, 2.0, M.black, 0, 0.2, -3.7));
-  const kit = new THREE.Group();
+  const riser = new THREE.Group();
+  riser.add(box(3.4, 0.36, 2.0, M.black, 0, 0.18, -3.7), box(3.44, 0.05, 2.04, M.metal, 0, 0.36, -3.7), box(3.36, 0.03, 1.96, M.cloth, 0, 0.385, -3.7));
+  scene.add(bake(riser), contactShadow(SOFT_GLOW, 4.6, 3.2, 0.8).translateY(-3.7));
+  const { group: kit, cymbals } = buildKit(headTex);
   kit.position.set(0, 0.4, -3.45);
-  const shell = std(0xb01f3c, 0.3, { metalness: 0.3 });
-  const kick = cyl(0.42, 0.42, 0.5, shell, 0, 0.44, 0.42, 22);
-  kick.rotation.x = Math.PI / 2;
-  const frontSkin = new THREE.Mesh(new THREE.CircleGeometry(0.4, 24), new THREE.MeshStandardMaterial({ map: headTex, roughness: 0.6 }));
-  frontSkin.position.set(0, 0.44, 0.68);
-  kit.add(
-    kick, frontSkin,
-    cyl(0.2, 0.2, 0.24, shell, -0.27, 0.98, 0.3),
-    cyl(0.21, 0.21, 0.26, shell, 0.27, 0.98, 0.3),
-    cyl(0.27, 0.27, 0.42, shell, 0.72, 0.45, 0),
-    cyl(0.22, 0.22, 0.17, M.chrome, -0.6, 0.62, 0.02),
-  );
-  const cymbals = ([[-1.05, 0.95, 0.12, 0.27], [-0.72, 1.5, 0.42, 0.36], [0.92, 1.45, 0.38, 0.4]] as const).map(([x, y, z, r]) => {
-    const cym = cyl(0.03, r, 0.035, M.brass, x, y, z, 20);
-    cym.rotation.x = 0.16;
-    kit.add(cym, cyl(0.018, 0.018, y, M.metal, x, y / 2, z, 6));
-    return cym;
-  });
   scene.add(kit);
 
   const catering = new THREE.Group();
@@ -130,7 +117,7 @@ export function buildClubStage(scene: THREE.Scene): BuiltStage {
   const sSign = labelMesh('Crew sandwich (1)', 1.3, 0.24);
   sSign.position.set(0, 0.55, 0.42);
   catering.add(box(1.9, 0.06, 0.8, M.wood, 0, 0.85, 0), cyl(0.2, 0.2, 0.03, M.white, -0.25, 0.9, 0.05), box(0.22, 0.09, 0.16, std(0xd9b46c), -0.25, 0.95, 0.05), sSign);
-  scene.add(catering);
+  scene.add(bake(catering));
   const dockSign = labelMesh('LOADING DOCK', 2.2, 0.34);
   dockSign.position.set(-8.5, 3.0, -4.8);
   scene.add(dockSign, box(2.1, 2.6, 0.06, std(0x504c58, 0.6, { metalness: 0.4 }), -8.5, 1.3, -4.82));
@@ -172,46 +159,23 @@ export function buildClubStage(scene: THREE.Scene): BuiltStage {
     const tag = labelMesh('BARGAIN VOLTS', 0.8, 0.14);
     tag.position.set(0.05, 0.07, 0.135);
     group.add(lamp, halo, tag);
-    scene.add(group);
+    scene.add(bake(group));
     return { group, lampMat, halo };
   });
 
-  // Raked 6-row foreground crowd (156 fans) filling the bottom of the club frame.
-  const ROWS = 6;
-  const COLS = 26;
-  const COUNT = ROWS * COLS;
-  const crowdBody = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.28, 0.68, 4, 10), std(0xffffff, 0.92), COUNT);
-  const crowdHead = new THREE.InstancedMesh(new THREE.SphereGeometry(0.185, 12, 10), std(0xffffff, 0.85), COUNT);
-  const crowdArm = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.058, 0.56, 3, 6), std(0xffffff, 0.9), COUNT);
-  const jacketPalette = [0x262030, 0x352635, 0x1f2b38, 0x3d2a24, 0x2a2f27, 0x47263a];
-  const hairPalette = [0x1c161a, 0x3c271e, 0x5c3824, 0x292433, 0x73492a, 0x17151c];
-  const colorTmp = new THREE.Color();
-  const crowd: CrowdPerson[] = [];
-
-  for (let i = 0; i < COUNT; i++) {
-    const r = Math.floor(i / COLS);
-    const c = i % COLS;
-    const z = 3.55 + r * 0.68 + Math.sin(i * 3.1) * 0.11;
-    const x = -10.2 + c * 0.81 + (r % 2) * 0.4 + Math.sin(i * 7.3) * 0.15;
-    const rake = ((z - 3.55) / 3.8) * 0.92;
-    const baseY = -0.58 + rake + Math.sin(i * 5.7) * 0.08;
-    crowd.push({ x, z, baseY, phase: (i * 0.618) % 1, armChance: (i * 0.377) % 1, scale: 0.96 + ((i * 13) % 7) * 0.02 });
-    crowdBody.setColorAt(i, colorTmp.setHex(jacketPalette[i % jacketPalette.length]!));
-    crowdHead.setColorAt(i, colorTmp.setHex(hairPalette[(i * 3) % hairPalette.length]!));
-    crowdArm.setColorAt(i, colorTmp.setHex(jacketPalette[(i + 2) % jacketPalette.length]!));
-  }
-  for (const inst of [crowdBody, crowdHead, crowdArm]) {
-    inst.frustumCulled = false;
-    if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
-    scene.add(inst);
-  }
+  const crowd = new Crowd(scene);
 
   const hemi = new THREE.HemisphereLight(0xb9a8d8, 0x2a1e24, 0.52);
-  const keyLight = new THREE.SpotLight(0xfff1d8, 320, 26, 0.52, 0.5, 1.05);
+  const keyLight = new THREE.SpotLight(0xfff1d8, 120, 26, 0.52, 0.7, 1.05);
   keyLight.position.set(1.8, 8.2, 10.8);
   keyLight.castShadow = true;
-  keyLight.shadow.mapSize.set(1024, 1024);
-  keyLight.shadow.bias = -0.0015;
+  const shadowSize = window.innerWidth < 820 ? 1024 : 2048;
+  keyLight.shadow.mapSize.set(shadowSize, shadowSize);
+  keyLight.shadow.bias = -0.0008;
+  keyLight.shadow.normalBias = 0.02;
+  keyLight.shadow.radius = 3;
+  keyLight.shadow.camera.near = 4;
+  keyLight.shadow.camera.far = 22;
   scene.add(hemi, keyLight, keyLight.target);
 
   const crowdRim = new THREE.DirectionalLight(0xff8a64, 0.95);
@@ -261,7 +225,7 @@ export function buildClubStage(scene: THREE.Scene): BuiltStage {
 
   return {
     applyVenue, paintLogos, backdropMat, cymbals, gearRigs, cables, stripRigs,
-    crowd, crowdBody, crowdHead, crowdArm,
+    crowd,
     hemi, keyLight, wingLights, crowdRim, movers, pars, haze,
   };
 }
