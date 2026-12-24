@@ -24,9 +24,9 @@ What is settled, with the reason. To change one, propose it. Do not argue it aga
    - Keep "Start the show" first and keep "Just watch the band" sharing the same stage, band and stems.
    - Keep it compact and free of outside calls so it can sit inside Stemma or ship standalone on itch.io, CrazyGames or Steam.
 
-## Open
+9. **Keep "Sponge Doorknobs" in the band roster.** 2026-12-24, Santtu's call: keep it as a personal Easter egg in the random band pool.
 
-- **Sponge Doorknobs.** Santtu's idea, and in the roster. It is not free of a real band: Santtu remembers the Meat Puppets using it as a made-up name once, and a fan's list of recordings has it beside a show at Slim's in San Francisco on 1993-04-18 (seen only in a search result, the page could not be opened). The US trademark register has nothing under the name, no band was found using it now, and the EU register could not be reached. That makes trouble unlikely, not impossible, and this is not legal advice. Before a public release, ask the band or drop the line from `roster.ts`.
+## Open
 
 - **The name.** Looked up on 2026-12-23 in the US trademark register and on the web. The EU register could not be reached, so check it before committing to any of these.
   - *Check 1, 2*: no game found. US filings for the phrase are dead, apart from one live CHECK ONE, TWO for health education events. Very hard to search for, since every sound engineer on the internet says it.

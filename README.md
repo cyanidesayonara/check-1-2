@@ -18,4 +18,4 @@ npm run proto        # the earlier prototype on http://localhost:5180
 - `docs/PROTOTYPE.md`: what the prototype taught us
 - `AGENTS.md`: how to work here
 
-Private and all rights reserved. Third-party material is listed in `docs/ASSETS.md`.
+All rights reserved. Third-party material is listed in `docs/ASSETS.md`.
