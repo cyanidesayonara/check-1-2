@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Check 1, 2</title>
+<meta name="claude:search" content="A playable 3D comedy game prototype about a rock band's roadie, saving a rock star's ego. The player carries amps onto a small club stage, plugs in cables and does soundchecks, then sneaks on during the show to fix whatever fails, hiding from the stage lights and the singer, who takes the credit. Every instrument is a separate audio stem that goes silent when its gear breaks. Players can load their own song stems. Works with a gamepad with rumble, a keyboard or touch.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700&family=New+Rocker&family=Permanent+Marker&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#1a181d;--tape:#f2ecdc;--deep:#c23a12;--big:"New Rocker",Impact,serif;--hand:"Permanent Marker","Comic Sans MS",cursive}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden;background:#0b090e;color:var(--tape);font:500 16px/1.45 Archivo,system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block}#load{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center}
+button{font:700 16px/1.1 Archivo,system-ui,sans-serif;color:var(--ink);background:var(--tape);border:0;min-height:44px;padding:12px 18px;cursor:pointer;border-radius:2px}button:hover{background:#fff}button.main{background:var(--deep);color:#fff}button.main:hover{background:#a52f0c}button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+kbd{font:700 14px/1 Archivo,sans-serif;background:var(--tape);color:var(--ink);border-radius:3px;padding:3px 7px;margin-right:3px;white-space:nowrap}
+#title{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:space-between;gap:18px;padding:max(26px,env(safe-area-inset-top)) max(4.5vw,18px) 0;overflow:auto;touch-action:auto;background:linear-gradient(90deg,rgb(11 9 14/.88),rgb(11 9 14/.6) 34%,transparent 58%)}
+#title h1{font:400 clamp(56px,9.6vw,138px)/.86 var(--big);margin:0;color:var(--tape);text-shadow:0 4px 0 var(--deep),0 8px 26px #000}
+#title p{margin:16px 0 0;max-width:25em;font-size:18px;text-shadow:0 1px 8px #000,0 0 2px #000}.go{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+#ownBox{margin-top:18px;max-width:470px;background:var(--tape);color:var(--ink);padding:12px 14px;rotate:-.6deg}#ownBox.over{background:#ffc02e}#ownBox div{display:flex;flex-wrap:wrap;gap:8px}#ownBox button{background:var(--ink);color:#fff}#ownBox p{font-size:15px;margin:8px 0 0;text-shadow:none;max-width:none}
+#how{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:center;margin:0 calc(max(4.5vw,18px)*-1);padding:13px max(4.5vw,18px) max(13px,env(safe-area-inset-bottom));background:var(--ink);font-size:15px}#how span{white-space:nowrap}#padstate{flex:1 1 auto;color:#ffb79f}#how claude-share,#how claude-comment{--claude-color:#fff;--claude-background:transparent}
+.pad,.keys,.touch{display:none!important}[data-device=pad] .pad,[data-device=keys] .keys,[data-device=touch] .touch{display:inline!important}
+#hud{position:fixed;inset:0;pointer-events:none;display:none}[data-mode=play] #hud{display:block}
+#left{position:absolute;top:max(12px,env(safe-area-inset-top));left:max(14px,env(safe-area-inset-left));width:min(220px,42vw);z-index:3}
+#bars{display:grid;gap:6px}#bars>div{background:var(--tape);color:var(--ink);padding:6px 10px 8px;font-weight:700;font-size:15px}.track{height:9px;background:#c9c1ad;margin-top:3px}.track div{height:100%}#egoBar{background:#1f8f4a}#egoBar.low{background:var(--deep)}#seenBar{background:var(--ink)}#seenRow.hot{background:var(--deep)!important;color:#fff}
+#clock{background:var(--tape);color:var(--ink);padding:7px 14px;font-weight:700;width:max-content}#clock b{display:block;font:400 46px/1 var(--hand)}#clock.late{background:var(--deep);color:#fff}
+#caption{position:absolute;z-index:3;top:max(12px,env(safe-area-inset-top));left:50%;translate:-50% 0;width:max-content;max-width:min(520px,calc(100vw - 480px));background:var(--ink);padding:10px 16px;text-align:center;font-weight:700;opacity:0;transition:opacity .15s}#caption.on{opacity:1}#caption.lyric{background:none;font:400 clamp(22px,2.7vw,36px)/1.15 var(--big);text-shadow:0 2px 0 #000,0 0 14px #000}
+#pauseBtn{position:absolute;z-index:4;pointer-events:auto;right:max(14px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));padding:10px 14px}
+#desk{position:absolute;z-index:2;left:50%;translate:-50%;bottom:max(12px,env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;justify-content:center;gap:5px;background:#26232c;padding:7px;border-radius:4px;width:max-content;max-width:calc(100vw - 20px)}
+.ch{width:104px;background:var(--tape);color:var(--ink);padding:4px 7px 5px;position:relative;line-height:1.1;overflow:hidden}.ch b{font:400 18px/1.15 var(--hand);display:block}.ch small{font-size:13px;font-weight:700;display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}.ch i{position:absolute;right:7px;top:8px;width:11px;height:11px;border-radius:50%;background:#8b8577}
+.ch[data-s=ok] i{background:#17a34a}.ch[data-s=warn]{background:#ffc02e}.ch[data-s=warn] i{background:#7a4b00}.ch[data-s=dead]{background:var(--deep);color:#fff}.ch[data-s=dead] i{background:#fff}.ch[data-s=off]{background:#a49d8d}
+#timeline{position:absolute;z-index:2;left:50%;translate:-50%;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 74px);width:min(772px,calc(100vw - 20px));height:20px;background:#26232c}#segs{display:flex;height:100%}#segs div{font-size:13px;line-height:20px;font-weight:700;padding-left:5px;overflow:hidden;white-space:nowrap;border-right:2px solid #0b090e;color:#cfc8ba}#segs .big{background:var(--deep);color:#fff}#segs .solo{background:#2c5fb8;color:#fff}#head{position:absolute;top:-4px;bottom:-4px;width:4px;margin-left:-2px;background:#fff}
+#tip{position:absolute;z-index:3;left:50%;translate:-50%;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 106px);background:#ffc02e;color:var(--ink);font-weight:700;padding:7px 14px;width:max-content;max-width:min(680px,calc(100vw - 28px));text-align:center}
+#prompt{position:absolute;z-index:6;translate:-50% -100%;display:flex;gap:8px;align-items:center;background:var(--tape);color:var(--ink);font-weight:700;padding:7px 12px 7px 7px;max-width:260px;overflow:hidden}#prompt span{line-height:1.15;flex:0 1 auto;width:max-content}#prompt::after{content:"";position:absolute;left:0;bottom:0;height:5px;width:calc(var(--p,0)*100%);background:var(--deep)}#prompt kbd{background:var(--ink);color:#fff;margin:0;flex:none}#prompt.quiet{opacity:.72}#prompt.warn{background:#ffc02e}
+#floats{position:absolute;inset:0;z-index:5}.toast{position:absolute;translate:-50% -100%;font:400 21px/1.05 var(--hand);background:var(--tape);color:var(--ink);padding:7px 12px;white-space:nowrap;animation:up 1.6s both}.toast.bad{background:var(--deep);color:#fff}.toast.boo{background:none;font-size:25px;color:#fff;text-shadow:0 2px 0 #000,0 0 8px #000}@keyframes up{0%{transform:scale(.5) rotate(-5deg)}10%{transform:scale(1.1) rotate(2deg)}18%{transform:none}75%{opacity:1}100%{transform:translateY(-40px);opacity:0}}
+#zone{position:absolute;left:0;bottom:0;width:50%;height:75%;touch-action:none}#knobBase,#acts{display:none}[data-device=touch] #zone{pointer-events:auto}
+[data-device=touch] #knobBase{display:block;position:absolute;z-index:3;left:max(18px,env(safe-area-inset-left));bottom:calc(max(12px,env(safe-area-inset-bottom)) + 104px);width:104px;height:104px;border-radius:50%;background:rgb(38 35 44/.75);border:3px solid var(--tape)}#knob{position:absolute;inset:26px;border-radius:50%;background:var(--tape)}
+[data-device=touch] #acts{display:grid;gap:10px;position:absolute;z-index:5;right:max(18px,env(safe-area-inset-right));bottom:calc(max(12px,env(safe-area-inset-bottom)) + 104px);pointer-events:auto}#acts button{width:84px;height:62px;touch-action:none}
+.sheet{position:fixed;inset:0;z-index:9;display:grid;place-items:safe center;overflow:auto;padding:18px;background:rgb(11 9 14/.72);touch-action:auto}#pause>div{background:var(--tape);color:var(--ink);padding:26px;display:grid;gap:10px;width:min(320px,100%)}#pause h2{font:400 40px/1 var(--big);margin:0 0 6px}#pause button:not(.main),#review .go button:not(.main){background:#d6ceba}
+#review article{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:18px;width:min(900px,100%);color:var(--ink);align-items:start}#news{background:#eee7d6;padding:clamp(18px,3vw,32px);rotate:-.8deg}#news header{display:flex;justify-content:space-between;align-items:end;gap:12px;border-bottom:5px solid var(--ink);padding-bottom:8px;flex-wrap:wrap}#news header b{font:400 clamp(28px,4vw,42px)/1 var(--big)}#news h2{font:700 clamp(28px,4.2vw,46px)/1.02 Archivo,sans-serif;letter-spacing:-.02em;margin:18px 0 10px;text-wrap:balance}#news p{font-size:18px;margin:0 0 12px}#rStars{font-weight:700}
+#pay{background:#fff6b8;padding:20px;rotate:1.1deg}#pay h3{font:400 24px/1 var(--hand);margin:0 0 10px}#slip{margin:0;font-size:15px}#slip div{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid #cbbd74}#slip dd{margin:0;font-weight:700;white-space:nowrap}#slip .sum{border:0;border-top:3px solid var(--ink);font-weight:700;font-size:18px;padding-top:8px}#rNote{font-size:15px;margin:10px 0 0}#review .go{grid-column:1/-1;margin:0}
+@media(max-width:780px){#title{background:linear-gradient(rgb(11 9 14/.75),rgb(11 9 14/.35))}#caption{top:150px;max-width:calc(100vw - 28px)}#review article{grid-template-columns:minmax(0,1fr)}#desk{width:calc(100vw - 20px)}.ch{width:calc((100% - 15px)/4)}.ch b{font-size:16px}#timeline{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 114px)}#tip{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 144px)}[data-device=touch] #knobBase,[data-device=touch] #acts{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 214px)}#segs div{font-size:0}#title p{font-size:16px}#ownBox p{font-size:14px}}
+@media(max-height:480px){#title h1{font-size:46px}#title h1 br{display:none}#title p{margin-top:8px;font-size:15px}.go{margin-top:10px}#ownBox{margin-top:10px}#how{font-size:13px;padding-block:7px}#desk{width:max-content;max-width:calc(100vw - 260px);padding:4px;gap:3px}.ch{width:68px;padding:2px 5px}.ch b{font-size:14px}.ch small{font-size:12px}.ch i{top:5px;right:4px;width:8px;height:8px}#timeline{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 46px);height:12px;width:min(500px,calc(100vw - 260px))}#segs div{font-size:0}#tip{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 64px);font-size:14px;max-width:calc(100vw - 280px)}#clock b{font-size:30px}#left{width:170px}[data-device=touch] #knobBase,[data-device=touch] #acts{bottom:max(14px,env(safe-area-inset-bottom))}#caption{max-width:calc(100vw - 400px);top:10px;font-size:15px;padding:7px 12px}}
+@media(prefers-reduced-motion:reduce){.toast{animation-timing-function:steps(1)}}
+</style>
+</head>
+<body data-mode="load" data-device="keys">
+<canvas id="view"></canvas><div id="load">Finding somewhere to park the van…</div>
+<section id="title" hidden>
+  <div>
+    <h1>Check<br> 1, 2</h1>
+    <p>Set up the stage and plug everything in. Then hide in the dark and protect the most fragile thing in rock: the singer’s ego.</p>
+    <div class="go"><button class="main" id="start">Load in<span class="pad"> (A)</span></button><button id="skip">Skip to the show<span class="pad"> (Y)</span></button></div>
+    <div id="ownBox"><div><button id="own">Use your own stems</button><button id="ownOff" hidden>Back to their song</button><button id="otherBtn">OTHER plays: whatever is in the case</button></div><p id="ownNote" role="status">Pick or drop 2 to 6 audio files from one song, named like vocals, drums, bass, guitar, piano and other. Each one becomes a player on stage. They stay on this device.</p><input id="files" type="file" accept="audio/*,.wav,.mp3,.flac,.ogg,.m4a" multiple hidden></div>
+  </div>
+  <div id="how">
+    <span class="pad"><kbd>Left stick</kbd>walk</span><span class="pad"><kbd>A</kbd>carry, plug, fix</span><span class="pad"><kbd>B</kbd>crouch and hide</span>
+    <span class="keys"><kbd>WASD</kbd>walk</span><span class="keys"><kbd>E</kbd>carry, plug, fix</span><span class="keys"><kbd>Shift</kbd>crouch and hide</span>
+    <span class="touch">Drag on the left to walk</span><span class="touch">Buttons on the right to work and hide</span>
+    <div id="padstate"></div><claude-comment></claude-comment><claude-share></claude-share>
+  </div>
+</section>
+<div id="hud">
+  <div id="zone"></div>
+  <div id="left"><div id="clock"><b>2:00</b>until doors</div><div id="bars" hidden><div>Rex’s ego<div class="track"><div id="egoBar"></div></div></div><div id="seenRow">You, spotted<div class="track"><div id="seenBar"></div></div></div></div></div>
+  <div id="caption" role="status"></div><button id="pauseBtn">Pause</button>
+  <div id="prompt" hidden><kbd></kbd><span></span></div><div id="floats"></div><div id="tip" hidden></div>
+  <div id="timeline" hidden><div id="segs"></div><div id="head"></div></div><div id="desk"></div>
+  <div id="knobBase"><div id="knob"></div></div><div id="acts"><button data-act="use">Use</button><button data-act="crouch">Hide</button></div>
+</div>
+<div id="pause" class="sheet" hidden><div><h2>Tea break</h2><button class="main" id="resume">Back to work</button><button id="mute">Sound: on</button><button id="rumble">Rumble: on</button><button id="quit">Quit the tour</button></div></div>
+<div id="review" class="sheet" hidden><article>
+  <div id="news"><header><b>Loud &amp; Wrong</b><span id="rSong"></span></header><h2 id="rHead"></h2><p id="rSub"></p><div id="rStars"></div></div>
+  <div id="pay"><h3>Your pay, itemised</h3><dl id="slip"></dl><p id="rNote"></p></div>
+  <div class="go"><button class="main" id="again">Next town<span class="pad"> (A)</span></button><button id="again2">Just the show<span class="pad"> (Y)</span></button><button id="toTitle">Title screen</button></div>
+</article></div>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>
