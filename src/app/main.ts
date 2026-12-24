@@ -3,19 +3,37 @@
 import { ClubMixer } from '../audio/mixer.ts';
 import { GEAR, PLAYERS, type PlayerKind } from '../sim/roster.ts';
 import {
-  createShow, cycleOtherPick, finishShow, rerollBand, setSong, STAGE_EDGE_X, startGig,
-  stepShow, toggleWatchPlug, trackHealth, type ShowState, type SimEvent,
+  createShow, createTourProgress, cycleOtherPick, finishShow, parseTourProgress, recordGigResult,
+  rerollBand, setSong, setVenue, STAGE_EDGE_X, startGig, stepShow, toggleWatchPlug, trackHealth,
+  type ShowState, type SimEvent, type TourProgress, type VenueId,
 } from '../sim/show.ts';
 import { ClubHud } from '../ui/hud.ts';
 import { ClubView } from '../view/club.ts';
 import { ControllerInput } from './input.ts';
 
 const MAX_DT_S = 0.05;
+const TOUR_STORAGE_KEY = 'check-1-2.tour.v1';
 const DEFAULT_OWN_NOTE = 'Drop or pick 2 to 6 stems from a Stemma export folder. Files stay on this device.';
+
+function loadTour(): TourProgress {
+  try {
+    const raw = window.localStorage.getItem(TOUR_STORAGE_KEY);
+    return raw ? parseTourProgress(JSON.parse(raw)) : createTourProgress();
+  } catch {
+    return createTourProgress();
+  }
+}
+
+function saveTour(tour: TourProgress): void {
+  try {
+    window.localStorage.setItem(TOUR_STORAGE_KEY, JSON.stringify(tour));
+  } catch { /* private mode or storage blocked */ }
+}
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
 const loadEl = document.getElementById('load') as HTMLElement;
 
+let tour = loadTour();
 const state = createShow(Date.now() & 0x7fffffff);
 let view: ClubView;
 try {
@@ -34,6 +52,24 @@ let reviewEnteredAt = 0;
 let lastPadConnected = false;
 let frozenForTest = false;
 let manualClock = false;
+
+function chooseVenue(id: VenueId, force = false): void {
+  if (!force && !tour.unlocked[id]) {
+    hud.syncTour(state, tour, null, id);
+    return;
+  }
+  setVenue(state, id);
+  mixer.setVenue(id);
+  hud.syncTour(state, tour, null, null);
+}
+
+function recordCurrentReport(): void {
+  if (!state.report || state.watch) return;
+  const res = recordGigResult(tour, state.venue, state.report.stars, state.stormedOff, state.report.netEur);
+  tour = res.tour;
+  saveTour(tour);
+  hud.syncTour(state, tour, res.unlockedNext, null);
+}
 
 function handleEvents(events: readonly SimEvent[]): void {
   for (const ev of events) {
@@ -55,6 +91,7 @@ function handleEvents(events: readonly SimEvent[]): void {
 
 function launch(kind: 'show' | 'watch'): void {
   mixer.unlock();
+  mixer.setVenue(state.venue);
   if (!mixer.ready) {
     pendingLaunch = kind;
     return;
@@ -68,6 +105,7 @@ function launch(kind: 'show' | 'watch'): void {
   const updated = mixer.setOtherInstrument(state.otherActive);
   if (updated) setSong(state, updated);
   hud.syncBandCard(state);
+  hud.syncTour(state, tour);
   view.snap();
   input.clear();
   (document.activeElement as HTMLElement | null)?.blur?.();
@@ -89,6 +127,7 @@ function returnToTitle(): void {
   state.mode = 'title';
   state.watch = false;
   hud.syncBandCard(state);
+  hud.syncTour(state, tour);
   view.snap();
 }
 
@@ -106,6 +145,11 @@ function setPaused(next: boolean): void {
 const hud = new ClubHud({
   onStartShow: () => launch('show'),
   onStartWatch: () => launch('watch'),
+  onSelectVenue: (id) => chooseVenue(id),
+  onNextVenue: (id) => {
+    chooseVenue(id);
+    launch('show');
+  },
   onRerollBand: () => {
     rerollBand(state);
     hud.syncBandCard(state);
@@ -194,6 +238,7 @@ mixer.preload().then(
 );
 
 hud.syncBandCard(state);
+hud.syncTour(state, tour);
 hud.setDevice(input.device, false, false, false);
 hud.setLoading(false, 0);
 
@@ -254,6 +299,7 @@ function stepFrame(dt: number): void {
       mixer.stopSong();
       songStarted = false;
       reviewEnteredAt = state.t;
+      recordCurrentReport();
     }
   }
 
@@ -279,7 +325,8 @@ if (window.location.hash === '#debug') {
     hud,
     launch,
     returnToTitle,
-    finish: () => { finishShow(state); mixer.stopSong(); },
+    setVenue: (id: VenueId) => chooseVenue(id, true),
+    finish: () => { finishShow(state); mixer.stopSong(); recordCurrentReport(); },
     step: (dt: number) => stepFrame(dt),
     simStep: (dt: number) => {
       const prevMode = state.mode;

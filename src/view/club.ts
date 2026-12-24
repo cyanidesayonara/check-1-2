@@ -2,11 +2,12 @@
 
 import * as THREE from 'three';
 import { KINDS, PLAYERS, STRIP_CAPACITY, type Cast, type PlayerKind } from '../sim/roster.ts';
-import { trackHealth, type ShowState } from '../sim/show.ts';
+import { trackHealth, type ShowState, type VenueId } from '../sim/show.ts';
 import { animateBand } from './animate.ts';
 import { glowSprite, std } from './materials.ts';
 import { RoadieRig, type PersonRig } from './person.ts';
 import { buildClubStage, type BuiltStage } from './stage.ts';
+import { VENUE_LOOKS } from './venues.ts';
 import { mountBand } from './wardrobe.ts';
 
 const SECTION_LOOK: Record<string, readonly [number, number, number]> = {
@@ -30,6 +31,7 @@ export class ClubView {
   private readonly roadieRig: RoadieRig;
   private bandRigs: Record<PlayerKind, PersonRig>;
   private lastCastRef: Cast;
+  private lastVenue: VenueId;
   private readonly camPos = new THREE.Vector3(0, 2.55, 9.2);
   private readonly camLook = new THREE.Vector3(0, 1.35, -0.85);
   private readonly targetPos = new THREE.Vector3();
@@ -58,6 +60,8 @@ export class ClubView {
     this.renderer.toneMappingExposure = 1.18;
 
     this.stage = buildClubStage(this.scene);
+    this.lastVenue = initialState.venue;
+    this.stage.applyVenue(initialState.venue);
     this.roadieRig = new RoadieRig(this.scene);
     this.lastCastRef = initialState.cast;
     this.bandRigs = mountBand(this.scene, {}, initialState.cast);
@@ -136,6 +140,10 @@ export class ClubView {
   }
 
   render(state: ShowState, dt: number, meterOf: (k: PlayerKind) => number): void {
+    if (state.venue !== this.lastVenue) {
+      this.lastVenue = state.venue;
+      this.stage.applyVenue(state.venue);
+    }
     if (state.cast !== this.lastCastRef) {
       this.lastCastRef = state.cast;
       this.bandRigs = mountBand(this.scene, this.bandRigs, state.cast);
@@ -224,11 +232,14 @@ export class ClubView {
   }
 
   private syncLightsAndHaze(state: ShowState, dt: number, pulse: number, beat: number, meterOf: (k: PlayerKind) => number): void {
-    const [c1, c2, powerBase] = SECTION_LOOK[state.section] ?? SECTION_LOOK.Verse!;
+    const [sec1, sec2, powerBase] = SECTION_LOOK[state.section] ?? SECTION_LOOK.Verse!;
+    const vLook = VENUE_LOOKS[state.venue];
+    const c1 = state.section === 'Verse' && vLook.c1Override ? vLook.c1Override : sec1;
+    const c2 = state.section === 'Verse' && vLook.c2Override ? vLook.c2Override : sec2;
     const dark = state.blackout ? 0.03 : 1;
     const power = (state.mode === 'doors' ? 0.38 : 1) * dark * powerBase;
 
-    this.stage.hemi.intensity = state.mode === 'doors' ? 0.95 : 0.44;
+    this.stage.hemi.intensity = state.mode === 'doors' ? 0.95 : state.venue === 'festival' ? 0.62 : 0.46;
     this.stage.backdropMat.color.setHex(c2).multiplyScalar((0.52 + pulse * 0.48) * dark + 0.04);
     this.stage.crowdRim.color.setHex(c1);
     this.stage.crowdRim.intensity = (0.7 + pulse * 0.55) * dark;
@@ -240,15 +251,20 @@ export class ClubView {
     this.stage.keyLight.intensity = state.blackout ? 18 : 340;
 
     this.stage.movers.forEach((m, idx) => {
-      const pool = state.pools[idx] ?? { x: 0, z: 0, r: 1.35 };
+      const pool = state.pools[idx];
+      if (!pool) {
+        m.beam.aim(m.beam.from.x, 0, m.beam.from.z, 0);
+        m.light.intensity = 0;
+        return;
+      }
       const k = Math.min(1, dt * 6);
       m.x += (pool.x - m.x) * k;
       m.z += (pool.z - m.z) * k;
-      const col = idx === 1 ? c2 : c1;
+      const col = idx % 2 === 1 ? c2 : c1;
       m.beam.aim(m.x, 0, m.z, power * 0.96, col);
       m.light.target.position.set(m.x, 0, m.z);
       m.light.color.setHex(col).lerp(WHITE, 0.42);
-      m.light.intensity = 240 * power;
+      m.light.intensity = 225 * power;
     });
 
     if (state.watch) {
