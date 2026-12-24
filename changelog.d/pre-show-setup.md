@@ -1,0 +1,1 @@
+Added a 22-second pre-show soundcheck and stage setup phase where you slap silver gaffer tape onto priority cables (playing a real soundcheck clip of each instrument), balance overloaded power strips on larger venues, survive backstage small talk, or open doors immediately.

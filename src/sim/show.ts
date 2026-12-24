@@ -3,6 +3,7 @@
 
 import { currentAction, finishShow, toggleWatchPlug } from './actions.ts';
 import { BLAME, FAULT_COST, FOUND_LABEL, HECKLE, HINT, nextFault, scapegoat, WRONG } from './ears.ts';
+import { beginWalkOn, setupAction, stepSmallTalk } from './prep.ts';
 import { fill, GEAR, KINDS, pickOne, PLAYERS, STRIP_CAPACITY, type PlayerKind } from './roster.ts';
 import { isTrackActive, nextMoment, sectionAt } from './song.ts';
 import {
@@ -14,8 +15,9 @@ import { VENUES, type VenueSpec } from './venues.ts';
 
 export * from './types.ts';
 export * from './venues.ts';
+export { SETUP_DURATION_S, TAPE_ROLL } from './prep.ts';
 export { finishShow, toggleWatchPlug } from './actions.ts';
-export { createShow, cycleOtherPick, rerollBand, setSong, setVenue, startGig } from './setup.ts';
+export { createShow, cycleOtherPick, rerollBand, setSong, setVenue, skipSetup, startGig } from './setup.ts';
 
 function computeLightPools(t: number, big: boolean, sec: string, venue: VenueSpec): LightPool[] {
   const sp = (big ? 1.5 : sec === 'Break' ? 0.4 : 0.8) * venue.poolSpeed;
@@ -73,11 +75,11 @@ export function stepShow(state: ShowState, input: SimInput, dt: number): SimEven
   }
 
   const r = state.roadie;
-  const activePlay = (state.mode === 'doors' || state.mode === 'show') && !state.watch;
+  const activePlay = (state.mode === 'setup' || state.mode === 'doors' || state.mode === 'show') && !state.watch;
   if (activePlay && state.throwT <= 0) {
     const mag = Math.min(1, Math.hypot(input.moveX, input.moveY));
     r.crouch = input.crouchDown;
-    const action = currentAction(state, events);
+    const action = state.mode === 'setup' ? setupAction(state, events) : currentAction(state, events);
     let holding = false;
     if (action) {
       if (action.id !== state.holdKey) { state.holdKey = action.id; state.holdProgress = 0; state.usedHold = false; }
@@ -110,7 +112,7 @@ export function stepShow(state: ShowState, input: SimInput, dt: number): SimEven
     if (mag > 0.1 && topSpeed > 0) {
       const targetYaw = Math.atan2(vx, vz);
       r.yaw += Math.atan2(Math.sin(targetYaw - r.yaw), Math.cos(targetYaw - r.yaw)) * Math.min(1, dt * 13);
-    } else if (holding && (action?.id.startsWith('fix:') || action?.id.startsWith('brace:'))) {
+    } else if (holding && (action?.id.startsWith('fix:') || action?.id.startsWith('brace:') || action?.id.startsWith('tape:'))) {
       const g = state.gear[action.id.split(':')[1] as PlayerKind];
       r.yaw = Math.atan2(g.x - r.x, g.z - r.z);
     }
@@ -120,7 +122,7 @@ export function stepShow(state: ShowState, input: SimInput, dt: number): SimEven
       if (r.z > -2.85) r.z = -2.45;
       else r.x = 2.0 * (r.x < 0 ? -1 : 1);
     }
-    for (const k of PLAYERS) { if (state.gear[k].has) pushOut(r, state.band[k].x, state.band[k].z, 0.42); }
+    for (const k of PLAYERS) { if (state.gear[k].has && state.mode !== 'setup') pushOut(r, state.band[k].x, state.band[k].z, 0.42); }
 
     state.stillTimer = mag > 0.12 ? 0 : state.stillTimer + dt;
     const wasCased = r.cased;
@@ -141,6 +143,13 @@ export function stepShow(state: ShowState, input: SimInput, dt: number): SimEven
     r.holding = false;
   } else {
     state.prompt = null;
+  }
+
+  if (state.mode === 'setup') {
+    stepSmallTalk(state, dt, events);
+    state.setupT = Math.max(0, state.setupT - dt);
+    if (state.setupT <= 0) events.push(...beginWalkOn(state));
+    return events;
   }
 
   for (const k of PLAYERS) {

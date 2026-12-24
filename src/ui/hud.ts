@@ -11,6 +11,7 @@ export type InputDevice = 'pad' | 'keys' | 'touch';
 export interface HudCallbacks {
   onStartShow: () => void;
   onStartWatch: () => void;
+  onOpenDoors: () => void;
   onSelectVenue: (id: VenueId) => void;
   onNextVenue: (id: VenueId) => void;
   onRerollBand: () => void;
@@ -62,6 +63,7 @@ export class ClubHud {
 
     el<HTMLButtonElement>('startBtn').onclick = () => cb.onStartShow();
     el<HTMLButtonElement>('watchBtn').onclick = () => cb.onStartWatch();
+    el<HTMLButtonElement>('openDoorsBtn').onclick = () => cb.onOpenDoors();
     el<HTMLButtonElement>('rerollBtn').onclick = () => cb.onRerollBand();
     el<HTMLButtonElement>('otherBtn').onclick = () => cb.onCycleOther();
     el<HTMLButtonElement>('ownBtn').onclick = () => el<HTMLInputElement>('filesInput').click();
@@ -227,10 +229,17 @@ export class ClubHud {
     }
 
     const mode = state.mode;
-    document.body.dataset.mode = mode === 'doors' || mode === 'show' ? 'play' : mode;
+    const isSetup = mode === 'setup';
+    document.body.dataset.mode = isSetup || mode === 'doors' || mode === 'show' ? 'play' : mode;
     document.body.toggleAttribute('data-watch', state.watch);
+    document.body.toggleAttribute('data-setup', isSetup);
     el('titleSheet').hidden = mode !== 'title';
     el('reviewSheet').hidden = mode !== 'review';
+    el('setupBar').hidden = !isSetup;
+    if (isSetup) {
+      setText(el('setupClock'), `Soundcheck: ${Math.ceil(state.setupT)}s`);
+      setText(el('setupTape'), `Gaffer tape: ${state.tapeLeft}`);
+    }
 
     if (mode === 'review' && state.report && state.report !== this.lastReportRef) {
       this.lastReportRef = state.report;

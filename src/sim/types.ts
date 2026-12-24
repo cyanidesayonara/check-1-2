@@ -43,7 +43,7 @@ export const FIRST_FAULT_S = 6.5;
 /** Seconds before the end of the song when new faults stop spawning. */
 export const END_GRACE_S = 10;
 
-export type ShowMode = 'title' | 'doors' | 'show' | 'review';
+export type ShowMode = 'title' | 'setup' | 'doors' | 'show' | 'review';
 export type SfxName = 'step' | 'case' | 'plug' | 'pop' | 'thump' | 'tap' | 'sticks' | 'splat' | 'boo' | 'cheer' | 'onetwo' | 'clip';
 
 export type SimEvent =
@@ -80,6 +80,8 @@ export interface GearState {
   fixHits: number;
   /** Forward tilt angle in radians for a sagging vocal mic stand. */
   micTilt: number;
+  /** True when the roadie slapped gaffer tape across this cable run during pre-show setup. */
+  taped: boolean;
 }
 
 export interface StripState {
@@ -202,6 +204,10 @@ export interface ShowState {
   holdKey: string;
   holdProgress: number;
   usedHold: boolean;
+  setupT: number;
+  tapeLeft: number;
+  smallTalkT: number;
+  smallTalkIdx: number;
   lineOrder: PlayerKind[];
   lineIndex: number;
   walkOnT: number;

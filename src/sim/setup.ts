@@ -4,6 +4,7 @@ import { GEAR, KINDS, OTHERS, pickOne, PLAYERS, rollCast, STRIPS, type GearKind,
 import { createShippedSong, type SongSpec } from './song.ts';
 import { FIRST_FAULT_S, INITIAL_EGO, recomputeLoads, type GearState, type MusicianState, type ShowState, type SimEvent, type StripState } from './types.ts';
 import { createRng } from './roster.ts';
+import { applyPreShowLoads, beginWalkOn, SETUP_DURATION_S, TAPE_ROLL } from './prep.ts';
 import type { VenueId } from './venues.ts';
 
 export function rollOtherInstrument(rng: Rng, prev?: OtherInstrument): OtherInstrument {
@@ -21,7 +22,7 @@ export function createShow(seed = 12022026, song: SongSpec = createShippedSong()
       const spec = GEAR[k];
       const has = k === 'wind' || song.present.has(k);
       const strip = has ? (spec.home[0] < 1 || k === 'wind' ? 0 : 1) : null;
-      return [k, { kind: k, has, placed: has, x: spec.home[0], z: spec.home[1], strip, plug: 'in', px: spec.home[0], pz: spec.home[1], fault: null, diagnosed: false, fixHits: 0, micTilt: 0 } satisfies GearState];
+      return [k, { kind: k, has, placed: has, x: spec.home[0], z: spec.home[1], strip, plug: 'in', px: spec.home[0], pz: spec.home[1], fault: null, diagnosed: false, fixHits: 0, micTilt: 0, taped: false } satisfies GearState];
     }),
   ) as Record<GearKind, GearState>;
   const band = Object.fromEntries(
@@ -43,6 +44,7 @@ export function createShow(seed = 12022026, song: SongSpec = createShippedSong()
     deadStreakT: 0, powerOutSeconds: 0, wrongStreak: 0, wrongTotal: 0, foundTotal: 0, firstTryTotal: 0, fixesTotal: 0,
     thrownCount: 0, throwT: 0, trippedCount: 0, tomatoesHit: 0, splatT: 0, booCooldown: 0, lobCooldown: 0,
     tapLatch: false, stepTimer: 0, stillTimer: 0, holdKey: '', holdProgress: 0, usedHold: false,
+    setupT: 0, tapeLeft: TAPE_ROLL[venue], smallTalkT: 0, smallTalkIdx: 0,
     lineOrder: [], lineIndex: -1, walkOnT: 0, walkOnTotal: 1, stickCount: 0,
     watchPick: null, watchPickT: 0, watchStickLatch: 0, shake: 0, cheerLevel: 0, booLevel: 0,
     prompt: null, pools: [], tomatoes: [],
@@ -68,6 +70,7 @@ export function setSong(state: ShowState, song: SongSpec): void {
     g.diagnosed = false;
     g.fixHits = 0;
     g.micTilt = 0;
+    g.taped = false;
     g.plug = 'in';
   }
   recomputeLoads(state);
@@ -86,7 +89,7 @@ export function cycleOtherPick(state: ShowState): OtherInstrument | 'random' {
   return next;
 }
 
-export function startGig(state: ShowState, kind: 'show' | 'watch'): SimEvent[] {
+export function startGig(state: ShowState, kind: 'show' | 'watch', opts: { skipSetup?: boolean } = {}): SimEvent[] {
   const events: SimEvent[] = [];
   if (state.mode === 'review') rerollBand(state);
   if (state.otherPick === 'random') state.otherActive = rollOtherInstrument(state.rng, state.otherActive);
@@ -127,6 +130,10 @@ export function startGig(state: ShowState, kind: 'show' | 'watch'): SimEvent[] {
   state.holdProgress = 0;
   state.watchPick = null;
   state.watchPickT = 0;
+  state.tapeLeft = TAPE_ROLL[state.venue];
+  state.setupT = SETUP_DURATION_S;
+  state.smallTalkT = 1.6;
+  state.smallTalkIdx = 0;
 
   for (const s of state.strips) { s.tripped = false; s.retripT = 0; }
   for (const k of KINDS) {
@@ -142,6 +149,7 @@ export function startGig(state: ShowState, kind: 'show' | 'watch'): SimEvent[] {
     g.diagnosed = false;
     g.fixHits = 0;
     g.micTilt = 0;
+    g.taped = false;
   }
   recomputeLoads(state);
 
@@ -158,18 +166,24 @@ export function startGig(state: ShowState, kind: 'show' | 'watch'): SimEvent[] {
     return events;
   }
 
-  state.roadie = { x: -7.2, z: 0.6, yaw: Math.PI / 2, speed: 0, crouch: false, cased: false, holding: false, carryingPlug: null, scared: false };
+  state.roadie = { x: -4.2, z: 0.9, yaw: Math.PI / 2, speed: 0, crouch: false, cased: false, holding: false, carryingPlug: null, scared: false };
   PLAYERS.forEach((k, idx) => {
     const m = state.band[k];
     m.x = (k === 'piano' || k === 'bass' ? -8.4 : 8.4) + idx * 0.25;
     m.z = -3.1 + idx * 0.5;
     m.there = false;
   });
-  state.mode = 'doors';
-  state.lineOrder = (['drums', 'bass', 'guitar', 'piano', 'other', 'vocals'] as const).filter((k) => state.gear[k].has);
-  state.lineIndex = -1;
-  state.walkOnTotal = state.lineOrder.length * 1.15 + 3.2;
-  state.walkOnT = state.walkOnTotal;
-  state.stickCount = 4;
+  state.mode = 'setup';
+  if (opts.skipSetup) {
+    state.roadie.x = -7.2;
+    state.roadie.z = 0.6;
+    return beginWalkOn(state);
+  }
+  applyPreShowLoads(state);
+  events.push({ type: 'caption', text: 'Soundcheck! Tape cables down and check strip loads before doors open.', secs: 4.0 });
   return events;
+}
+
+export function skipSetup(state: ShowState): SimEvent[] {
+  return beginWalkOn(state);
 }

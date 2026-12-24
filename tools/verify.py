@@ -56,10 +56,18 @@ def run_check(browser, url, label, viewport, touch=False):
             assert info['fault'] is None, f'watch mode leaked fault onto {k}: {info}'
     print(f'[{label}] watch isolation ok', flush=True)
 
-    # Launch live show, step quickly past walk-on, verify every fault isolates strictly to its own track.
+    # Launch live show (enters setup), screenshot setup on desktop, then open doors and verify fault isolation.
     page.evaluate("""() => {
       clubDebug.returnToTitle();
       clubDebug.launch('show');
+      clubDebug.simStep(0.5);
+      clubDebug.step(1 / 60);
+    }""")
+    if label == 'desktop':
+        page.screenshot(path=str(OUT / f'club_{label}_2setup.png'))
+        print(f'[{label}] setup ok', flush=True)
+    page.evaluate("""() => {
+      clubDebug.skipSetup();
       for (let i = 0; i < 60 * 14; i++) clubDebug.simStep(1 / 60);
     }""")
     fault_matrix = page.evaluate("""() => {

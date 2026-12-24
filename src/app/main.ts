@@ -4,7 +4,7 @@ import { ClubMixer } from '../audio/mixer.ts';
 import { GEAR, PLAYERS, type PlayerKind } from '../sim/roster.ts';
 import {
   createShow, createTourProgress, cycleOtherPick, finishShow, parseTourProgress, recordGigResult,
-  rerollBand, setSong, setVenue, STAGE_EDGE_X, startGig, stepShow, toggleWatchPlug, trackHealth,
+  rerollBand, setSong, setVenue, skipSetup, STAGE_EDGE_X, startGig, stepShow, toggleWatchPlug, trackHealth,
   type ShowState, type SimEvent, type TourProgress, type VenueId,
 } from '../sim/show.ts';
 import { ClubHud } from '../ui/hud.ts';
@@ -132,7 +132,7 @@ function returnToTitle(): void {
 }
 
 function setPaused(next: boolean): void {
-  if (state.mode !== 'doors' && state.mode !== 'show') return;
+  if (state.mode !== 'setup' && state.mode !== 'doors' && state.mode !== 'show') return;
   paused = next;
   mixer.setPaused(next);
   hud.setPaused(next);
@@ -145,6 +145,11 @@ function setPaused(next: boolean): void {
 const hud = new ClubHud({
   onStartShow: () => launch('show'),
   onStartWatch: () => launch('watch'),
+  onOpenDoors: () => {
+    if (state.mode !== 'setup') return;
+    handleEvents(skipSetup(state));
+    (document.activeElement as HTMLElement | null)?.blur?.();
+  },
   onSelectVenue: (id) => chooseVenue(id),
   onNextVenue: (id) => {
     chooseVenue(id);
@@ -258,7 +263,7 @@ function stepFrame(dt: number): void {
     hud.syncBandCard(state);
   } else if (mode === 'review' && isPad && state.t - reviewEnteredAt > 1.2 && input.take('use')) {
     launch('show');
-  } else if ((mode === 'doors' || mode === 'show') && input.take('start')) {
+  } else if ((mode === 'setup' || mode === 'doors' || mode === 'show') && input.take('start')) {
     setPaused(!paused);
   } else if (paused && isPad && input.take('use')) {
     setPaused(false);
@@ -325,6 +330,7 @@ if (window.location.hash === '#debug') {
     hud,
     launch,
     returnToTitle,
+    skipSetup: () => handleEvents(skipSetup(state)),
     setVenue: (id: VenueId) => chooseVenue(id, true),
     finish: () => { finishShow(state); mixer.stopSong(); recordCurrentReport(); },
     step: (dt: number) => stepFrame(dt),

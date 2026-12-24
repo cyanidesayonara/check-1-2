@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { KINDS, PLAYERS, STRIP_CAPACITY, type Cast, type PlayerKind } from '../sim/roster.ts';
 import { trackHealth, type ShowState, type VenueId } from '../sim/show.ts';
 import { animateBand } from './animate.ts';
-import { glowSprite, std } from './materials.ts';
+import { StageEffects } from './effects.ts';
 import { RoadieRig, type PersonRig } from './person.ts';
 import { buildClubStage, type BuiltStage } from './stage.ts';
 import { VENUE_LOOKS } from './venues.ts';
@@ -20,8 +20,6 @@ const STEM_TINT: Record<PlayerKind, number> = {
 };
 const WHITE = new THREE.Color(0xffffff);
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
-interface PuffParticle { mesh: THREE.Mesh; life: number; vx: number }
-interface SparkParticle { sprite: THREE.Sprite; life: number; vel: THREE.Vector3 }
 
 export class ClubView {
   readonly renderer: THREE.WebGLRenderer;
@@ -29,6 +27,7 @@ export class ClubView {
   readonly camera = new THREE.PerspectiveCamera(38, 1, 0.1, 60);
   private readonly stage: BuiltStage;
   private readonly roadieRig: RoadieRig;
+  private readonly effects: StageEffects;
   private bandRigs: Record<PlayerKind, PersonRig>;
   private lastCastRef: Cast;
   private lastVenue: VenueId;
@@ -43,10 +42,6 @@ export class ClubView {
   private readonly instScale = new THREE.Vector3();
   private readonly instQuat = new THREE.Quaternion();
   private readonly instPos = new THREE.Vector3();
-  private readonly puffs: PuffParticle[] = [];
-  private readonly puffGeom = new THREE.SphereGeometry(0.13, 8, 6);
-  private readonly sparks: SparkParticle[];
-  private readonly tomatoMeshes: THREE.Mesh[];
   private readonly stemGlow: Record<PlayerKind, number> = { vocals: 0, drums: 0, bass: 0, guitar: 0, piano: 0, other: 0 };
   private windSpeed = 0.7;
   private snapCamera = true;
@@ -63,21 +58,10 @@ export class ClubView {
     this.lastVenue = initialState.venue;
     this.stage.applyVenue(initialState.venue);
     this.roadieRig = new RoadieRig(this.scene);
+    this.effects = new StageEffects(this.scene);
     this.lastCastRef = initialState.cast;
     this.bandRigs = mountBand(this.scene, {}, initialState.cast);
     this.stage.paintLogos(initialState.cast.band);
-
-    this.sparks = Array.from({ length: 12 }, () => {
-      const sprite = glowSprite(0xffd27a, 0.17, 0);
-      this.scene.add(sprite);
-      return { sprite, life: 0, vel: new THREE.Vector3() };
-    });
-    this.tomatoMeshes = Array.from({ length: 5 }, () => {
-      const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), std(0xd8321e, 0.38));
-      mesh.visible = false;
-      this.scene.add(mesh);
-      return mesh;
-    });
 
     this.resize();
     window.addEventListener('resize', () => this.resize());
@@ -114,26 +98,8 @@ export class ClubView {
     return best;
   }
 
-  spawnSpark(x: number, y: number, z: number): void {
-    let count = 0;
-    for (const s of this.sparks) {
-      if (s.life > 0) continue;
-      s.sprite.position.set(x, y, z);
-      s.vel.set((((count * 73) % 10) / 10 - 0.5) * 3, 1.5 + ((count * 37) % 10) / 5, (((count * 19) % 10) / 10) * 1.8);
-      s.life = 0.45;
-      if (++count >= 4) break;
-    }
-  }
-
-  spawnPuff(x: number, y: number, z: number, color = 0xb8b4be): void {
-    const mesh = new THREE.Mesh(
-      this.puffGeom,
-      new THREE.MeshLambertMaterial({ color, transparent: true, opacity: 0.6, depthWrite: false }),
-    );
-    mesh.position.set(x, y, z);
-    this.scene.add(mesh);
-    this.puffs.push({ mesh, life: 1, vx: ((this.puffs.length % 5) - 2) * 0.14 });
-  }
+  spawnSpark(x: number, y: number, z: number): void { this.effects.spawnSpark(x, y, z); }
+  spawnPuff(x: number, y: number, z: number, color = 0xb8b4be): void { this.effects.spawnPuff(x, y, z, color); }
 
   stats(): { calls: number; triangles: number } {
     return { calls: this.renderer.info.render.calls, triangles: this.renderer.info.render.triangles };
@@ -160,7 +126,7 @@ export class ClubView {
     this.roadieRig.sync(dt, state.t, state.roadie, state.watch || state.mode === 'title' || state.mode === 'review');
     animateBand(this.bandRigs, state, dt, beat, this.windSpeed);
     this.syncCrowd(state, beat);
-    this.syncParticlesAndTomatoes(state, dt);
+    this.effects.sync(state.tomatoes, dt);
     this.syncCamera(state, dt);
 
     this.renderer.render(this.scene, this.camera);
@@ -190,6 +156,7 @@ export class ClubView {
       rig.halo.material.color.setHex(ledColor);
       rig.halo.material.opacity = ledColor === 0x333333 ? 0 : 0.7;
 
+      rig.tape.visible = g.taped;
       if (k === 'vocals' && rig.stand) {
         rig.stand.rotation.x = g.micTilt;
       }
@@ -236,10 +203,11 @@ export class ClubView {
     const vLook = VENUE_LOOKS[state.venue];
     const c1 = state.section === 'Verse' && vLook.c1Override ? vLook.c1Override : sec1;
     const c2 = state.section === 'Verse' && vLook.c2Override ? vLook.c2Override : sec2;
+    const isSetup = state.mode === 'setup';
     const dark = state.blackout ? 0.03 : 1;
-    const power = (state.mode === 'doors' ? 0.38 : 1) * dark * powerBase;
+    const power = (isSetup ? 0.22 : state.mode === 'doors' ? 0.38 : 1) * dark * powerBase;
 
-    this.stage.hemi.intensity = state.mode === 'doors' ? 0.95 : state.venue === 'festival' ? 0.62 : 0.46;
+    this.stage.hemi.intensity = isSetup ? 1.25 : state.mode === 'doors' ? 0.95 : state.venue === 'festival' ? 0.62 : 0.46;
     this.stage.backdropMat.color.setHex(c2).multiplyScalar((0.52 + pulse * 0.48) * dark + 0.04);
     this.stage.crowdRim.color.setHex(c1);
     this.stage.crowdRim.intensity = (0.7 + pulse * 0.55) * dark;
@@ -295,6 +263,11 @@ export class ClubView {
   }
 
   private syncCrowd(state: ShowState, beat: number): void {
+    const emptyRoom = state.mode === 'setup';
+    this.stage.crowdBody.visible = !emptyRoom;
+    this.stage.crowdHead.visible = !emptyRoom;
+    this.stage.crowdArm.visible = !emptyRoom;
+    if (emptyRoom) return;
     const energy = state.mode === 'show' ? (state.ego / 100) * (1 - state.booLevel * 0.75) : 0.74;
     const boo = state.booLevel;
     this.stage.crowd.forEach((c, idx) => {
@@ -316,46 +289,6 @@ export class ClubView {
     this.stage.crowdBody.instanceMatrix.needsUpdate = true;
     this.stage.crowdHead.instanceMatrix.needsUpdate = true;
     this.stage.crowdArm.instanceMatrix.needsUpdate = true;
-  }
-
-  private syncParticlesAndTomatoes(state: ShowState, dt: number): void {
-    for (let i = this.puffs.length - 1; i >= 0; i--) {
-      const p = this.puffs[i]!;
-      p.life -= dt * 0.72;
-      p.mesh.position.y += dt * 0.9;
-      p.mesh.position.x += p.vx * dt;
-      p.mesh.scale.setScalar(2.5 - p.life * 1.5);
-      (p.mesh.material as THREE.MeshLambertMaterial).opacity = Math.max(0, p.life * 0.5);
-      if (p.life <= 0) {
-        this.scene.remove(p.mesh);
-        (p.mesh.material as THREE.Material).dispose();
-        this.puffs.splice(i, 1);
-      }
-    }
-    for (const s of this.sparks) {
-      if (s.life <= 0) continue;
-      s.life -= dt;
-      s.vel.y -= 9 * dt;
-      s.sprite.position.addScaledVector(s.vel, dt);
-      s.sprite.material.opacity = Math.max(0, s.life * 2.2);
-    }
-    this.tomatoMeshes.forEach((mesh, idx) => {
-      const tom = state.tomatoes[idx];
-      if (!tom) { mesh.visible = false; return; }
-      mesh.visible = true;
-      if (tom.k < 1) {
-        mesh.position.set(
-          tom.ax + (tom.bx - tom.ax) * tom.k,
-          0.45 + (tom.by - 0.45) * tom.k + Math.sin(tom.k * Math.PI) * 2.0,
-          tom.az + (tom.bz - tom.az) * tom.k,
-        );
-        mesh.scale.setScalar(1);
-      } else {
-        const slide = tom.k - 1;
-        mesh.position.set(tom.bx, tom.by - slide * 1.05, tom.bz);
-        mesh.scale.set(1.75, Math.max(0.2, 1.75 - slide), 0.4);
-      }
-    });
   }
 
   private syncCamera(state: ShowState, dt: number): void {

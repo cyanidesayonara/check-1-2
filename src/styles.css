@@ -186,6 +186,25 @@ kbd {
 #egoBar.low { background: var(--deep); }
 #seenBar { background: var(--ink); }
 #seenRow.hot { background: var(--deep) !important; color: #ffffff; }
+[data-setup] #left { display: none !important; }
+
+#setupBar {
+  position: absolute;
+  z-index: 4;
+  pointer-events: auto;
+  top: max(10px, env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
+  width: min(196px, 38vw);
+  display: grid;
+  gap: 5px;
+  background: var(--amber);
+  color: var(--ink);
+  padding: 7px 9px;
+  font-size: 13px;
+  font-weight: 700;
+}
+#setupBar b { font: 800 15px/1.05 var(--hand); }
+#setupBar button { background: var(--ink); color: #ffffff; min-height: 34px; padding: 6px 10px; font-size: 13px; width: 100%; }
 
 #caption {
   position: absolute;
