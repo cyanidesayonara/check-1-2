@@ -41,6 +41,7 @@ const introCtrl = new IntroController({
   bump: (strong, weak, ms) => input.bump(strong, weak, ms),
   snapCamera: () => view.snap(),
 });
+input.claimKey = (e) => introCtrl.claimKey(e);
 let paused = false;
 let pendingLaunch: 'show' | 'watch' | 'tutorial' | null = null;
 let songStarted = false;

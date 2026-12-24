@@ -33,6 +33,8 @@ export class ControllerInput {
   blocked = false;
   rumbleOn = true;
   onDeviceChange?: (device: InputDevice) => void;
+  /** Gets every keydown first. A key it claims never becomes a game action. */
+  claimKey?: (e: KeyboardEvent) => boolean;
 
   private keys = new Set<string>();
   private keyEdges = new Set<string>();
@@ -44,6 +46,7 @@ export class ControllerInput {
   constructor() {
     this.device = window.matchMedia('(pointer:coarse)').matches ? 'touch' : 'keys';
     window.addEventListener('keydown', (e) => {
+      if (this.claimKey?.(e)) return;
       const tag = document.activeElement?.tagName;
       if (/^(Space|Arrow)/.test(e.code) && tag !== 'BUTTON' && tag !== 'INPUT') e.preventDefault();
       if (e.repeat) return;

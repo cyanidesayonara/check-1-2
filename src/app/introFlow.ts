@@ -24,6 +24,8 @@ export class IntroController {
   private readonly deps: IntroControllerDeps;
   private subtitle = '';
   private pending = false;
+  /** The last key the intro took. Its auto-repeats belong to the intro until it is pressed anew. */
+  private heldKey = '';
   private readonly hooks: IntroHooks;
 
   constructor(deps: IntroControllerDeps) {
@@ -42,12 +44,20 @@ export class IntroController {
   private bindDom(): void {
     document.getElementById('introCurtain')?.addEventListener('click', () => this.tapOrSkip());
     document.getElementById('replayIntroBtn')?.addEventListener('click', () => this.replay());
-    window.addEventListener('keydown', (e) => {
-      if (!this.active()) return;
-      if (e.metaKey || e.ctrlKey || e.altKey || e.key === 'Tab') return;
+  }
+
+  /** Offered every keydown before the game's input. True means the intro took it and nobody else may act on it. */
+  claimKey(e: KeyboardEvent): boolean {
+    if (e.repeat && e.code === this.heldKey) {
       e.preventDefault();
-      this.tapOrSkip();
-    });
+      return true;
+    }
+    this.heldKey = '';
+    if (!this.active() || e.metaKey || e.ctrlKey || e.altKey || e.key === 'Tab') return false;
+    e.preventDefault();
+    this.heldKey = e.code;
+    if (!e.repeat) this.tapOrSkip();
+    return true;
   }
 
   active(): boolean {
