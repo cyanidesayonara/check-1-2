@@ -3,7 +3,7 @@
 
 import { fill, GEAR, HIRED_SEATS, NAMES, pickOne, PLAYERS, type Cast, type PlayerKind, type Rng } from './roster.ts';
 
-export type FaultSound = 'cut' | 'crackle' | 'dull';
+export type FaultSound = 'cut' | 'crackle' | 'dull' | 'droop';
 
 export interface PastFault {
   kind: PlayerKind;
@@ -11,9 +11,9 @@ export interface PastFault {
   t: number;
 }
 
-/** Bass has no treble to lose and a muffled singer is a mercy, so neither goes dull. */
+/** Bass has no treble to lose and a muffled singer is a mercy; vocals get a sagging stand instead. */
 export const FAULT_SOUNDS: Record<PlayerKind, readonly FaultSound[]> = {
-  vocals: ['cut', 'crackle'],
+  vocals: ['cut', 'crackle', 'droop'],
   guitar: ['cut', 'dull', 'crackle'],
   bass: ['cut', 'crackle'],
   drums: ['cut', 'dull'],
@@ -25,12 +25,14 @@ export const FIX_LABEL: Record<FaultSound, string> = {
   cut: 'Find the cable',
   crackle: 'Wiggle the jack',
   dull: 'Thump it',
+  droop: 'Hold up the mic stand',
 };
 
 export const FOUND_LABEL: Record<FaultSound, string> = {
   cut: 'The cable is out',
   crackle: 'Loose jack',
   dull: 'Blanket on the amp',
+  droop: 'Sagging mic stand',
 };
 
 /** How much the crowd minds each fault compared with complete silence. */
@@ -38,6 +40,7 @@ export const FAULT_COST: Record<FaultSound, number> = {
   cut: 1,
   crackle: 0.55,
   dull: 0.5,
+  droop: 0.65,
 };
 
 /** Seconds a track must keep playing after a fault strikes so noticing it is a fair test. */
@@ -162,6 +165,9 @@ export const HINT: Record<FaultSound, Partial<Record<PlayerKind, string>>> = {
     drums: 'Is somebody hitting a sofa?',
     guitar: 'The loud one is playing inside a cupboard.',
     other: 'I think someone has sat on OTHER.',
+  },
+  droop: {
+    vocals: '{He} is singing into the floorboards.',
   },
 };
 

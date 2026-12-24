@@ -103,6 +103,7 @@ function playSeededShow(seed: number, accuracy: number, listenSeconds: number): 
         waitT = listenSeconds;
       }
 
+      const diagnosed = PLAYERS.find((k) => s.gear[k].has && s.gear[k].diagnosed && trackHealth(s, k) !== null);
       if (s.lookActiveT > 0 && onStage) {
         crouchDown = true;
       } else if (s.roadie.carryingPlug) {
@@ -119,6 +120,14 @@ function playSeededShow(seed: number, accuracy: number, listenSeconds: number): 
           useDown = frame % 6 < 2;
         } else {
           steer(s.gear[unplugged].px, s.gear[unplugged].pz);
+        }
+      } else if (diagnosed) {
+        if (s.prompt?.id === `wiggle:${diagnosed}` || s.prompt?.id === `thump:${diagnosed}`) {
+          useDown = frame % 6 < 2;
+        } else if (s.prompt?.id === `brace:${diagnosed}`) {
+          useDown = true;
+        } else {
+          steer(s.gear[diagnosed].x, s.gear[diagnosed].z + 0.9);
         }
       } else if (ill && (waitT -= 1 / 60) <= 0) {
         if (!guess) {
@@ -233,6 +242,58 @@ describe('pure show simulation', () => {
     expect(trackHealth(s, 'bass')).toBeNull();
     rerollBand(s);
     expect(s.cast.other.name).toBe('OTHER');
+  });
+
+  it('requires distinct physical fixes for cut, crackle, dull and drooping mic faults', () => {
+    const setupShow = () => {
+      const s = createShow(505);
+      startGig(s, 'show');
+      for (let i = 0; i < 60 * 14; i++) stepShow(s, IDLE, 1 / 60);
+      for (const k of PLAYERS) { s.gear[k].fault = null; s.gear[k].diagnosed = false; s.gear[k].fixHits = 0; }
+      s.dueFaultT = 999;
+      return s;
+    };
+
+    // 1. Crackle: inspect then wiggle 3 taps.
+    const sCrackle = setupShow();
+    sCrackle.gear.bass.fault = 'crackle';
+    sCrackle.roadie.x = sCrackle.gear.bass.x;
+    sCrackle.roadie.z = sCrackle.gear.bass.z + 0.8;
+    for (let i = 0; i < 50; i++) stepShow(sCrackle, { ...IDLE, useDown: true, usePressed: i === 0 }, 1 / 60);
+    expect(sCrackle.gear.bass.diagnosed).toBe(true);
+    expect(sCrackle.prompt?.id).toBe('wiggle:bass');
+    for (let tap = 0; tap < 3; tap++) {
+      stepShow(sCrackle, { ...IDLE, useDown: true, usePressed: true }, 1 / 60);
+      stepShow(sCrackle, IDLE, 1 / 60);
+    }
+    expect(trackHealth(sCrackle, 'bass')).toBeNull();
+
+    // 2. Dull: inspect then thump twice.
+    const sDull = setupShow();
+    sDull.gear.guitar.fault = 'dull';
+    sDull.roadie.x = sDull.gear.guitar.x;
+    sDull.roadie.z = sDull.gear.guitar.z + 0.8;
+    for (let i = 0; i < 50; i++) stepShow(sDull, { ...IDLE, useDown: true, usePressed: i === 0 }, 1 / 60);
+    expect(sDull.prompt?.id).toBe('thump:guitar');
+    stepShow(sDull, { ...IDLE, useDown: true, usePressed: true }, 1 / 60);
+    expect(trackHealth(sDull, 'guitar')).toBe('dull');
+    stepShow(sDull, IDLE, 1 / 60);
+    stepShow(sDull, { ...IDLE, useDown: true, usePressed: true }, 1 / 60);
+    expect(trackHealth(sDull, 'guitar')).toBeNull();
+
+    // 3. Droop: mic tilts down, inspect then hold to brace stand upright.
+    const sDroop = setupShow();
+    sDroop.gear.vocals.fault = 'droop';
+    sDroop.roadie.x = sDroop.gear.vocals.x;
+    sDroop.roadie.z = sDroop.gear.vocals.z + 0.8;
+    for (let i = 0; i < 30; i++) stepShow(sDroop, IDLE, 1 / 60);
+    expect(sDroop.gear.vocals.micTilt).toBeGreaterThan(0.5);
+    for (let i = 0; i < 50; i++) stepShow(sDroop, { ...IDLE, useDown: true, usePressed: i === 0 }, 1 / 60);
+    expect(sDroop.prompt?.id).toBe('brace:vocals');
+    for (let i = 0; i < 100; i++) stepShow(sDroop, { ...IDLE, useDown: true, usePressed: i === 0 }, 1 / 60);
+    expect(trackHealth(sDroop, 'vocals')).toBeNull();
+    for (let i = 0; i < 30; i++) stepShow(sDroop, IDLE, 1 / 60);
+    expect(sDroop.gear.vocals.micTilt).toBeLessThan(0.1);
   });
 
   it('lets a roadie with good ears finish every show while a random guesser storms off', () => {

@@ -20,7 +20,7 @@ export function createShow(seed = 12022026, song: SongSpec = createShippedSong()
       const spec = GEAR[k];
       const has = k === 'wind' || song.present.has(k);
       const strip = has ? (spec.home[0] < 1 || k === 'wind' ? 0 : 1) : null;
-      return [k, { kind: k, has, placed: has, x: spec.home[0], z: spec.home[1], strip, plug: 'in', px: spec.home[0], pz: spec.home[1], fault: null } satisfies GearState];
+      return [k, { kind: k, has, placed: has, x: spec.home[0], z: spec.home[1], strip, plug: 'in', px: spec.home[0], pz: spec.home[1], fault: null, diagnosed: false, fixHits: 0, micTilt: 0 } satisfies GearState];
     }),
   ) as Record<GearKind, GearState>;
   const band = Object.fromEntries(
@@ -60,6 +60,9 @@ export function setSong(state: ShowState, song: SongSpec): void {
     g.placed = g.has;
     g.strip = g.has ? (GEAR[k].home[0] < 1 || k === 'wind' ? 0 : 1) : null;
     g.fault = null;
+    g.diagnosed = false;
+    g.fixHits = 0;
+    g.micTilt = 0;
     g.plug = 'in';
   }
   recomputeLoads(state);
@@ -131,6 +134,9 @@ export function startGig(state: ShowState, kind: 'show' | 'watch'): SimEvent[] {
     g.strip = g.has ? (spec.home[0] < 1 || k === 'wind' ? 0 : 1) : null;
     g.plug = 'in';
     g.fault = null;
+    g.diagnosed = false;
+    g.fixHits = 0;
+    g.micTilt = 0;
   }
   recomputeLoads(state);
 

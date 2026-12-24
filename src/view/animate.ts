@@ -64,8 +64,15 @@ function poseSinger(p: PersonRig, state: ShowState, t: number, beat: number, pla
     return;
   }
   const singing = state.mode === 'title' || (playingNow && micOk && !state.stormedOff);
+  const droopFrac = Math.min(1, state.gear.vocals.micTilt / 0.68);
   p.mouth.scale.set(1.1, singing ? 1.5 + Math.abs(Math.sin(t * 13)) * 3.4 : 1, 1);
-  if (state.bigSection || state.mode !== 'show') {
+  if (state.mode === 'show' && droopFrac > 0.08) {
+    p.hip = 0.87 - droopFrac * 0.22;
+    p.lean = 0.42 * droopFrac;
+    p.head.rotation.x = 0.22 * droopFrac;
+    L.to.set(-0.08, 1.3 - droopFrac * 0.32, 0.42 + droopFrac * 0.16);
+    R.to.set(0.28, 1.18 - droopFrac * 0.16, 0.34);
+  } else if (state.bigSection || state.mode !== 'show') {
     L.to.set(-0.08, 1.33, 0.36);
     R.to.set(0.52, 1.62 + Math.sin(beat * Math.PI) * 0.09, 0.12);
     p.lean = -0.12;
