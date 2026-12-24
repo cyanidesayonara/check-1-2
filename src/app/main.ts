@@ -4,8 +4,8 @@ import { ClubMixer } from '../audio/mixer.ts';
 import { GEAR, PLAYERS, type PlayerKind } from '../sim/roster.ts';
 import {
   createShow, createTourProgress, cycleOtherPick, finishShow, parseTourProgress, recordGigResult,
-  rerollBand, setSong, setVenue, skipSetup, STAGE_EDGE_X, startGig, stepShow, toggleWatchPlug, trackHealth,
-  type ShowState, type SimEvent, type TourProgress, type VenueId,
+  rerollBand, setSong, setVenue, skipSetup, STAGE_EDGE_X, startGig, startTutorial, stepShow,
+  toggleWatchPlug, trackHealth, type ShowState, type SimEvent, type TourProgress, type VenueId,
 } from '../sim/show.ts';
 import { ClubHud } from '../ui/hud.ts';
 import { ClubView } from '../view/club.ts';
@@ -46,7 +46,7 @@ try {
 const mixer = new ClubMixer();
 const input = new ControllerInput();
 let paused = false;
-let pendingLaunch: 'show' | 'watch' | null = null;
+let pendingLaunch: 'show' | 'watch' | 'tutorial' | null = null;
 let songStarted = false;
 let reviewEnteredAt = 0;
 let lastPadConnected = false;
@@ -64,7 +64,7 @@ function chooseVenue(id: VenueId, force = false): void {
 }
 
 function recordCurrentReport(): void {
-  if (!state.report || state.watch) return;
+  if (!state.report || state.watch || state.tutorial) return;
   const res = recordGigResult(tour, state.venue, state.report.stars, state.stormedOff, state.report.netEur);
   tour = res.tour;
   saveTour(tour);
@@ -89,9 +89,8 @@ function handleEvents(events: readonly SimEvent[]): void {
   }
 }
 
-function launch(kind: 'show' | 'watch'): void {
+function launch(kind: 'show' | 'watch' | 'tutorial'): void {
   mixer.unlock();
-  mixer.setVenue(state.venue);
   if (!mixer.ready) {
     pendingLaunch = kind;
     return;
@@ -101,7 +100,8 @@ function launch(kind: 'show' | 'watch'): void {
   songStarted = false;
   hud.setPaused(false);
   hud.clearOverlays();
-  const events = startGig(state, kind);
+  const events = kind === 'tutorial' ? startTutorial(state) : startGig(state, kind);
+  mixer.setVenue(state.venue);
   const updated = mixer.setOtherInstrument(state.otherActive);
   if (updated) setSong(state, updated);
   hud.syncBandCard(state);
@@ -126,6 +126,7 @@ function returnToTitle(): void {
   if (state.mode === 'review') rerollBand(state);
   state.mode = 'title';
   state.watch = false;
+  state.tutorial = false;
   hud.syncBandCard(state);
   hud.syncTour(state, tour);
   view.snap();
@@ -144,6 +145,7 @@ function setPaused(next: boolean): void {
 
 const hud = new ClubHud({
   onStartShow: () => launch('show'),
+  onStartTutorial: () => launch('tutorial'),
   onStartWatch: () => launch('watch'),
   onOpenDoors: () => {
     if (state.mode !== 'setup') return;

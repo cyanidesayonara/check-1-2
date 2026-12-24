@@ -206,6 +206,28 @@ kbd {
 #setupBar b { font: 800 15px/1.05 var(--hand); }
 #setupBar button { background: var(--ink); color: #ffffff; min-height: 34px; padding: 6px 10px; font-size: 13px; width: 100%; }
 
+#tutorialBar {
+  position: absolute;
+  z-index: 5;
+  pointer-events: auto;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: max(14px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 12px;
+  background: var(--amber);
+  color: var(--ink);
+  padding: 8px 14px;
+  font-size: 14px;
+  font-weight: 700;
+  max-width: min(680px, calc(100vw - 24px));
+  text-align: center;
+}
+#tutorialBar button { background: var(--deep); color: #ffffff; min-height: 36px; padding: 6px 13px; font-size: 14px; }
+
 #caption {
   position: absolute;
   z-index: 3;

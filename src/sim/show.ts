@@ -2,13 +2,14 @@
 // Pure and deterministic from its seed: no browser, no clock, no three.js (tools/check.mjs).
 
 import { currentAction, finishShow, toggleWatchPlug } from './actions.ts';
-import { BLAME, FAULT_COST, FOUND_LABEL, HECKLE, HINT, nextFault, scapegoat, WRONG } from './ears.ts';
+import { BLAME, FAULT_COST, FOUND_LABEL, HECKLE, nextFault, scapegoat, WRONG } from './ears.ts';
 import { beginWalkOn, setupAction, stepSmallTalk } from './prep.ts';
 import { fill, GEAR, KINDS, pickOne, PLAYERS, STRIP_CAPACITY, type PlayerKind } from './roster.ts';
 import { isTrackActive, nextMoment, sectionAt } from './song.ts';
+import { clearCheckedFine, stepDeskHints, stepTutorial } from './tutorial.ts';
 import {
   BOUNDS, clamp, CROUCH_SPEED, DISGUISE_STILL_S, END_GRACE_S,
-  HINT_DELAY_S, SINGER_LOOK_S, SINGER_WARN_S, STAGE_EDGE_X, trackHealth, WALK_SPEED,
+  SINGER_LOOK_S, SINGER_WARN_S, STAGE_EDGE_X, trackHealth, WALK_SPEED,
   type LightPool, type RoadieState, type ShowState, type SimEvent, type SimInput,
 } from './types.ts';
 import { VENUES, type VenueSpec } from './venues.ts';
@@ -16,8 +17,9 @@ import { VENUES, type VenueSpec } from './venues.ts';
 export * from './types.ts';
 export * from './venues.ts';
 export { SETUP_DURATION_S, TAPE_ROLL } from './prep.ts';
+export { tutorialBanner } from './tutorial.ts';
 export { finishShow, toggleWatchPlug } from './actions.ts';
-export { createShow, cycleOtherPick, rerollBand, setSong, setVenue, skipSetup, startGig } from './setup.ts';
+export { createShow, cycleOtherPick, rerollBand, setSong, setVenue, skipSetup, startGig, startTutorial } from './setup.ts';
 
 function computeLightPools(t: number, big: boolean, sec: string, venue: VenueSpec): LightPool[] {
   const sp = (big ? 1.5 : sec === 'Break' ? 0.4 : 0.8) * venue.poolSpeed;
@@ -227,9 +229,11 @@ export function stepShow(state: ShowState, input: SimInput, dt: number): SimEven
     }
   }
 
-  if (!state.watch) {
+  if (state.tutorial) {
+    stepTutorial(state, dt, events);
+  } else if (!state.watch) {
     if (!ill && !state.stormedOff && state.endingT === 0 && state.songTime >= state.dueFaultT && state.songTime < state.song.len - END_GRACE_S) {
-      const picked = nextFault({ gear: state.gear, playing: (k, t) => isTrackActive(state.song, k, t), t: state.songTime, past: state.pastFaults, rng: state.rng });
+      const picked = nextFault({ gear: state.gear, playing: (k, t) => isTrackActive(state.song, k, t), t: state.songTime, past: state.pastFaults, rng: state.rng, beginnerStage: state.venue === 'cellar' });
       if (!picked) {
         state.dueFaultT = state.songTime + 1;
       } else {
@@ -237,9 +241,11 @@ export function stepShow(state: ShowState, input: SimInput, dt: number): SimEven
         g.fault = picked.sound;
         g.diagnosed = false;
         g.fixHits = 0;
+        clearCheckedFine(state);
         state.pastFaults.push({ ...picked, t: state.songTime });
         state.badT = 0;
         state.hinted = false;
+        state.deepHinted = false;
         state.wrongStreak = 0;
         state.pendingBlame = picked.kind;
         state.blameTimer = Math.min(state.blameTimer, 2.4);
@@ -256,20 +262,15 @@ export function stepShow(state: ShowState, input: SimInput, dt: number): SimEven
     voxGear.micTilt += (targetTilt - voxGear.micTilt) * Math.min(1, dt * 4.5);
 
     state.badT = ill ? state.badT + dt : 0;
-    if (ill && !state.settings.desk && state.settings.captions && !state.hinted && state.badT > HINT_DELAY_S) {
-      state.hinted = true;
-      const how = trackHealth(state, ill) ?? 'cut';
-      const hintLine = HINT[how][ill] ?? HINT.cut[ill] ?? 'Something sounds off.';
-      events.push({ type: 'caption', text: `Sound desk: \u201c${fill(hintLine, state.cast)}\u201d`, secs: 4.5, aid: true });
-    }
+    stepDeskHints(state, ill, events);
 
     state.deadStreakT = deadNow > 0 ? state.deadStreakT + dt : Math.max(0, state.deadStreakT - dt * 3);
     state.creditT = deadNow > 0 ? 0 : Math.max(0, state.creditT - dt);
     if (deadNow > 0) {
-      const drain = Math.min(3.6, 2.7 * deadNow * (state.bigSection ? 1.25 : 1)) * (state.songTime < 12 ? 0.5 : 1) * clamp(state.deadStreakT / 5, 0.1, 1);
+      const drain = Math.min(3.6, 2.7 * deadNow * (state.bigSection ? 1.25 : 1)) * venue.egoDrainScale * (state.songTime < 15 ? 0.65 : 1) * clamp(state.deadStreakT / 5, 0.1, 1);
       state.ego = clamp(state.ego - drain * dt, 0, 100);
     } else {
-      state.ego = clamp(state.ego + (state.ego < 70 ? 1.3 : 0.45) * dt, 0, 100);
+      state.ego = clamp(state.ego + (state.ego < 70 ? 1.45 : 0.5) * dt, 0, 100);
     }
 
     const boo = state.stormedOff ? 1 : state.deadStreakT > 6 ? clamp(0.2 + deadNow * 0.45, 0, 1) : 0;
@@ -361,7 +362,7 @@ export function stepShow(state: ShowState, input: SimInput, dt: number): SimEven
     if (line) events.push({ type: 'caption', text: trackHealth(state, 'vocals') !== 'cut' ? line.text : '\u2026', secs: 0.3, lyric: true });
   }
 
-  if (!state.stormedOff && state.songTime >= state.song.len - 0.3 && state.endingT === 0) {
+  if (!state.stormedOff && !state.tutorial && state.songTime >= state.song.len - 0.3 && state.endingT === 0) {
     state.endingT = 4.0;
     state.creditT = 5.0;
     events.push({ type: 'sfx', name: 'cheer' }, { type: 'caption', text: `${state.cast.vocals.short}: \u201cI\u2019d like to thank everybody. Me.\u201d`, secs: 4.5 });
