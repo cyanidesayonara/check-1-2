@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Check 1, 2: by ear</title>
-<meta name="claude:search" content="A playable 3D comedy game prototype about a rock band's roadie, in a version played by ear. Instruments go silent, crackle or go dull in the middle of a song and nothing on screen says which, so the player listens, sneaks on stage and checks the right amp while the singer blames somebody else. Every instrument is a separate track. A second mode just plays the band with a light for every track, and lets you pull anyone's plug. Players can load their own song stems. Best with headphones. Works with a gamepad, a keyboard or touch.">
+<meta name="claude:search" content="A playable 3D comedy game prototype about a rock band's roadie, in a version played by ear. Instruments go silent, crackle or go dull in the middle of a song and nothing on screen says which, so the player listens, sneaks on stage and checks the right amp while the singer blames somebody else. A new band with a silly name and odd-looking members, picked at random, plays every night. Every instrument is a separate track. A second mode just plays the band with a light for every track, and lets you pull anyone's plug. Players can load their own song stems. Best with headphones. Works with a gamepad, a keyboard or touch.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700&family=New+Rocker&family=Permanent+Marker&display=swap">
@@ -15,9 +15,10 @@ html,body{height:100%;margin:0;overflow:hidden;background:#0b090e;color:var(--ta
 button{font:700 16px/1.1 Archivo,system-ui,sans-serif;color:var(--ink);background:var(--tape);border:0;min-height:44px;padding:12px 18px;cursor:pointer;border-radius:2px}button:hover{background:#fff}button.main{background:var(--deep);color:#fff}button.main:hover{background:#a52f0c}button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 kbd{font:700 14px/1 Archivo,sans-serif;background:var(--tape);color:var(--ink);border-radius:3px;padding:3px 7px;margin-right:3px;white-space:nowrap}
 #title{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:space-between;gap:18px;padding:max(26px,env(safe-area-inset-top)) max(4.5vw,18px) 0;overflow:auto;touch-action:auto;background:linear-gradient(90deg,rgb(11 9 14/.88),rgb(11 9 14/.6) 34%,transparent 58%)}
-#title h1{font:400 clamp(56px,9.6vw,138px)/.86 var(--big);margin:0;color:var(--tape);text-shadow:0 4px 0 var(--deep),0 8px 26px #000}
+#title h1{font:400 clamp(52px,8.4vw,112px)/.9 var(--big);margin:0;color:var(--tape);text-shadow:0 4px 0 var(--deep),0 8px 26px #000}
 #title p{margin:16px 0 0;max-width:25em;font-size:18px;text-shadow:0 1px 8px #000,0 0 2px #000}.go{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
-#ownBox{margin-top:18px;max-width:470px;background:var(--tape);color:var(--ink);padding:12px 14px;rotate:-.6deg}#ownBox.over{background:#ffc02e}#ownBox div{display:flex;flex-wrap:wrap;gap:8px}#ownBox button{background:var(--ink);color:#fff}#ownBox p{font-size:15px;margin:8px 0 0;text-shadow:none;max-width:none}
+#tonight{display:flex;gap:14px;align-items:center;margin-top:16px;max-width:560px;background:#ffc02e;color:var(--ink);padding:12px 14px;rotate:.5deg}#tonight div{flex:1}#tonight b{display:block;font:400 24px/1.1 var(--hand);margin-bottom:4px}#tonight div>span{font-size:14px;line-height:1.3;display:block}#tonight i{font-style:normal;display:inline-block;margin-right:14px}#tonight button{flex:none;background:var(--ink);color:#fff}
+#ownBox{margin-top:18px;max-width:560px;background:var(--tape);color:var(--ink);padding:12px 14px;rotate:-.6deg}#ownBox.over{background:#ffc02e}#ownBox div{display:flex;flex-wrap:wrap;gap:8px}#ownBox button{background:var(--ink);color:#fff}#ownBox p{font-size:15px;margin:8px 0 0;text-shadow:none;max-width:none}
 #how{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:center;margin:0 calc(max(4.5vw,18px)*-1);padding:13px max(4.5vw,18px) max(13px,env(safe-area-inset-bottom));background:var(--ink);font-size:15px}#how span{white-space:nowrap}#padstate{flex:1 1 auto;color:#ffb79f}#how claude-share,#how claude-comment{--claude-color:#fff;--claude-background:transparent}
 .pad,.keys,.touch{display:none!important}[data-device=pad] .pad,[data-device=keys] .keys,[data-device=touch] .touch{display:inline!important}
 #hud{position:fixed;inset:0;pointer-events:none;display:none}[data-mode=play] #hud{display:block}
@@ -42,7 +43,7 @@ kbd{font:700 14px/1 Archivo,sans-serif;background:var(--tape);color:var(--ink);b
 .bare #timeline{bottom:max(14px,env(safe-area-inset-bottom))}.bare #tip{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 32px)}
 [data-watch] #left,[data-watch] #zone,[data-watch] #knobBase,[data-watch] #acts{display:none!important}
 @media(max-width:780px){#title{background:linear-gradient(rgb(11 9 14/.75),rgb(11 9 14/.35))}#caption{top:150px;max-width:calc(100vw - 28px)}#review article{grid-template-columns:minmax(0,1fr)}#desk{width:calc(100vw - 20px)}.ch{width:calc((100% - 15px)/4)}.ch b{font-size:16px}#timeline{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 114px)}#tip{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 144px)}[data-device=touch] #knobBase,[data-device=touch] #acts{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 214px)}#segs div{font-size:0}#title p{font-size:16px}#ownBox p{font-size:14px}}
-@media(max-height:480px){#title h1{font-size:46px}#title h1 br{display:none}#title p{margin-top:8px;font-size:15px}.go{margin-top:10px}#ownBox{margin-top:10px}#how{font-size:13px;padding-block:7px}#desk{width:max-content;max-width:calc(100vw - 260px);padding:4px;gap:3px}.ch{width:68px;padding:2px 5px}.ch b{font-size:14px}.ch small{font-size:12px}.ch i{top:5px;right:4px;width:8px;height:8px}#timeline{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 46px);height:12px;width:min(500px,calc(100vw - 260px))}#segs div{font-size:0}#tip{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 64px);font-size:14px;max-width:calc(100vw - 280px)}#clock b{font-size:30px}#left{width:170px}[data-device=touch] #knobBase,[data-device=touch] #acts{bottom:max(14px,env(safe-area-inset-bottom))}#caption{max-width:calc(100vw - 400px);top:10px;font-size:15px;padding:7px 12px}}
+@media(max-height:480px){#title h1{font-size:46px}#title p{margin-top:8px;font-size:15px}#tonight{margin-top:10px;padding:8px 12px}#tonight b{font-size:19px}#tonight div>span{font-size:13px}.go{margin-top:10px}#ownBox{margin-top:10px}#how{font-size:13px;padding-block:7px}#desk{width:max-content;max-width:calc(100vw - 260px);padding:4px;gap:3px}.ch{width:68px;padding:2px 5px}.ch b{font-size:14px}.ch small{font-size:12px}.ch i{top:5px;right:4px;width:8px;height:8px}#timeline{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 46px);height:12px;width:min(500px,calc(100vw - 260px))}#segs div{font-size:0}#tip{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 64px);font-size:14px;max-width:calc(100vw - 280px)}#clock b{font-size:30px}#left{width:170px}[data-device=touch] #knobBase,[data-device=touch] #acts{bottom:max(14px,env(safe-area-inset-bottom))}#caption{max-width:calc(100vw - 400px);top:10px;font-size:15px;padding:7px 12px}}
 @media(prefers-reduced-motion:reduce){.toast{animation-timing-function:steps(1)}}
 </style>
 </head>
@@ -50,8 +51,9 @@ kbd{font:700 14px/1 Archivo,sans-serif;background:var(--tape);color:var(--ink);b
 <canvas id="view"></canvas><div id="load">Finding somewhere to park the van…</div>
 <section id="title" hidden>
   <div>
-    <h1>Check<br> 1, 2</h1>
+    <h1>Check 1, 2</h1>
     <p><b>Put headphones on.</b> Something in the band will go silent, crackle or go dull, and nobody will tell you what. Listen, sneak on, hold the button at the right amp, get off.</p>
+    <div id="tonight"><div><b>Tonight: <span id="tonightName"></span></b><span id="tonightWho"></span></div><button id="reroll">Different band<span class="pad"> (B)</span></button></div>
     <div class="go"><button class="main" id="start">Start the show</button><button id="skip">Set up the stage first</button><button id="watch">Just watch the band</button><button class="deskBtn"></button></div>
     <div id="ownBox"><div><button id="own">Use your own stems</button><button id="ownOff" hidden>Back to their song</button><button id="otherBtn">OTHER plays: whatever is in the case</button></div><p id="ownNote" role="status">Pick or drop 2 to 6 audio files from one song, named like vocals, drums, bass, guitar, piano and other. Each one becomes a player on stage. They stay on this device.</p><input id="files" type="file" accept="audio/*,.wav,.mp3,.flac,.ogg,.m4a" multiple hidden></div>
   </div>
@@ -64,7 +66,7 @@ kbd{font:700 14px/1 Archivo,sans-serif;background:var(--tape);color:var(--ink);b
 </section>
 <div id="hud">
   <div id="zone"></div>
-  <div id="left"><div id="clock"><b>2:00</b>until doors</div><div id="bars" hidden><div>Rex’s ego<div class="track"><div id="egoBar"></div></div></div><div id="seenRow">You, spotted<div class="track"><div id="seenBar"></div></div></div></div></div>
+  <div id="left"><div id="clock"><b>2:00</b>until doors</div><div id="bars" hidden><div><span id="egoName">Rex</span>’s ego<div class="track"><div id="egoBar"></div></div></div><div id="seenRow">You, spotted<div class="track"><div id="seenBar"></div></div></div></div></div>
   <div id="caption" role="status"></div><button id="pauseBtn">Pause</button>
   <div id="prompt" hidden><kbd></kbd><span></span></div><div id="floats"></div><div id="tip" hidden></div>
   <div id="timeline" hidden><div id="segs"></div><div id="head"></div></div><div id="desk"></div>
@@ -72,8 +74,8 @@ kbd{font:700 14px/1 Archivo,sans-serif;background:var(--tape);color:var(--ink);b
 </div>
 <div id="pause" class="sheet" hidden><div><h2>Tea break</h2><button class="main" id="resume">Back to work</button><button id="mute">Sound: on</button><button id="rumble">Rumble: on</button><button class="deskBtn"></button><button id="quit">Quit the tour</button></div></div>
 <div id="review" class="sheet" hidden><article>
-  <div id="news"><header><b>Loud &amp; Wrong</b><span id="rSong"></span></header><h2 id="rHead"></h2><p id="rSub"></p><div id="rStars"></div></div>
-  <div id="pay"><h3>Your pay, itemised</h3><dl id="slip"></dl><p id="rNote"></p></div>
+  <div id="news"><header><b>Loud &amp; Wrong</b><span id="rSong"></span></header><h2 id="rHead"></h2><p id="rSub"></p><p id="rAlso"></p><div id="rStars"></div></div>
+  <div id="pay"><h3>Your pay, itemized</h3><dl id="slip"></dl><p id="rNote"></p></div>
   <div class="go"><button class="main" id="again">Another show<span class="pad"> (A)</span></button><button id="again2">Set up first<span class="pad"> (Y)</span></button><button class="deskBtn"></button><button id="toTitle">Title screen</button></div>
 </article></div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>

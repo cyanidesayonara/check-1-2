@@ -94,3 +94,7 @@ The theremin scores 4%, because it is close to one pure tone and the measure wan
 ## Just watching
 
 The band plays, nothing breaks, the camera comes closer, every player has a lamp as bright as they are loud, and you can pull anybody's plug. `checks/watch.mjs` holds that a pulled plug silences that player only. It is there to find out whether Stemma wants a visualizer, and it works with a player's own tracks.
+
+## A different band every night
+
+`js/roster.js` holds who they are, `js/cast.js` dresses them and `js/logo.js` draws the banner and the drumhead. Nobody comes back the very next night. `checks/cast.mjs` dresses all of them, fills every joke for 200 bands, rolls 5,000 bands to see that nobody plays two instruments, and takes pictures into `out/`. The voice in the recording is the same for every singer.

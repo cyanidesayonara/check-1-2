@@ -24,17 +24,17 @@ export function nextFault({ items, playing, t, past, rnd = Math.random }) {
 /** Fix things fast and you get a breather. It gets shorter. */
 export const rest = n => Math.max(4.5, 8 - n * 0.5);
 
-// Rex is always wrong about whose fault it is. A sharp roadie can use that.
+// The singer is always wrong about whose fault it is. A sharp roadie can use that.
 export const WRONG = {
-  guitar: ['The guitar. It’s always the guitar.', 'Guitar! You’re ruining me!'], bass: ['It’s the bass player. Look at him.', 'Bass! Stop doing that!'], drums: ['Drums! Hit them properly!', 'The drummer is off. I can feel it.'],
-  keys: ['Whoever is on keys is finished.', 'It’s the keys. I never wanted keys.'], other: ['It’s him. It’s OTHER.', 'OTHER! What have you done?'], vocals: ['I’m a professional. I’m never the problem.'],
+  guitar: ['The guitar. It’s always the guitar.', '{guitar}! You’re ruining me!'], bass: ['It’s the bass player. Look at that face.', '{bass}! Stop doing that!'], drums: ['Drums! Hit them properly!', '{drums} is off. I can feel it.'],
+  keys: ['{keys} on keys is finished.', 'It’s the keys. I never wanted keys.'], other: ['It’s him. It’s OTHER.', 'OTHER! What have you done?'], vocals: ['I’m a professional. I’m never the problem.'],
 };
-/** Somebody innocent, for Rex to point at. */
+/** Somebody innocent, for the singer to point at. */
 export function scapegoat(items, guilty, rnd = Math.random) { const a = PLAYERS.filter(k => k !== guilty && k !== 'vocals' && items[k].has && !items[k].fault && items[k].strip !== null); return a.length ? a[Math.floor(rnd() * a.length)] : null; }
 
 // The sound desk is at the back of the room, holding a pie. It helps late and badly.
 export const HINT = {
-  cut: { drums: 'Nobody out here knows when to clap.', bass: 'The floor has stopped shaking. I liked the floor.', guitar: 'I can hear all the words. That’s not good.', keys: 'Something posh has stopped.', other: 'I miss him. I can’t explain it.', vocals: 'He’s stopped. Do we have to fix it?' },
-  crackle: { bass: 'Something low is frying.', guitar: 'Something with strings is frying.', keys: 'Something posh is frying.', other: 'Somebody very serious is frying.', vocals: 'He’s breaking up. Like he did with the last three bands.' },
+  cut: { drums: 'Nobody out here knows when to clap.', bass: 'The floor has stopped shaking. I liked the floor.', guitar: 'I can hear all the words. That’s not good.', keys: 'Something posh has stopped.', other: 'I miss him. I can’t explain it.', vocals: '{He} stopped singing. Do we have to fix it?' },
+  crackle: { bass: 'Something low is frying.', guitar: 'Something with strings is frying.', keys: 'Something posh is frying.', other: 'Somebody very serious is frying.', vocals: '{Hes} breaking up. Like {he} did with the last three bands.' },
   dull: { drums: 'Is somebody hitting a sofa?', guitar: 'The loud one is playing inside a cupboard.', other: 'I think someone has sat on OTHER.' },
 };

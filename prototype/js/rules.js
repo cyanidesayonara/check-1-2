@@ -27,22 +27,22 @@ export function runningOrder(items, song, strips, rnd = Math.random) {
   return out.sort((a, b) => a.t - b.t);
 }
 
-const R = NAMES.singer;
+// {names} and {pronouns} are filled in by roster.js.
 export const BLAME = {
-  vocals: ['Is this on? I am definitely on.', 'My microphone is jealous.', 'Sabotage. It’s the only explanation.'], guitar: ['Who hired the guitarist?', 'I could play that. I choose not to.'], drums: ['He’s hitting them wrong.', 'Somebody has stolen the rhythm.'],
+  vocals: ['Is this on? I am definitely on.', 'My microphone is jealous.', 'Sabotage. It’s the only explanation.'], guitar: ['Who hired {guitar}?', 'I could play that. I choose not to.'], drums: ['{drums} is hitting them wrong.', 'Somebody has stolen the rhythm.'],
   bass: ['Something is slightly better.', 'Was there always a bassist?'], keys: ['Finally.', 'Nobody touch it.'], other: ['Who is that man?', 'I never approved an OTHER.'], power: ['I meant to do that!', 'They can’t handle my electricity.'],
 };
 export const CREDIT = ['I fixed it. With my voice.', 'You’re welcome.', 'I just looked at it and it worked.', 'That’s called stage presence.', 'I heal machines now.', 'Another thing I did myself.'];
 export const HECKLE = ['Boo!', 'Booooo!', 'Refund!', 'Louder!', 'Play the good one!', 'Is it broken?', 'I left work for this!'];
 export const REVIEWS = {
-  booed: ['Singer storms off, takes own applause with him', `${R} blamed the sound, the lights, the building and “a bearded shape”.`],
-  thrown: ['Stage invader repairs equipment, is removed', `“He came at me with a screwdriver,” said ${R}, whose microphone then worked.`],
-  power: ['Power cut hailed as bold artistic choice', `“I felt the darkness was right,” said ${R}, who had been screaming for an electrician.`],
-  vocals: [`${R} silent for %s seconds. Fans call it his best work`, 'He has already asked for a songwriting credit on the silence.'],
+  booed: ['Singer storms off, takes own applause along', '{R} blamed the sound, the lights, the building and “a bearded shape”.'],
+  thrown: ['Stage invader repairs equipment, is removed', '“It came at me with a screwdriver,” said {R}, whose microphone then worked.'],
+  power: ['Power cut hailed as bold artistic choice', '“I felt the darkness was right,” said {R}, who had been screaming for an electrician.'],
+  vocals: ['{R} silent for %s seconds. Fans call it {his} best work', '{He} {has} already asked for a songwriting credit on the silence.'],
   guitar: ['Air guitar solo praised as “brave”', 'For %s seconds the guitarist played nothing, with enormous feeling.'],
-  drums: ['Drummer hits things. Things decline to respond', 'For %s seconds he was simply a man exercising in public.'],
+  drums: ['Drummer hits things. Things decline to respond', 'For %s seconds {drums} was simply exercising in public.'],
   bass: ['Bass missing for %s seconds. Nobody noticed', 'The bassist also did not notice.'],
-  keys: ['Keyboard falls silent for %s seconds', `“Finally,” said ${R}, off the record, into a working microphone.`],
+  keys: ['Keyboard falls silent for %s seconds', '“Finally,” said {R}, off the record, into a working microphone.'],
   other: ['OTHER falls silent for %s seconds', 'Critics agree something was missing. Critics cannot agree on what.'],
-  none: [`${R} does it all himself, perfectly`, 'No crew was visible all evening, because according to the singer there isn’t one.'],
+  none: ['{R} does it all {himself}, perfectly', 'No crew was visible all evening, because according to the singer there isn’t one.'],
 };
