@@ -1,0 +1,164 @@
+// Initial show creation, song swapping, band rerolling and gig launch.
+
+import { GEAR, KINDS, OTHERS, pickOne, PLAYERS, rollCast, STRIPS, type GearKind, type OtherInstrument, type PlayerKind, type Rng } from './roster.ts';
+import { createShippedSong, type SongSpec } from './song.ts';
+import { FIRST_FAULT_S, INITIAL_EGO, recomputeLoads, type GearState, type MusicianState, type ShowState, type SimEvent, type StripState } from './types.ts';
+import { createRng } from './roster.ts';
+
+export function rollOtherInstrument(rng: Rng, prev?: OtherInstrument): OtherInstrument {
+  const choices = prev ? OTHERS.filter((o) => o !== prev) : OTHERS;
+  return pickOne(choices, rng);
+}
+
+export function createShow(seed = 12022026, song: SongSpec = createShippedSong()): ShowState {
+  const rng = createRng(seed);
+  const cast = rollCast(rng);
+  const otherActive = rollOtherInstrument(rng);
+  const strips: StripState[] = STRIPS.map(([x, z]) => ({ x, z, load: 0, tripped: false, retripT: 0 }));
+  const gear = Object.fromEntries(
+    KINDS.map((k) => {
+      const spec = GEAR[k];
+      const has = k === 'wind' || song.present.has(k);
+      const strip = has ? (spec.home[0] < 1 || k === 'wind' ? 0 : 1) : null;
+      return [k, { kind: k, has, placed: has, x: spec.home[0], z: spec.home[1], strip, plug: 'in', px: spec.home[0], pz: spec.home[1], fault: null } satisfies GearState];
+    }),
+  ) as Record<GearKind, GearState>;
+  const band = Object.fromEntries(
+    PLAYERS.map((k) => {
+      const [hx, hz] = GEAR[k].stand;
+      return [k, { kind: k, x: hx, z: hz, hx, hz, yaw: 0, there: true } satisfies MusicianState];
+    }),
+  ) as Record<PlayerKind, MusicianState>;
+
+  const state: ShowState = {
+    seed, rng, mode: 'title', watch: false, t: 0, songTime: 0, song, cast,
+    otherPick: 'random', otherActive,
+    settings: { desk: false, captions: true, pointing: true },
+    ego: INITIAL_EGO, seen: 0, section: 'Intro', bigSection: false, blackout: false, inPool: false,
+    stormedOff: false, endingT: 0, lookT: 11, lookActiveT: 0, warnedLook: false,
+    creditT: 0, bows: 0, scapegoat: null, scapegoatT: 0, pendingBlame: null, blameTimer: 0,
+    badT: 0, hinted: false, dueFaultT: FIRST_FAULT_S, pastFaults: [],
+    deadSeconds: { vocals: 0, drums: 0, bass: 0, guitar: 0, piano: 0, other: 0 },
+    deadStreakT: 0, powerOutSeconds: 0, wrongStreak: 0, wrongTotal: 0, foundTotal: 0, firstTryTotal: 0, fixesTotal: 0,
+    thrownCount: 0, throwT: 0, trippedCount: 0, tomatoesHit: 0, splatT: 0, booCooldown: 0, lobCooldown: 0,
+    tapLatch: false, stepTimer: 0, stillTimer: 0, holdKey: '', holdProgress: 0, usedHold: false,
+    lineOrder: [], lineIndex: -1, walkOnT: 0, walkOnTotal: 1, stickCount: 0,
+    watchPick: null, watchPickT: 0, watchStickLatch: 0, shake: 0, cheerLevel: 0, booLevel: 0,
+    prompt: null, pools: [], tomatoes: [],
+    roadie: { x: -7.2, z: 0.6, yaw: Math.PI / 2, speed: 0, crouch: false, cased: false, holding: false, carryingPlug: null, scared: false },
+    gear, strips, band, report: null,
+  };
+  recomputeLoads(state);
+  return state;
+}
+
+export function setSong(state: ShowState, song: SongSpec): void {
+  state.song = song;
+  for (const k of KINDS) {
+    const g = state.gear[k];
+    g.has = k === 'wind' || song.present.has(k);
+    g.placed = g.has;
+    g.strip = g.has ? (GEAR[k].home[0] < 1 || k === 'wind' ? 0 : 1) : null;
+    g.fault = null;
+    g.plug = 'in';
+  }
+  recomputeLoads(state);
+}
+
+export function rerollBand(state: ShowState): void {
+  state.cast = rollCast(state.rng, state.cast);
+  state.scapegoat = null;
+}
+
+export function cycleOtherPick(state: ShowState): OtherInstrument | 'random' {
+  const order: readonly (OtherInstrument | 'random')[] = ['random', ...OTHERS];
+  const next = order[(order.indexOf(state.otherPick) + 1) % order.length] ?? 'random';
+  state.otherPick = next;
+  state.otherActive = next === 'random' ? rollOtherInstrument(state.rng, state.otherActive) : next;
+  return next;
+}
+
+export function startGig(state: ShowState, kind: 'show' | 'watch'): SimEvent[] {
+  const events: SimEvent[] = [];
+  if (state.mode === 'review') rerollBand(state);
+  if (state.otherPick === 'random') state.otherActive = rollOtherInstrument(state.rng, state.otherActive);
+  state.watch = kind === 'watch';
+  state.songTime = 0;
+  state.ego = state.watch ? 85 : INITIAL_EGO;
+  state.seen = 0;
+  state.stormedOff = false;
+  state.endingT = 0;
+  state.lookT = state.watch ? 1e9 : 11;
+  state.lookActiveT = 0;
+  state.warnedLook = false;
+  state.creditT = 0;
+  state.scapegoat = null;
+  state.scapegoatT = 0;
+  state.pendingBlame = null;
+  state.blameTimer = 0;
+  state.badT = 0;
+  state.hinted = false;
+  state.dueFaultT = state.watch ? 1e9 : FIRST_FAULT_S;
+  state.pastFaults = [];
+  state.deadSeconds = { vocals: 0, drums: 0, bass: 0, guitar: 0, piano: 0, other: 0 };
+  state.deadStreakT = 0;
+  state.powerOutSeconds = 0;
+  state.wrongStreak = 0;
+  state.wrongTotal = 0;
+  state.foundTotal = 0;
+  state.firstTryTotal = 0;
+  state.fixesTotal = 0;
+  state.thrownCount = 0;
+  state.throwT = 0;
+  state.trippedCount = 0;
+  state.tomatoesHit = 0;
+  state.splatT = 0;
+  state.tomatoes = [];
+  state.report = null;
+  state.holdKey = '';
+  state.holdProgress = 0;
+  state.watchPick = null;
+  state.watchPickT = 0;
+
+  for (const s of state.strips) { s.tripped = false; s.retripT = 0; }
+  for (const k of KINDS) {
+    const g = state.gear[k];
+    const spec = GEAR[k];
+    g.has = k === 'wind' || state.song.present.has(k);
+    g.placed = g.has;
+    g.x = spec.home[0];
+    g.z = spec.home[1];
+    g.strip = g.has ? (spec.home[0] < 1 || k === 'wind' ? 0 : 1) : null;
+    g.plug = 'in';
+    g.fault = null;
+  }
+  recomputeLoads(state);
+
+  if (state.watch) {
+    state.mode = 'show';
+    state.roadie.x = -30;
+    state.roadie.carryingPlug = null;
+    for (const k of PLAYERS) {
+      state.band[k].x = state.band[k].hx;
+      state.band[k].z = state.band[k].hz;
+      state.band[k].there = state.gear[k].has;
+    }
+    events.push({ type: 'caption', text: 'Click or tap a player to pull their plug. Again puts it back.', secs: 5.5 });
+    return events;
+  }
+
+  state.roadie = { x: -7.2, z: 0.6, yaw: Math.PI / 2, speed: 0, crouch: false, cased: false, holding: false, carryingPlug: null, scared: false };
+  PLAYERS.forEach((k, idx) => {
+    const m = state.band[k];
+    m.x = (k === 'piano' || k === 'bass' ? -8.4 : 8.4) + idx * 0.25;
+    m.z = -3.1 + idx * 0.5;
+    m.there = false;
+  });
+  state.mode = 'doors';
+  state.lineOrder = (['drums', 'bass', 'guitar', 'piano', 'other', 'vocals'] as const).filter((k) => state.gear[k].has);
+  state.lineIndex = -1;
+  state.walkOnTotal = state.lineOrder.length * 1.15 + 3.2;
+  state.walkOnT = state.walkOnTotal;
+  state.stickCount = 4;
+  return events;
+}

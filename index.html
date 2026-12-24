@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Check 1, 2 — The Damp Cellar</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%2317141a'/%3E%3Ccircle cx='16' cy='14' r='7' fill='%23f5b932'/%3E%3Crect x='14' y='20' width='4' height='9' fill='%23f2ecdc'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./src/styles.css">
+</head>
+<body data-mode="title" data-device="keys">
+  <canvas id="view"></canvas>
+  <div id="load">Parking the van…</div>
+
+  <section id="titleSheet">
+    <div>
+      <h1>Check 1, 2</h1>
+      <p class="lede"><b>Put headphones on.</b> One track in the band will cut out, crackle or go dull. Listen, sneak on stage, hold the button at the right amp, and vanish before the singer spots you.</p>
+      <div id="tonight">
+        <div>
+          <b>Tonight: <span id="tonightName"></span></b>
+          <span id="tonightWho"></span>
+        </div>
+        <button id="rerollBtn">Different band<span class="pad"> (B)</span></button>
+      </div>
+      <div class="go">
+        <button class="main" id="startBtn">Start the show</button>
+        <button id="watchBtn">Just watch the band</button>
+        <button data-setting="desk">Desk: off (by ear)</button>
+      </div>
+      <div id="ownBox">
+        <div class="row">
+          <button id="ownBtn">Use your own stems</button>
+          <button id="ownResetBtn" hidden>Back to house song</button>
+          <button id="otherBtn">OTHER plays: whatever is in the case</button>
+        </div>
+        <p id="ownNote" role="status">Drop or pick 2 to 6 stems from a Stemma export folder. Files stay on this device.</p>
+        <input id="filesInput" type="file" accept="audio/*,.wav,.mp3,.flac,.ogg,.m4a" multiple hidden>
+      </div>
+    </div>
+    <div id="how">
+      <span class="pad"><kbd>Left stick</kbd>walk</span>
+      <span class="pad"><kbd>A</kbd>check / plug</span>
+      <span class="pad"><kbd>B</kbd>crouch / hide</span>
+      <span class="keys"><kbd>WASD</kbd>walk</span>
+      <span class="keys"><kbd>E</kbd>check / plug</span>
+      <span class="keys"><kbd>Shift</kbd>crouch / hide</span>
+      <span class="touch">Drag left to walk, right buttons to check and hide</span>
+      <div id="padState"></div>
+    </div>
+  </section>
+
+  <div id="hud">
+    <div id="zone"></div>
+    <div id="left">
+      <div><span id="egoName">Rex</span>’s ego<div class="track"><div id="egoBar"></div></div></div>
+      <div id="seenRow">You, spotted<div class="track"><div id="seenBar"></div></div></div>
+    </div>
+    <div id="caption" role="status"></div>
+    <button id="pauseBtn">Pause</button>
+    <div id="prompt" hidden><kbd></kbd><span></span></div>
+    <div id="floats"></div>
+    <div id="tip" hidden></div>
+    <div id="desk" hidden></div>
+    <div id="progressTrack" hidden><div id="playhead"></div></div>
+    <div id="knobBase"><div id="knob"></div></div>
+    <div id="acts">
+      <button data-act="use">Check</button>
+      <button data-act="crouch">Hide</button>
+    </div>
+  </div>
+
+  <div id="pauseSheet" class="sheet" hidden>
+    <div>
+      <h2>Tea break</h2>
+      <button class="main" id="resumeBtn">Back to work</button>
+      <button id="muteBtn">Sound: on</button>
+      <button id="rumbleBtn">Rumble: on</button>
+      <button data-setting="desk">Desk: off (by ear)</button>
+      <button data-setting="captions">Captions: on</button>
+      <button data-setting="pointing">Pointing singer: on</button>
+      <button id="quitBtn">Title screen</button>
+    </div>
+  </div>
+
+  <div id="reviewSheet" class="sheet" hidden>
+    <article>
+      <div id="news">
+        <header><b id="paperTitle">Loud &amp; Wrong</b><span id="rSong"></span></header>
+        <h2 id="rHead"></h2>
+        <p id="rSub"></p>
+        <p id="rAlso"></p>
+        <div id="rStars"></div>
+      </div>
+      <div id="pay">
+        <h3>Your pay, itemized</h3>
+        <dl id="slip"></dl>
+        <p id="rNote"></p>
+      </div>
+      <div class="go">
+        <button class="main" id="againBtn">Another show<span class="pad"> (A)</span></button>
+        <button data-setting="desk">Desk: off (by ear)</button>
+        <button id="toTitleBtn">Title screen</button>
+      </div>
+    </article>
+  </div>
+
+  <script type="module" src="./src/app/main.ts"></script>
+</body>
+</html>

@@ -2,11 +2,10 @@
 
 One ordered list. Take the top item you can.
 
-1. **Game or visualizer.** By ear was played: very fun, difficult, and the instruments were too fake to tell apart. The song is now on recorded instruments and there is a mode for just watching. Waiting for Santtu to say whether the instruments can be told apart, whether it is still too hard and which of the two modes gets reopened.
-2. **One minute that looks and sounds right.** One small club in the real code: a recorded song, recorded effects, haze, beams and a crowd that fills the bottom of the picture, with the camera close enough to see faces. Measured for smoothness on a phone and a laptop.
-3. **Faults worth finding.** Different to hear and different to fix: a cable to chase, a jack to wiggle, an amp to thump, a mic stand to hold up while the singer sings into it.
-4. **Your own song.** Pick a Stemma folder, get that band. The reader is done and tested on made-up files (`src/audio/stems.ts`). The three silence limits need real exports in several styles.
-5. **The setup.** Tape down cable runs, choose what goes on which strip, check the sound, survive the small talk. What you skimp on is what breaks, so the show is your own fault.
-6. **Three venues.** Each changes how you hide and what you can hear.
-7. **The songs we ship**, with their papers in `docs/ASSETS.md`.
-8. **The name**, with the EU register checked.
+1. **One minute that looks and sounds right.** Built in `src/` on `small-club`: The Damp Cellar with the recorded song, recorded CC0 sound effects, haze, beams, a foreground crowd filling the bottom of the frame and a closer camera where faces read clearly, measured for smoothness on phone and desktop viewports. Waiting for Santtu's feel check.
+2. **Faults worth finding.** Different to hear and different to fix: a cable to chase, a jack to wiggle, an amp to thump, a mic stand to hold up while the singer sings into it.
+3. **Your own song.** Pick a Stemma folder in `src/`, get that band. The reader (`src/audio/stems.ts`) is wired into the club; the three silence limits (`LEAK_DB`, `FLOOR_DB`, `BOOKED_SHARE`) still need real exports in several styles.
+4. **The setup.** Tape down cable runs, choose what goes on which strip, check the sound, survive the small talk. What you skimp on is what breaks, so the show is your own fault.
+5. **Three venues and tour progression.** Three stages that each change how you hide and what you can hear (club, larger hall, open festival), tied together by a small tour progression between nights.
+6. **The songs we ship**, with their papers in `docs/ASSETS.md`.
+7. **The name**, with the EU register checked.
