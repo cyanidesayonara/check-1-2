@@ -9,6 +9,11 @@ import { decodeStemmaSelection, envelopeOf, OTHER_URLS, SFX_URLS, SONG_URLS, typ
 
 /** Low-pass cutoff in Hz when a track has gone dull ("blanket on the amp"). */
 const DULL_HZ: Partial<Record<PlayerKind, number>> = { drums: 240, guitar: 380, other: 380 };
+/** High-pass/low-pass cutoffs and gain drop when the vocal mic droops away from the singer. */
+const DROOP_HP_HZ = 760;
+const DROOP_LP_HZ = 2400;
+const DROOP_GAIN = 0.36;
+const CLEAR_HP_HZ = 20;
 /** Open low-pass cutoff in Hz when a track is healthy. */
 const CLEAR_HZ = 20000;
 /** Backstage curtain low-pass cutoff in Hz when listening from the wings. */
@@ -21,6 +26,7 @@ const NEAR_RADIUS_M = 3.0;
 interface TrackChain {
   baseVolume: number;
   cutGain: GainNode;
+  highpass: BiquadFilterNode;
   filter: BiquadFilterNode;
   crackleGain: GainNode;
   nearGain: GainNode;
@@ -171,10 +177,13 @@ export class ClubMixer {
       src.buffer = buf;
       const cutGain = c.createGain();
       const fault = initialHealth(k);
-      cutGain.gain.value = fault === 'cut' ? 0 : baseVolume;
+      cutGain.gain.value = fault === 'cut' ? 0 : fault === 'droop' ? baseVolume * DROOP_GAIN : baseVolume;
+      const highpass = c.createBiquadFilter();
+      highpass.type = 'highpass';
+      highpass.frequency.value = fault === 'droop' ? DROOP_HP_HZ : CLEAR_HP_HZ;
       const filter = c.createBiquadFilter();
       filter.type = 'lowpass';
-      filter.frequency.value = fault === 'dull' ? (DULL_HZ[k] ?? 400) : CLEAR_HZ;
+      filter.frequency.value = fault === 'dull' ? (DULL_HZ[k] ?? 400) : fault === 'droop' ? DROOP_LP_HZ : CLEAR_HZ;
       const crackleGain = c.createGain();
       crackleGain.gain.value = 1;
       const nearGain = c.createGain();
@@ -185,7 +194,8 @@ export class ClubMixer {
       analyser.fftSize = 1024;
 
       src.connect(cutGain);
-      cutGain.connect(filter);
+      cutGain.connect(highpass);
+      highpass.connect(filter);
       filter.connect(crackleGain);
       crackleGain.connect(analyser);
       crackleGain.connect(nearGain);
@@ -193,7 +203,7 @@ export class ClubMixer {
       panner.connect(bus);
       src.start(this.t0 + at, at);
       this.sources.push(src);
-      this.chains[k] = { baseVolume, cutGain, filter, crackleGain, nearGain, analyser, fault, nextCrackleT: c.currentTime, peak: 0.05 };
+      this.chains[k] = { baseVolume, cutGain, highpass, filter, crackleGain, nearGain, analyser, fault, nextCrackleT: c.currentTime, peak: 0.05 };
     }
     this.playing = true;
   }
@@ -227,12 +237,16 @@ export class ClubMixer {
       const ch = this.chains[k];
       if (!ch) continue;
       const how = healthOf(k);
-      const targetVol = how === 'cut' ? 0 : ch.baseVolume;
+      const targetVol = how === 'cut' ? 0 : how === 'droop' ? ch.baseVolume * DROOP_GAIN : ch.baseVolume;
       if (ch.fault !== how) {
-        const wasCut = ch.fault === 'cut';
         ch.fault = how;
-        if ((how === 'cut') !== wasCut) ch.cutGain.gain.setTargetAtTime(targetVol, now, how === 'cut' ? 0.008 : 0.014);
-        ch.filter.frequency.setTargetAtTime(how === 'dull' ? (DULL_HZ[k] ?? 400) : CLEAR_HZ, now, 0.03);
+        ch.cutGain.gain.setTargetAtTime(targetVol, now, how === 'cut' ? 0.008 : 0.025);
+        ch.highpass.frequency.setTargetAtTime(how === 'droop' ? DROOP_HP_HZ : CLEAR_HP_HZ, now, 0.03);
+        ch.filter.frequency.setTargetAtTime(
+          how === 'dull' ? (DULL_HZ[k] ?? 400) : how === 'droop' ? DROOP_LP_HZ : CLEAR_HZ,
+          now,
+          0.03,
+        );
         ch.crackleGain.gain.cancelScheduledValues(now);
         ch.crackleGain.gain.setTargetAtTime(1, now, 0.01);
         ch.nextCrackleT = now;

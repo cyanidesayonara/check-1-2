@@ -318,6 +318,12 @@ export class ClubHud {
       tip = `Freeze! Hold ${keys.crouch} and stand still to become a flight case`;
     } else if (state.blackout) {
       tip = 'Lights down. Move!';
+    } else if (state.prompt?.id.startsWith('wiggle:')) {
+      tip = `Tap ${keys.use} quickly to wiggle the loose jack`;
+    } else if (state.prompt?.id.startsWith('thump:')) {
+      tip = `Tap ${keys.use} twice to give the amp a solid thump`;
+    } else if (state.prompt?.id.startsWith('brace:')) {
+      tip = `Hold ${keys.use} to brace the stand until the clamp catches`;
     } else if (!state.settings.desk && state.pastFaults.length === 1 && state.badT > 0 && state.badT < 5) {
       tip = `Something broke. Listen, sneak up and hold ${keys.use} at that amp`;
     } else if (state.pastFaults.length < 3 && state.roadie.carryingPlug) {

@@ -66,6 +66,7 @@ export interface GearRig {
   top: number;
   lid?: THREE.Group;
   blades?: THREE.Group;
+  stand?: THREE.Group;
 }
 
 export interface StripRig {
@@ -145,6 +146,7 @@ export function buildGearRig(kind: GearKind): GearRig {
   let top = 1.1;
   let lid: THREE.Group | undefined;
   let blades: THREE.Group | undefined;
+  let stand: THREE.Group | undefined;
 
   if (kind === 'guitar') {
     ({ group, ledPos, top } = buildAmpBox(1.15, 1.5, 0.55, 'Loudmouth', '#5c4a3a'));
@@ -174,15 +176,19 @@ export function buildGearRig(kind: GearKind): GearRig {
     group.add(manual, badge);
     ledPos = [0.7, 1.08, 0.18];
   } else if (kind === 'vocals') {
-    group.add(cyl(0.2, 0.22, 0.05, M.black, 0, 0.03, 0), cyl(0.018, 0.022, 1.48, M.chrome, 0, 0.77, 0, 8));
-    const holder = cyl(0.045, 0.03, 0.2, M.black, 0, 1.52, -0.05, 10);
+    group.add(cyl(0.2, 0.22, 0.05, M.black, 0, 0.03, 0));
+    stand = new THREE.Group();
+    stand.position.set(0, 0.05, 0);
+    stand.add(cyl(0.018, 0.022, 1.48, M.chrome, 0, 0.72, 0, 8));
+    const holder = cyl(0.045, 0.03, 0.2, M.black, 0, 1.47, -0.05, 10);
     holder.rotation.x = -0.8;
     const micBall = new THREE.Mesh(new THREE.SphereGeometry(0.064, 12, 10), M.metal);
-    micBall.position.set(0, 1.59, -0.13);
+    micBall.position.set(0, 1.54, -0.13);
     const scarf = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.9), std(0xd0246a, 0.8, { side: THREE.DoubleSide }));
-    scarf.position.set(0.05, 1.05, 0.03);
-    group.add(holder, micBall, scarf);
-    ledPos = [0, 1.35, 0.05];
+    scarf.position.set(0.05, 1.0, 0.03);
+    stand.add(holder, micBall, scarf);
+    group.add(stand);
+    ledPos = [0, 1.3, 0.05];
     top = 1.62;
   } else if (kind === 'drums') {
     group.add(box(0.72, 0.42, 0.5, M.tolex, 0, 0.23, 0), box(0.62, 0.02, 0.4, M.metal, 0, 0.45, 0));
@@ -236,6 +242,6 @@ export function buildGearRig(kind: GearKind): GearRig {
   led.position.set(...ledPos);
   const halo = glowSprite(0x3dff7a, 0.4, 0.65);
   halo.position.copy(led.position);
-  group.add(led, halo);
-  return { group, ledMat, halo, top, lid, blades };
+  (stand ?? group).add(led, halo);
+  return { group, ledMat, halo, top, lid, blades, stand };
 }

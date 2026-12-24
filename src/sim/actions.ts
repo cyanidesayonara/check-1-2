@@ -3,8 +3,8 @@
 import { buildReview, CREDIT, FIX_LABEL, FOUND_LABEL, restSeconds } from './ears.ts';
 import { fill, GEAR, KINDS, PLAYERS, STRIP_CAPACITY, type GearKind, type PlayerKind } from './roster.ts';
 import {
-  BREAKER_HOLD_S, CHECK_HOLD_S, clamp, gearHealth, recomputeLoads, REPAIR_EGO, WRONG_CHECK_EGO,
-  type ShowState, type SimEvent,
+  BREAKER_HOLD_S, CHECK_HOLD_S, clamp, DROOP_HOLD_S, gearHealth, recomputeLoads, REPAIR_EGO,
+  THUMP_HITS, WIGGLE_TAPS, WRONG_CHECK_EGO, type ShowState, type SimEvent,
 } from './types.ts';
 
 export interface ActionSpec {
@@ -21,6 +21,8 @@ export function toggleWatchPlug(state: ShowState, kind: PlayerKind): SimEvent[] 
   const g = state.gear[kind];
   const unplugging = g.fault === null;
   g.fault = unplugging ? 'cut' : null;
+  g.diagnosed = false;
+  g.fixHits = 0;
   state.watchPick = kind;
   state.watchPickT = 2.5;
   const who = kind === 'other' ? 'OTHER' : `${state.cast[kind].short} (${GEAR[kind].short.toLowerCase()})`;
@@ -69,6 +71,8 @@ export function currentAction(state: ShowState, events: SimEvent[]): ActionSpec 
         run: () => {
           g.strip = stripIdx;
           g.plug = 'in';
+          g.diagnosed = false;
+          g.fixHits = 0;
           r.carryingPlug = null;
           recomputeLoads(state);
           events.push({ type: 'sfx', name: 'plug' }, { type: 'bump', strong: 1, weak: 0.5, ms: 130 }, { type: 'spark', x: strip.x, y: 0.25, z: strip.z });
@@ -155,40 +159,115 @@ export function currentAction(state: ShowState, events: SimEvent[]): ActionSpec 
       }
       continue;
     }
-    if (state.mode === 'show' && d < 1.48) {
-      const ill = gearHealth(state, k);
+    if (state.mode !== 'show' || d >= 1.48) continue;
+
+    const ill = gearHealth(state, k);
+    const known = Boolean(ill && (g.diagnosed || state.settings.desk));
+
+    const markFound = () => {
+      if (g.diagnosed) return;
+      state.foundTotal++;
+      if (state.wrongStreak === 0) state.firstTryTotal++;
+      state.wrongStreak = 0;
+    };
+
+    // Distinct physical fixes once the fault on this amp is found (or revealed by the desk aid).
+    if (known && ill === 'crackle') {
       offer(d, {
-        id: `fix:${k}`,
-        text: state.settings.desk && ill ? FIX_LABEL[ill] : `Check ${GEAR[k].the}`,
-        hold: CHECK_HOLD_S,
+        id: `wiggle:${k}`,
+        text: `${FIX_LABEL.crackle} (${g.fixHits}/${WIGGLE_TAPS})`,
+        hold: 0,
+        warn: true,
         run: () => {
-          const how = gearHealth(state, k);
-          if (!how) {
-            state.wrongStreak++;
-            state.wrongTotal++;
-            state.ego = clamp(state.ego + WRONG_CHECK_EGO, 0, 100);
-            events.push({ type: 'sfx', name: 'step' }, { type: 'bump', strong: 0.12, weak: 0.3, ms: 90 }, { type: 'toast', text: `Nothing wrong with ${GEAR[k].the}` });
-            return;
+          g.fixHits++;
+          events.push({ type: 'sfx', name: 'plug', quiet: true }, { type: 'spark', x: g.x, y: 0.9, z: g.z + 0.25 }, { type: 'bump', strong: 0.35, weak: 0.55, ms: 90 });
+          if (g.fixHits >= WIGGLE_TAPS) {
+            markFound();
+            g.fault = null;
+            g.diagnosed = false;
+            g.fixHits = 0;
+            events.push({ type: 'sfx', name: 'plug' }, { type: 'bump', strong: 0.85, weak: 0.45, ms: 160 });
+            repaired(k, FOUND_LABEL.crackle);
           }
-          state.foundTotal++;
-          if (state.wrongStreak === 0) state.firstTryTotal++;
-          state.wrongStreak = 0;
-          g.fault = null;
-          events.push({ type: 'bump', strong: 0.9, weak: 0.6, ms: 180 });
-          if (how === 'cut') {
-            g.strip = null;
-            g.plug = 'floor';
-            g.px = clamp(g.x + (g.x > 0 ? 0.85 : -0.85), -5.5, 5.5);
-            g.pz = clamp(g.z + 0.5, -3.0, 2.3);
-            recomputeLoads(state);
-            events.push({ type: 'sfx', name: 'pop' }, { type: 'toast', text: FOUND_LABEL.cut, bad: true });
-            return;
-          }
-          events.push({ type: 'sfx', name: how === 'dull' ? 'thump' : 'plug' });
-          repaired(k, FOUND_LABEL[how]);
         },
       });
+      continue;
     }
+
+    if (known && ill === 'dull') {
+      offer(d, {
+        id: `thump:${k}`,
+        text: `${FIX_LABEL.dull} (${g.fixHits}/${THUMP_HITS})`,
+        hold: 0,
+        warn: true,
+        run: () => {
+          g.fixHits++;
+          state.shake = Math.max(state.shake, 0.55);
+          events.push({ type: 'sfx', name: 'thump' }, { type: 'puff', x: g.x, y: 1.0, z: g.z + 0.15 }, { type: 'bump', strong: 0.95, weak: 0.65, ms: 160 });
+          if (g.fixHits >= THUMP_HITS) {
+            markFound();
+            g.fault = null;
+            g.diagnosed = false;
+            g.fixHits = 0;
+            repaired(k, FOUND_LABEL.dull);
+          }
+        },
+      });
+      continue;
+    }
+
+    if (known && ill === 'droop') {
+      offer(d, {
+        id: `brace:${k}`,
+        text: FIX_LABEL.droop,
+        hold: DROOP_HOLD_S,
+        warn: true,
+        run: () => {
+          markFound();
+          g.fault = null;
+          g.diagnosed = false;
+          g.fixHits = 0;
+          events.push({ type: 'sfx', name: 'plug' }, { type: 'bump', strong: 0.75, weak: 0.35, ms: 150 });
+          repaired(k, FOUND_LABEL.droop);
+        },
+      });
+      continue;
+    }
+
+    offer(d, {
+      id: `fix:${k}`,
+      text: state.settings.desk && ill ? FIX_LABEL[ill] : `Check ${GEAR[k].the}`,
+      hold: CHECK_HOLD_S,
+      run: () => {
+        const how = gearHealth(state, k);
+        if (!how) {
+          state.wrongStreak++;
+          state.wrongTotal++;
+          state.ego = clamp(state.ego + WRONG_CHECK_EGO, 0, 100);
+          events.push({ type: 'sfx', name: 'step' }, { type: 'bump', strong: 0.12, weak: 0.3, ms: 90 }, { type: 'toast', text: `Nothing wrong with ${GEAR[k].the}` });
+          return;
+        }
+        state.foundTotal++;
+        if (state.wrongStreak === 0) state.firstTryTotal++;
+        state.wrongStreak = 0;
+        events.push({ type: 'bump', strong: 0.65, weak: 0.45, ms: 140 });
+        if (how === 'cut') {
+          g.fault = null;
+          g.diagnosed = false;
+          g.fixHits = 0;
+          g.strip = null;
+          g.plug = 'floor';
+          g.px = clamp(g.x + (g.x > 0 ? 0.85 : -0.85), -5.5, 5.5);
+          g.pz = clamp(g.z + 0.5, -3.0, 2.3);
+          recomputeLoads(state);
+          events.push({ type: 'sfx', name: 'pop' }, { type: 'toast', text: FOUND_LABEL.cut, bad: true });
+          return;
+        }
+        g.diagnosed = true;
+        g.fixHits = 0;
+        events.push({ type: 'toast', text: `${FOUND_LABEL[how]}! ${FIX_LABEL[how]}`, bad: true });
+      },
+    });
   }
   return best;
 }

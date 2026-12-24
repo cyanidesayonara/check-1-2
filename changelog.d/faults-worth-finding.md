@@ -1,0 +1,1 @@
+Each fault now has its own physical repair: chase a pulled plug to the strip, wiggle a crackling jack three times, thump a muffled amp twice, or brace the drooping vocal mic stand while the singer bends over it.

@@ -73,7 +73,7 @@ export function stepShow(state: ShowState, input: SimInput, dt: number): SimEven
     const action = currentAction(state, events);
     let holding = false;
     if (action) {
-      if (action.id !== state.holdKey) { state.holdKey = action.id; state.holdProgress = 0; }
+      if (action.id !== state.holdKey) { state.holdKey = action.id; state.holdProgress = 0; state.usedHold = false; }
       if (action.hold > 0) {
         if (input.useDown && !state.usedHold) {
           state.holdProgress += dt;
@@ -103,8 +103,8 @@ export function stepShow(state: ShowState, input: SimInput, dt: number): SimEven
     if (mag > 0.1 && topSpeed > 0) {
       const targetYaw = Math.atan2(vx, vz);
       r.yaw += Math.atan2(Math.sin(targetYaw - r.yaw), Math.cos(targetYaw - r.yaw)) * Math.min(1, dt * 13);
-    } else if (holding && action?.id.startsWith('fix:')) {
-      const g = state.gear[action.id.slice(4) as PlayerKind];
+    } else if (holding && (action?.id.startsWith('fix:') || action?.id.startsWith('brace:'))) {
+      const g = state.gear[action.id.split(':')[1] as PlayerKind];
       r.yaw = Math.atan2(g.x - r.x, g.z - r.z);
     }
 
@@ -219,6 +219,8 @@ export function stepShow(state: ShowState, input: SimInput, dt: number): SimEven
       } else {
         const g = state.gear[picked.kind];
         g.fault = picked.sound;
+        g.diagnosed = false;
+        g.fixHits = 0;
         state.pastFaults.push({ ...picked, t: state.songTime });
         state.badT = 0;
         state.hinted = false;
@@ -231,6 +233,11 @@ export function stepShow(state: ShowState, input: SimInput, dt: number): SimEven
         if (state.settings.desk) events.push({ type: 'spark', x: g.x, y: 1.1, z: g.z + 0.3 }, { type: 'toast', text: FOUND_LABEL[picked.sound], bad: true, at: [g.x, g.z] });
       }
     }
+
+    const voxGear = state.gear.vocals;
+    const bracingVox = state.roadie.holding && state.holdKey === 'brace:vocals';
+    const targetTilt = voxGear.fault === 'droop' ? (bracingVox ? 0.68 * (1 - clamp(state.prompt?.progress ?? 0, 0, 1)) : 0.68) : 0;
+    voxGear.micTilt += (targetTilt - voxGear.micTilt) * Math.min(1, dt * 4.5);
 
     state.badT = ill ? state.badT + dt : 0;
     if (ill && !state.settings.desk && state.settings.captions && !state.hinted && state.badT > HINT_DELAY_S) {

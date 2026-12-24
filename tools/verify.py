@@ -64,7 +64,7 @@ def run_check(browser, url, label, viewport, touch=False):
     }""")
     fault_matrix = page.evaluate("""() => {
       const sounds = {
-        vocals: ['cut', 'crackle'], guitar: ['cut', 'dull', 'crackle'], bass: ['cut', 'crackle'],
+        vocals: ['cut', 'crackle', 'droop'], guitar: ['cut', 'dull', 'crackle'], bass: ['cut', 'crackle'],
         drums: ['cut', 'dull'], piano: ['cut', 'crackle'], other: ['cut', 'dull', 'crackle'],
       };
       const problems = [];
@@ -82,7 +82,7 @@ def run_check(browser, url, label, viewport, touch=False):
       return problems;
     }""")
     assert not fault_matrix, f'Fault isolation breaches: {fault_matrix}'
-    print(f'[{label}] all 14 track faults isolated', flush=True)
+    print(f'[{label}] all 15 track faults isolated', flush=True)
 
     # Measure 12 full rendered frames (SwiftShader software WebGL + draw call / triangle count).
     perf = page.evaluate("""() => {

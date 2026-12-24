@@ -14,9 +14,16 @@ export const DISGUISE_STILL_S = 0.28;
 export const STAGE_EDGE_X = 6.1;
 /** Walkable bounds including both backstage wings. */
 export const BOUNDS = { minX: -10.2, maxX: 10.2, minZ: -4.2, maxZ: 2.65 } as const;
-/** Seconds to hold the button when checking an amp or resetting a tripped strip. */
-export const CHECK_HOLD_S = 0.9;
+/** Seconds to hold when inspecting a suspected amp before its specific fix starts. */
+export const CHECK_HOLD_S = 0.65;
+/** Seconds to hold when resetting a tripped bargain power strip. */
 export const BREAKER_HOLD_S = 1.0;
+/** Quick taps needed to wiggle a loose jack back into contact. */
+export const WIGGLE_TAPS = 3;
+/** Sharp wallops needed to knock a muffled amp back to full treble. */
+export const THUMP_HITS = 2;
+/** Seconds holding up a sagging vocal mic stand center stage while the singer keeps singing. */
+export const DROOP_HOLD_S = 1.45;
 /** Ego penalty for checking a healthy amp instead of listening carefully. */
 export const WRONG_CHECK_EGO = -3;
 /** Ego boost when a broken track comes back to life. */
@@ -66,6 +73,12 @@ export interface GearState {
   px: number;
   pz: number;
   fault: FaultSound | null;
+  /** True after checking a broken amp (or when Desk aid is on), revealing its specific physical fix. */
+  diagnosed: boolean;
+  /** Progress count for multi-tap fixes (wiggle jack, thump amp). */
+  fixHits: number;
+  /** Forward tilt angle in radians for a sagging vocal mic stand. */
+  micTilt: number;
 }
 
 export interface StripState {

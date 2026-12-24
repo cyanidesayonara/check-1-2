@@ -182,6 +182,9 @@ export class ClubView {
       rig.halo.material.color.setHex(ledColor);
       rig.halo.material.opacity = ledColor === 0x333333 ? 0 : 0.7;
 
+      if (k === 'vocals' && rig.stand) {
+        rig.stand.rotation.x = g.micTilt;
+      }
       if (k === 'other' && rig.lid) {
         const targetRot = state.band.other.there || state.mode === 'title' ? -1.9 : 0;
         rig.lid.rotation.x += (targetRot - rig.lid.rotation.x) * Math.min(1, dt * 5);
