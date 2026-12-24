@@ -3,13 +3,14 @@
 
 import { FIX_LABEL, FOUND_LABEL } from '../sim/ears.ts';
 import { GEAR, KINDS, NAMES, PLAYERS, type GearKind, type PlayerKind } from '../sim/roster.ts';
-import { STAGE_EDGE_X, trackHealth, type ShowState, type TourProgress, type VenueId } from '../sim/show.ts';
+import { STAGE_EDGE_X, trackHealth, tutorialBanner, type ShowState, type TourProgress, type VenueId } from '../sim/show.ts';
 import { renderTourBanner, renderTourStrip } from './tour.ts';
 
 export type InputDevice = 'pad' | 'keys' | 'touch';
 
 export interface HudCallbacks {
   onStartShow: () => void;
+  onStartTutorial: () => void;
   onStartWatch: () => void;
   onOpenDoors: () => void;
   onSelectVenue: (id: VenueId) => void;
@@ -62,6 +63,8 @@ export class ClubHud {
     );
 
     el<HTMLButtonElement>('startBtn').onclick = () => cb.onStartShow();
+    el<HTMLButtonElement>('tutorialBtn').onclick = () => cb.onStartTutorial();
+    el<HTMLButtonElement>('tutorialStartBtn').onclick = () => cb.onStartShow();
     el<HTMLButtonElement>('watchBtn').onclick = () => cb.onStartWatch();
     el<HTMLButtonElement>('openDoorsBtn').onclick = () => cb.onOpenDoors();
     el<HTMLButtonElement>('rerollBtn').onclick = () => cb.onRerollBand();
@@ -284,6 +287,15 @@ export class ClubHud {
       head.style.width = `${clamp(state.songTime / state.song.len, 0, 1) * 100}%`;
     }
 
+    const tutBar = el('tutorialBar');
+    const showTut = state.tutorial && mode === 'show';
+    tutBar.hidden = !showTut;
+    if (showTut) {
+      const keys = KEY_LABELS[this.device];
+      setText(el('tutorialText'), tutorialBanner(state, keys.use, keys.crouch));
+      el('tutorialStartBtn').hidden = state.tutorialStep < 4;
+    }
+
     this.updatePrompt(state, projector);
     this.updateTip(state);
   }
@@ -330,7 +342,7 @@ export class ClubHud {
 
   private updateTip(state: ShowState): void {
     const tipEl = el('tip');
-    if (state.watch || state.mode !== 'show') {
+    if (state.watch || state.tutorial || state.mode !== 'show') {
       tipEl.hidden = true;
       return;
     }
@@ -347,8 +359,8 @@ export class ClubHud {
       tip = `Tap ${keys.use} twice to give the amp a solid thump`;
     } else if (state.prompt?.id.startsWith('brace:')) {
       tip = `Hold ${keys.use} to brace the stand until the clamp catches`;
-    } else if (!state.settings.desk && state.pastFaults.length === 1 && state.badT > 0 && state.badT < 5) {
-      tip = `Something broke. Listen, sneak up and hold ${keys.use} at that amp`;
+    } else if (!state.settings.desk && state.pastFaults.length === 1 && state.badT > 0 && state.badT < 7) {
+      tip = `Something broke! Walk close to amps to hear each one up close (ignore the singer) and hold ${keys.use}`;
     } else if (state.pastFaults.length < 3 && state.roadie.carryingPlug) {
       tip = 'Run the plug to the power strip at the side of the stage';
     }

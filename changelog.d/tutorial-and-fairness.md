@@ -1,0 +1,1 @@
+Added a 30-second interactive tutorial gig, made The Damp Cellar much more forgiving while learning (longer opening groove, gentler ego drain, faster checks, checked-fine amp memory, stronger proximity amp listening, clearer two-stage Sound Desk hints, and clean dropouts for the first two Cellar faults).

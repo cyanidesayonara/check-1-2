@@ -29,6 +29,8 @@ export interface VenueSpec {
   readonly blackoutLeadS: number;
   /** Multiplier on the rest gap between faults. */
   readonly restScale: number;
+  /** Multiplier on singer ego drain during broken audio so Stop 1 gives learning time. */
+  readonly egoDrainScale: number;
   /** Room impulse response length (s), exponential decay rate, wet mix, and backstage low-pass cutoff (Hz). */
   readonly reverbS: number;
   readonly reverbDecay: number;
@@ -54,6 +56,7 @@ export const VENUES: Record<VenueId, VenueSpec> = {
     lookSpanS: 6,
     blackoutLeadS: 1.75,
     restScale: 1.0,
+    egoDrainScale: 0.78,
     reverbS: 0.85,
     reverbDecay: 7.6,
     reverbWet: 0.18,
@@ -75,6 +78,7 @@ export const VENUES: Record<VenueId, VenueSpec> = {
     lookSpanS: 5.5,
     blackoutLeadS: 1.5,
     restScale: 0.92,
+    egoDrainScale: 0.86,
     reverbS: 1.55,
     reverbDecay: 4.1,
     reverbWet: 0.3,
@@ -96,6 +100,7 @@ export const VENUES: Record<VenueId, VenueSpec> = {
     lookSpanS: 5,
     blackoutLeadS: 1.3,
     restScale: 0.85,
+    egoDrainScale: 0.94,
     reverbS: 0.36,
     reverbDecay: 11.5,
     reverbWet: 0.1,

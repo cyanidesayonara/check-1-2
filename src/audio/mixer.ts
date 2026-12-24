@@ -283,7 +283,7 @@ export class ClubMixer {
       const ch = this.chains[k];
       if (!ch) continue;
       const prox = nearBy[k] ?? 0;
-      ch.nearGain.gain.setTargetAtTime(1 + prox * 1.25 - (maxNear - prox) * 0.32, now, 0.12);
+      ch.nearGain.gain.setTargetAtTime(1 + prox * 1.75 - (maxNear - prox) * 0.48, now, 0.1);
     }
   }
 

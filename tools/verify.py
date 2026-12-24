@@ -56,7 +56,16 @@ def run_check(browser, url, label, viewport, touch=False):
             assert info['fault'] is None, f'watch mode leaked fault onto {k}: {info}'
     print(f'[{label}] watch isolation ok', flush=True)
 
-    # Launch live show (enters setup), screenshot setup on desktop, then open doors and verify fault isolation.
+    # Launch live show (enters setup), screenshot setup & tutorial on desktop, then open doors and verify fault isolation.
+    if label == 'desktop':
+        page.evaluate("""() => {
+          clubDebug.returnToTitle();
+          clubDebug.launch('tutorial');
+          for (let i = 0; i < 60 * 4; i++) clubDebug.simStep(1 / 60);
+          clubDebug.step(1 / 60);
+        }""")
+        page.screenshot(path=str(OUT / f'club_{label}_tutorial.png'))
+        print(f'[{label}] tutorial ok', flush=True)
     page.evaluate("""() => {
       clubDebug.returnToTitle();
       clubDebug.launch('show');

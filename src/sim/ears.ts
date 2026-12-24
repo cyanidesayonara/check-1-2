@@ -71,8 +71,9 @@ export function nextFault(opts: {
   t: number;
   past: readonly PastFault[];
   rng: Rng;
+  beginnerStage?: boolean;
 }): { kind: PlayerKind; sound: FaultSound } | null {
-  const { gear, playing, t, past, rng } = opts;
+  const { gear, playing, t, past, rng, beginnerStage } = opts;
   const last = past[past.length - 1];
   const countOf = (k: PlayerKind) => past.filter((p) => p.kind === k).length;
   const staysAudible = (k: PlayerKind) => {
@@ -91,9 +92,10 @@ export function nextFault(opts: {
   // What you skipped taping during setup breaks first, unless every playing track is taped.
   const untaped = candidates.filter((k) => !gear[k].taped);
   if (untaped.length > 0) candidates = untaped;
-  // Open the night on an unmistakable instrument when either is playing.
-  if (past.length === 0 && candidates.some((k) => k === 'drums' || k === 'guitar')) {
-    candidates = candidates.filter((k) => k === 'drums' || k === 'guitar');
+  // Open the night (and first two Cellar faults) on unmistakable off-center instruments when playing.
+  const lead = candidates.filter((k) => k === 'drums' || k === 'guitar');
+  if ((past.length === 0 || (beginnerStage && past.length < 2)) && lead.length > 0) {
+    candidates = lead;
   }
   if (candidates.length === 0) return null;
 
@@ -103,7 +105,8 @@ export function nextFault(opts: {
   const possible = FAULT_SOUNDS[kind];
   const nonCut = gear[kind].taped ? possible.filter((s) => s !== 'cut') : possible;
   const pool = nonCut.length > 0 ? nonCut : possible;
-  const ways = pool.filter((s) => (past.length > 1 ? s !== last?.sound || pool.length < 2 : s === 'cut' || Boolean(gear[kind].taped)));
+  const preferCut = past.length <= 1 || Boolean(beginnerStage && past.length < 2);
+  const ways = pool.filter((s) => (preferCut ? s === 'cut' || Boolean(gear[kind].taped) : s !== last?.sound || pool.length < 2));
   return { kind, sound: pickOne(ways.length ? ways : pool, rng) };
 }
 
@@ -153,27 +156,27 @@ export const HECKLE: readonly string[] = [
 
 export const HINT: Record<FaultSound, Partial<Record<PlayerKind, string>>> = {
   cut: {
-    drums: 'Nobody out here knows when to clap.',
-    bass: 'The floor has stopped shaking. I liked the floor.',
-    guitar: 'I can hear all the words. That\u2019s not good.',
-    piano: 'Something posh has stopped.',
-    other: 'I miss him. I can\u2019t explain it.',
-    vocals: '{He} stopped singing. Do we have to fix it?',
+    drums: 'The drums are gone. Nobody out here knows when to clap.',
+    bass: 'The bass dropped out. The floor has stopped shaking.',
+    guitar: 'The guitar vanished. I can hear all the words. That\u2019s not good.',
+    piano: 'The keys went dead. Something posh has stopped.',
+    other: 'OTHER cut out. I miss him. I can\u2019t explain it.',
+    vocals: 'The vocal mic is dead. {He} stopped singing. Do we have to fix it?',
   },
   crackle: {
-    bass: 'Something low is frying.',
-    guitar: 'Something with strings is frying.',
-    piano: 'Something posh is frying.',
-    other: 'Somebody very serious is frying.',
-    vocals: '{Hes} breaking up. Like {he} did with the last three bands.',
+    bass: 'The bass amp is frying.',
+    guitar: 'The guitar amp is spitting static.',
+    piano: 'The keyboard is crackling away.',
+    other: 'OTHER\u2019s case is frying.',
+    vocals: 'The vocal mic is breaking up, like {he} did with the last three bands.',
   },
   dull: {
-    drums: 'Is somebody hitting a sofa?',
-    guitar: 'The loud one is playing inside a cupboard.',
-    other: 'I think someone has sat on OTHER.',
+    drums: 'The drums sound muffled, like somebody is hitting a sofa.',
+    guitar: 'The guitar amp sounds muffled, like it\u2019s inside a cupboard.',
+    other: 'OTHER sounds muffled. I think someone sat on his case.',
   },
   droop: {
-    vocals: '{He} is singing into the floorboards.',
+    vocals: 'The mic stand is drooping. {He} is singing into the floorboards.',
   },
 };
 

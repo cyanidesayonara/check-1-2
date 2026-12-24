@@ -16,7 +16,7 @@ export const STAGE_EDGE_X = 6.1;
 /** Walkable bounds including both backstage wings. */
 export const BOUNDS = { minX: -10.2, maxX: 10.2, minZ: -4.2, maxZ: 2.65 } as const;
 /** Seconds to hold when inspecting a suspected amp before its specific fix starts. */
-export const CHECK_HOLD_S = 0.65;
+export const CHECK_HOLD_S = 0.5;
 /** Seconds to hold when resetting a tripped bargain power strip. */
 export const BREAKER_HOLD_S = 1.0;
 /** Quick taps needed to wiggle a loose jack back into contact. */
@@ -26,20 +26,21 @@ export const THUMP_HITS = 2;
 /** Seconds holding up a sagging vocal mic stand center stage while the singer keeps singing. */
 export const DROOP_HOLD_S = 1.45;
 /** Ego penalty for checking a healthy amp instead of listening carefully. */
-export const WRONG_CHECK_EGO = -3;
+export const WRONG_CHECK_EGO = -2.5;
 /** Ego boost when a broken track comes back to life. */
-export const REPAIR_EGO = 5;
-/** Seconds of broken audio before the sound desk offers a vague hint. */
-export const HINT_DELAY_S = 9;
+export const REPAIR_EGO = 6;
+/** Seconds of broken audio before the sound desk offers a helpful ear hint, and later a direct whisper. */
+export const HINT_DELAY_S = 7.5;
+export const DEEP_HINT_DELAY_S = 15;
 /** Seconds before a chorus/solo/break when stage lights black out for a clean dash. */
 export const BLACKOUT_LEAD_S = 1.75;
 /** Seconds the singer glares back upstage, and warning lead before turning. */
 export const SINGER_LOOK_S = 2.1;
 export const SINGER_WARN_S = 0.9;
 /** Starting singer ego out of 100. */
-export const INITIAL_EGO = 60;
-/** Seconds into the song when the first fault is allowed to strike. */
-export const FIRST_FAULT_S = 6.5;
+export const INITIAL_EGO = 68;
+/** Seconds into the song when the first fault is allowed to strike so the full band groove settles first. */
+export const FIRST_FAULT_S = 8.5;
 /** Seconds before the end of the song when new faults stop spawning. */
 export const END_GRACE_S = 10;
 
@@ -82,6 +83,8 @@ export interface GearState {
   micTilt: number;
   /** True when the roadie slapped gaffer tape across this cable run during pre-show setup. */
   taped: boolean;
+  /** True after checking this healthy amp during the current fault so you do not re-check it by mistake. */
+  checkedFine: boolean;
 }
 
 export interface StripState {
@@ -155,6 +158,9 @@ export interface ShowState {
   venue: VenueId;
   mode: ShowMode;
   watch: boolean;
+  tutorial: boolean;
+  tutorialStep: number;
+  tutorialHoldT: number;
   t: number;
   songTime: number;
   song: SongSpec;
@@ -181,6 +187,7 @@ export interface ShowState {
   blameTimer: number;
   badT: number;
   hinted: boolean;
+  deepHinted: boolean;
   dueFaultT: number;
   pastFaults: PastFault[];
   deadSeconds: Record<PlayerKind, number>;

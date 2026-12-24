@@ -22,7 +22,7 @@ export function createShow(seed = 12022026, song: SongSpec = createShippedSong()
       const spec = GEAR[k];
       const has = k === 'wind' || song.present.has(k);
       const strip = has ? (spec.home[0] < 1 || k === 'wind' ? 0 : 1) : null;
-      return [k, { kind: k, has, placed: has, x: spec.home[0], z: spec.home[1], strip, plug: 'in', px: spec.home[0], pz: spec.home[1], fault: null, diagnosed: false, fixHits: 0, micTilt: 0, taped: false } satisfies GearState];
+      return [k, { kind: k, has, placed: has, x: spec.home[0], z: spec.home[1], strip, plug: 'in', px: spec.home[0], pz: spec.home[1], fault: null, diagnosed: false, fixHits: 0, micTilt: 0, taped: false, checkedFine: false } satisfies GearState];
     }),
   ) as Record<GearKind, GearState>;
   const band = Object.fromEntries(
@@ -33,13 +33,13 @@ export function createShow(seed = 12022026, song: SongSpec = createShippedSong()
   ) as Record<PlayerKind, MusicianState>;
 
   const state: ShowState = {
-    seed, rng, venue, mode: 'title', watch: false, t: 0, songTime: 0, song, cast,
+    seed, rng, venue, mode: 'title', watch: false, tutorial: false, tutorialStep: 0, tutorialHoldT: 0, t: 0, songTime: 0, song, cast,
     otherPick: 'random', otherActive,
     settings: { desk: false, captions: true, pointing: true },
     ego: INITIAL_EGO, seen: 0, section: 'Intro', bigSection: false, blackout: false, inPool: false,
     stormedOff: false, endingT: 0, lookT: 11, lookActiveT: 0, warnedLook: false,
     creditT: 0, bows: 0, scapegoat: null, scapegoatT: 0, pendingBlame: null, blameTimer: 0,
-    badT: 0, hinted: false, dueFaultT: FIRST_FAULT_S, pastFaults: [],
+    badT: 0, hinted: false, deepHinted: false, dueFaultT: FIRST_FAULT_S, pastFaults: [],
     deadSeconds: { vocals: 0, drums: 0, bass: 0, guitar: 0, piano: 0, other: 0 },
     deadStreakT: 0, powerOutSeconds: 0, wrongStreak: 0, wrongTotal: 0, foundTotal: 0, firstTryTotal: 0, fixesTotal: 0,
     thrownCount: 0, throwT: 0, trippedCount: 0, tomatoesHit: 0, splatT: 0, booCooldown: 0, lobCooldown: 0,
@@ -71,6 +71,7 @@ export function setSong(state: ShowState, song: SongSpec): void {
     g.fixHits = 0;
     g.micTilt = 0;
     g.taped = false;
+    g.checkedFine = false;
     g.plug = 'in';
   }
   recomputeLoads(state);
@@ -94,6 +95,9 @@ export function startGig(state: ShowState, kind: 'show' | 'watch', opts: { skipS
   if (state.mode === 'review') rerollBand(state);
   if (state.otherPick === 'random') state.otherActive = rollOtherInstrument(state.rng, state.otherActive);
   state.watch = kind === 'watch';
+  state.tutorial = false;
+  state.tutorialStep = 0;
+  state.tutorialHoldT = 0;
   state.songTime = 0;
   state.ego = state.watch ? 85 : INITIAL_EGO;
   state.seen = 0;
@@ -109,6 +113,7 @@ export function startGig(state: ShowState, kind: 'show' | 'watch', opts: { skipS
   state.blameTimer = 0;
   state.badT = 0;
   state.hinted = false;
+  state.deepHinted = false;
   state.dueFaultT = state.watch ? 1e9 : FIRST_FAULT_S;
   state.pastFaults = [];
   state.deadSeconds = { vocals: 0, drums: 0, bass: 0, guitar: 0, piano: 0, other: 0 };
@@ -150,6 +155,7 @@ export function startGig(state: ShowState, kind: 'show' | 'watch', opts: { skipS
     g.fixHits = 0;
     g.micTilt = 0;
     g.taped = false;
+    g.checkedFine = false;
   }
   recomputeLoads(state);
 
@@ -182,6 +188,24 @@ export function startGig(state: ShowState, kind: 'show' | 'watch', opts: { skipS
   applyPreShowLoads(state);
   events.push({ type: 'caption', text: 'Soundcheck! Tape cables down and check strip loads before doors open.', secs: 4.0 });
   return events;
+}
+
+export function startTutorial(state: ShowState): SimEvent[] {
+  startGig(state, 'show', { skipSetup: true });
+  state.venue = 'cellar';
+  state.tutorial = true;
+  state.tutorialStep = 0;
+  state.tutorialHoldT = 0;
+  state.mode = 'show';
+  state.dueFaultT = 1e9;
+  state.lookT = 1e9;
+  state.roadie = { x: -2.2, z: 0.6, yaw: Math.PI / 2, speed: 0, crouch: false, cased: false, holding: false, carryingPlug: null, scared: false };
+  for (const k of PLAYERS) {
+    state.band[k].x = state.band[k].hx;
+    state.band[k].z = state.band[k].hz;
+    state.band[k].there = state.gear[k].has;
+  }
+  return [];
 }
 
 export function skipSetup(state: ShowState): SimEvent[] {

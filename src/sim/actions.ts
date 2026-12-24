@@ -48,6 +48,7 @@ export function currentAction(state: ShowState, events: SimEvent[]): ActionSpec 
     state.fixesTotal++;
     state.ego = clamp(state.ego + REPAIR_EGO, 0, 100);
     state.dueFaultT = state.songTime + restSeconds(state.pastFaults.length) * venue.restScale;
+    for (const p of PLAYERS) state.gear[p].checkedFine = false;
     const msg = kind ? `${detail ? `${detail}. ` : ''}${GEAR[kind].short} back` : 'Power back';
     events.push({ type: 'toast', text: msg }, { type: 'sfx', name: 'cheer' });
     if (state.mode === 'show' && !state.stormedOff) {
@@ -238,15 +239,25 @@ export function currentAction(state: ShowState, events: SimEvent[]): ActionSpec 
 
     offer(d, {
       id: `fix:${k}`,
-      text: state.settings.desk && ill ? FIX_LABEL[ill] : `Check ${GEAR[k].the}`,
+      text: state.settings.desk && ill
+        ? FIX_LABEL[ill]
+        : g.checkedFine
+          ? `${GEAR[k].short} sounds fine`
+          : `Check ${GEAR[k].the}`,
       hold: CHECK_HOLD_S,
+      quiet: g.checkedFine && !state.settings.desk,
       run: () => {
         const how = gearHealth(state, k);
         if (!how) {
+          g.checkedFine = true;
           state.wrongStreak++;
           state.wrongTotal++;
           state.ego = clamp(state.ego + WRONG_CHECK_EGO, 0, 100);
-          events.push({ type: 'sfx', name: 'step' }, { type: 'bump', strong: 0.12, weak: 0.3, ms: 90 }, { type: 'toast', text: `Nothing wrong with ${GEAR[k].the}` });
+          events.push(
+            { type: 'sfx', name: 'step' },
+            { type: 'bump', strong: 0.12, weak: 0.3, ms: 90 },
+            { type: 'toast', text: `${GEAR[k].short} sounds fine — keep listening` },
+          );
           return;
         }
         state.foundTotal++;
