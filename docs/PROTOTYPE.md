@@ -36,3 +36,22 @@ For each track, the share of the time it plays that taking it away would be noti
 | OTHER (accordion) | 16% | 16% |
 
 So the keys and OTHER were buried, and the game needs headphones or real speakers.
+
+## The by-ear version
+
+`prototype/js/ears.js` holds its rules. The desk is hidden during the show (a button brings it back). Tracks go silent, crackle or go dull, the band mimes on, and the singer always blames somebody innocent. You hold the button at the amp you suspect. A line check before the song lets you hear each player alone. Walk up to an amp and you hear more of it.
+
+Checked by machine on 2026-12-23:
+
+- All 14 faults change their own track and no other (`checks/faults.mjs`).
+- The listening is what wins (`checks/ears.mjs`), three shows each:
+
+| Scripted player | Finished | Ego at the end |
+|---|---|---|
+| Right first time 9 times in 10, listens 3 s | 3 of 3 | 73 to 77 |
+| Right 6 times in 10, listens 5 s | 2 of 3 | 16 and 55 |
+| Guesses at random | 0 of 3 | none left |
+
+- With a new mix the keys went from 25% to 59% and OTHER's accordion from 16% to about 34% on the measure above. The bass still needs headphones.
+
+Not checked: whether any of it is fun, how it sounds to a person, a real controller, a real phone, or songs from Stemma with real leakage between tracks.
