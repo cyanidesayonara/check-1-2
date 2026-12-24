@@ -2,18 +2,20 @@
 
 import type { InputDevice } from '../ui/hud.ts';
 
-type ActionName = 'use' | 'crouch' | 'start';
+type ActionName = 'use' | 'crouch' | 'start' | 'skip';
 
 const PAD_MAP: Record<ActionName, readonly number[]> = {
   use: [0],
   crouch: [1, 5, 7],
   start: [9],
+  skip: [3],
 };
 
 const KEY_MAP: Record<ActionName, readonly string[]> = {
   use: ['KeyE', 'Space'],
   crouch: ['ShiftLeft', 'ShiftRight', 'KeyC'],
   start: ['Enter', 'Escape', 'KeyP'],
+  skip: ['KeyQ'],
 };
 
 /** Analog stick deadzone before movement registers. */
@@ -24,8 +26,8 @@ const RUMBLE_INTERVAL_MS = 70;
 export class ControllerInput {
   x = 0;
   y = 0;
-  down: Record<ActionName, boolean> = { use: false, crouch: false, start: false };
-  pressed: Record<ActionName, boolean> = { use: false, crouch: false, start: false };
+  down: Record<ActionName, boolean> = { use: false, crouch: false, start: false, skip: false };
+  pressed: Record<ActionName, boolean> = { use: false, crouch: false, start: false, skip: false };
   device: InputDevice;
   pad: Gamepad | null = null;
   blocked = false;
@@ -33,6 +35,7 @@ export class ControllerInput {
   onDeviceChange?: (device: InputDevice) => void;
 
   private keys = new Set<string>();
+  private keyEdges = new Set<string>();
   private touchButtons: Partial<Record<ActionName, boolean>> = {};
   private touchStick: { id: number; ox: number; oy: number; x: number; y: number } | null = null;
   private kick = { strong: 0, weak: 0, until: 0 };
@@ -46,10 +49,12 @@ export class ControllerInput {
       if (e.repeat) return;
       this.setDevice('keys');
       this.keys.add(e.code);
+      this.keyEdges.add(e.code);
     });
     window.addEventListener('keyup', (e) => { this.keys.delete(e.code); });
     window.addEventListener('blur', () => {
       this.keys.clear();
+      this.keyEdges.clear();
       this.touchButtons = {};
       this.touchStick = null;
     });
@@ -116,7 +121,8 @@ export class ControllerInput {
 
     let x = 0;
     let y = 0;
-    const now: Record<ActionName, boolean> = { use: false, crouch: false, start: false };
+    const actions: readonly ActionName[] = ['use', 'crouch', 'start', 'skip'];
+    const now: Record<ActionName, boolean> = { use: false, crouch: false, start: false, skip: false };
 
     if (gp) {
       const ax = gp.axes[0] ?? 0;
@@ -133,7 +139,7 @@ export class ControllerInput {
         x = (btn(15) ? 1 : 0) - (btn(14) ? 1 : 0);
         y = (btn(12) ? 1 : 0) - (btn(13) ? 1 : 0);
       }
-      for (const act of ['use', 'crouch', 'start'] as const) {
+      for (const act of actions) {
         if (PAD_MAP[act].some(btn)) {
           now[act] = true;
           this.setDevice('pad');
@@ -150,19 +156,19 @@ export class ControllerInput {
       y = ky / m;
     }
     const onButton = document.activeElement?.tagName === 'BUTTON';
-    for (const act of ['use', 'crouch', 'start'] as const) {
+    for (const act of actions) {
       const suppressUiKey = onButton && (act === 'use' || act === 'start') && !has('KeyE', 'KeyP', 'Escape');
       if (!suppressUiKey && KEY_MAP[act].some((c) => this.keys.has(c))) now[act] = true;
     }
 
     if (this.touchStick) { x = this.touchStick.x; y = this.touchStick.y; }
-    for (const act of ['use', 'crouch', 'start'] as const) {
+    for (const act of actions) {
       if (this.touchButtons[act]) now[act] = true;
     }
 
     this.x = x;
     this.y = y;
-    for (const act of ['use', 'crouch', 'start'] as const) {
+    for (const act of actions) {
       if (now[act] && !this.down[act]) this.pressed[act] = true;
       this.down[act] = now[act];
     }
@@ -174,8 +180,15 @@ export class ControllerInput {
     return val;
   }
 
+  takeKey(code: string): boolean {
+    if (!this.keyEdges.has(code)) return false;
+    this.keyEdges.delete(code);
+    return true;
+  }
+
   clear(): void {
-    this.pressed = { use: false, crouch: false, start: false };
+    this.pressed = { use: false, crouch: false, start: false, skip: false };
+    this.keyEdges.clear();
   }
 
   bump(strong: number, weak: number, ms: number): void {

@@ -1,0 +1,1 @@
+Added in-world spotlight danger rings, singer pre-turn stage warning ring, diagnosed amp rattle, roadie rank titles with tour-complete status, and quick keyboard/gamepad shortcuts (1/2/3 venue switch, R reroll, M mute, Q/Y open doors early).

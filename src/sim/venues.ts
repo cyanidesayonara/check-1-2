@@ -168,3 +168,20 @@ export function recordGigResult(
   }
   return { tour, unlockedNext };
 }
+
+export function tourTotalStars(tour: TourProgress): number {
+  return VENUE_ORDER.reduce((sum, id) => sum + tour.bestStars[id], 0);
+}
+
+export function tourComplete(tour: TourProgress): boolean {
+  return VENUE_ORDER.every((id) => tour.bestStars[id] >= UNLOCK_STARS);
+}
+
+export function roadieRank(tour: TourProgress): string {
+  const stars = tourTotalStars(tour);
+  if (stars >= 13) return 'Legend of the Backstage Wings';
+  if (stars >= 9) return 'Ghost of the Mixing Desk';
+  if (stars >= 6) return 'Shadow Tech';
+  if (stars >= 3) return 'Duct-Tape Apprentice';
+  return 'Unpaid Intern';
+}

@@ -13,6 +13,8 @@ export class StageEffects {
   private readonly puffGeom = new THREE.SphereGeometry(0.13, 8, 6);
   private readonly sparks: SparkParticle[];
   private readonly tomatoMeshes: THREE.Mesh[];
+  private readonly alertRing: THREE.Mesh;
+  private readonly alertMat: THREE.MeshBasicMaterial;
 
   constructor(scene: THREE.Scene) {
     this.scene = scene;
@@ -27,6 +29,29 @@ export class StageEffects {
       scene.add(mesh);
       return mesh;
     });
+    this.alertMat = new THREE.MeshBasicMaterial({
+      color: 0xffb928,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    this.alertRing = new THREE.Mesh(new THREE.RingGeometry(0.65, 0.92, 24), this.alertMat);
+    this.alertRing.rotation.x = -Math.PI / 2;
+    this.alertRing.visible = false;
+    scene.add(this.alertRing);
+  }
+
+  syncAlert(x: number, z: number, t: number, warning: boolean, looking: boolean): void {
+    const on = warning || looking;
+    this.alertRing.visible = on;
+    if (!on) return;
+    this.alertRing.position.set(x, 0.03, z);
+    const pulse = 0.5 + 0.5 * Math.sin(t * (looking ? 16 : 10));
+    this.alertRing.scale.setScalar(looking ? 1.15 + pulse * 0.16 : 0.95 + pulse * 0.22);
+    this.alertMat.color.setHex(looking ? 0xff2b1a : 0xffb928);
+    this.alertMat.opacity = looking ? 0.55 + pulse * 0.3 : 0.35 + pulse * 0.35;
   }
 
   spawnSpark(x: number, y: number, z: number): void {

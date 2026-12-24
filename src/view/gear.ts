@@ -12,6 +12,8 @@ export class BeamRig {
   private readonly mat: THREE.MeshBasicMaterial;
   private readonly lamp: THREE.Sprite;
   private readonly pool: THREE.Sprite;
+  private readonly ring: THREE.Mesh;
+  private readonly ringMat: THREE.MeshBasicMaterial;
   private readonly can: THREE.Mesh;
   private readonly dir = new THREE.Vector3();
 
@@ -35,11 +37,22 @@ export class BeamRig {
     this.lamp.position.copy(this.from);
     this.pool = glowSprite(color, radius * 2.35, 0);
     this.pool.visible = showPool;
+    this.ringMat = new THREE.MeshBasicMaterial({
+      color,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    this.ring = new THREE.Mesh(new THREE.RingGeometry(radius * 0.86, radius * 0.99, 28), this.ringMat);
+    this.ring.rotation.x = -Math.PI / 2;
+    this.ring.visible = showPool;
     this.can = cyl(0.19, 0.15, 0.4, M.black, x, y + 0.12, z, 12);
-    scene.add(this.cone, this.lamp, this.pool, this.can);
+    scene.add(this.cone, this.lamp, this.pool, this.ring, this.can);
   }
 
-  aim(tx: number, ty: number, tz: number, power: number, color?: number): void {
+  aim(tx: number, ty: number, tz: number, power: number, color?: number, danger = false, poolRadius?: number): void {
     this.dir.set(tx - this.from.x, ty - this.from.y, tz - this.from.z);
     const len = this.dir.length() || 1;
     this.cone.scale.set(1, len, 1);
@@ -50,11 +63,15 @@ export class BeamRig {
     if (this.pool.visible) {
       this.pool.position.set(tx, 0.04, tz);
       this.pool.material.opacity = Math.min(0.45, power * 0.34);
+      this.ring.position.set(tx, 0.025, tz);
+      if (poolRadius) this.ring.scale.setScalar(poolRadius / 1.35);
+      this.ringMat.opacity = power > 0.05 ? (danger ? 0.72 : Math.min(0.22, power * 0.2)) : 0;
+      this.ringMat.color.setHex(danger ? 0xff3018 : color ?? 0xffffff);
     }
     if (color !== undefined) {
-      this.mat.color.setHex(color);
+      this.mat.color.setHex(danger ? 0xff4022 : color);
       this.lamp.material.color.setHex(color);
-      this.pool.material.color.setHex(color);
+      this.pool.material.color.setHex(danger ? 0xff3b22 : color);
     }
   }
 }
