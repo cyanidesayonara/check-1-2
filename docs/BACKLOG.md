@@ -7,5 +7,6 @@ One ordered list. Take the top item you can.
 3. **Your own song.** Pick a Stemma folder in `src/`, get that band. The reader (`src/audio/stems.ts`) is wired into the club; the three silence limits (`LEAK_DB`, `FLOOR_DB`, `BOOKED_SHARE`) still need real exports in several styles.
 4. **The setup.** Built in `src/` on `pre-show-setup`: 22-second soundcheck with a limited roll of silver gaffer tape (untaped gear fails first and taped gear resists pulled plugs), real soundcheck clips on check, overloaded power strips to rebalance on Ballroom/Mudfest, awkward backstage small talk, and an instant Open doors shortcut. Waiting for Santtu's feel check.
 5. **Three venues and tour progression.** Built in `src/` on `venues-and-tour`: The Damp Cellar, The Civic Ballroom, and Mudfest Main Stage with distinct 3D stages, 3/4/5 moving beams, room acoustics, venue fees/deductions, and local star-based tour progression. Waiting for Santtu's feel check.
-6. **The songs we ship**, with their papers in `docs/ASSETS.md`.
-7. **The name**, with the EU register checked.
+6. **Mic-check intro.** Built in `src/` on `mic-check-intro`: live 3D dark-stage mic close-up, double tap, placeholder roadie "Check... one, two." line (`assets/sfx/roadie-check.mp3`), tiny PA squeak, lights-up zoom-out to the title screen, 1-in-2 replay droop gag, and Replay intro button. Ready to swap `assets/sfx/roadie-check.mp3` once a recorded voice take is chosen.
+7. **The songs we ship**, with their papers in `docs/ASSETS.md`.
+8. **The name**, with the EU register checked.

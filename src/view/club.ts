@@ -5,6 +5,7 @@ import { KINDS, PLAYERS, STRIP_CAPACITY, type Cast, type PlayerKind } from '../s
 import { trackHealth, type ShowState, type VenueId } from '../sim/show.ts';
 import { animateBand } from './animate.ts';
 import { StageEffects } from './effects.ts';
+import { applyIntroCamera, sampleIntroVisuals, type IntroState, type IntroVisuals } from './intro.ts';
 import { RoadieRig, type PersonRig } from './person.ts';
 import { buildClubStage, type BuiltStage } from './stage.ts';
 import { VENUE_LOOKS } from './venues.ts';
@@ -99,13 +100,13 @@ export class ClubView {
   }
 
   spawnSpark(x: number, y: number, z: number): void { this.effects.spawnSpark(x, y, z); }
-  spawnPuff(x: number, y: number, z: number, color = 0xb8b4be): void { this.effects.spawnPuff(x, y, z, color); }
+  spawnPuff(x: number, y: number, z: number, color = 0xb8b4be, scale = 1): void { this.effects.spawnPuff(x, y, z, color, scale); }
 
   stats(): { calls: number; triangles: number } {
     return { calls: this.renderer.info.render.calls, triangles: this.renderer.info.render.triangles };
   }
 
-  render(state: ShowState, dt: number, meterOf: (k: PlayerKind) => number): void {
+  render(state: ShowState, dt: number, meterOf: (k: PlayerKind) => number, intro?: IntroState): void {
     if (state.venue !== this.lastVenue) {
       this.lastVenue = state.venue;
       this.stage.applyVenue(state.venue);
@@ -117,24 +118,33 @@ export class ClubView {
       this.snapCamera = true;
     }
 
+    const activeIntro = intro && intro.phase !== 'done' && state.mode === 'title' ? intro : undefined;
+    const introVis = activeIntro ? sampleIntroVisuals(activeIntro, state.t) : undefined;
     const time = state.mode === 'show' ? state.songTime : state.t;
     const beat = ((time - state.song.phase) * state.song.bpm) / 60;
     const pulse = Math.exp(-(beat - Math.floor(beat)) * 4);
 
-    this.syncGearAndCables(state, dt, pulse);
-    this.syncLightsAndHaze(state, dt, pulse, beat, meterOf);
-    this.roadieRig.sync(dt, state.t, state.roadie, state.watch || state.mode === 'title' || state.mode === 'review');
+    this.syncGearAndCables(state, dt, pulse, introVis);
+    this.syncLightsAndHaze(state, dt, pulse, beat, meterOf, introVis);
+    if (introVis) {
+      this.roadieRig.sync(dt, state.t, introVis.roadiePose, !introVis.roadieVisible);
+    } else {
+      this.roadieRig.sync(dt, state.t, state.roadie, state.watch || state.mode === 'title' || state.mode === 'review');
+    }
     animateBand(this.bandRigs, state, dt, beat, this.windSpeed);
-    this.syncCrowd(state, beat);
+    if (introVis && !introVis.bandVisible) {
+      for (const k of PLAYERS) this.bandRigs[k].root.visible = false;
+    }
+    this.syncCrowd(state, beat, introVis);
     this.effects.sync(state.tomatoes, dt);
     const showLive = state.mode === 'show' && !state.watch;
     this.effects.syncAlert(state.band.vocals.x, state.band.vocals.z, state.t, showLive && state.warnedLook, showLive && state.lookActiveT > 0);
-    this.syncCamera(state, dt);
+    this.syncCamera(state, dt, activeIntro);
 
     this.renderer.render(this.scene, this.camera);
   }
 
-  private syncGearAndCables(state: ShowState, dt: number, pulse: number): void {
+  private syncGearAndCables(state: ShowState, dt: number, pulse: number, introVis?: IntroVisuals): void {
     for (const k of KINDS) {
       const g = state.gear[k];
       const rig = this.stage.gearRigs[k];
@@ -154,9 +164,10 @@ export class ClubView {
             : how
               ? Math.floor(state.t * 8) % 2 === 0 ? 0xffb020 : 0x553300
               : 0x3dff7a;
-      rig.ledMat.color.setHex(ledColor);
+      const introDarkGear = Boolean(introVis && !introVis.bandVisible);
+      rig.ledMat.color.setHex(introDarkGear && k === 'vocals' ? 0x16141a : ledColor);
       rig.halo.material.color.setHex(ledColor);
-      rig.halo.material.opacity = ledColor === 0x333333 ? 0 : 0.7;
+      rig.halo.material.opacity = introDarkGear || ledColor === 0x333333 ? 0 : 0.7;
 
       rig.tape.visible = g.taped;
       const rattle = g.diagnosed && (how === 'crackle' || how === 'dull')
@@ -164,14 +175,14 @@ export class ClubView {
         : 0;
       rig.group.rotation.z = rattle;
       if (k === 'vocals' && rig.stand) {
-        rig.stand.rotation.x = g.micTilt;
+        rig.stand.rotation.x = introVis ? introVis.micTilt : g.micTilt;
       }
       if (k === 'other' && rig.lid) {
         const targetRot = state.band.other.there || state.mode === 'title' ? -1.9 : 0;
         rig.lid.rotation.x += (targetRot - rig.lid.rotation.x) * Math.min(1, dt * 5);
       }
       if (k === 'wind' && rig.blades) {
-        const windOn = state.mode === 'title' ? 0.75 : g.strip !== null && !tripped ? 1 : 0;
+        const windOn = state.mode === 'title' ? (introVis && !introVis.bandVisible ? 0 : 0.75) : g.strip !== null && !tripped ? 1 : 0;
         this.windSpeed += (windOn - this.windSpeed) * Math.min(1, dt * 1.8);
         rig.blades.rotation.z += dt * this.windSpeed * 26;
       }
@@ -195,7 +206,7 @@ export class ClubView {
       if (!rig) return;
       const col = s.tripped ? 0x330000 : s.load > STRIP_CAPACITY && Math.floor(state.t * 6) % 2 === 0 ? 0xff2a2a : 0xff7a2a;
       rig.lampMat.color.setHex(col);
-      rig.halo.material.opacity = s.tripped ? 0 : 0.6;
+      rig.halo.material.opacity = s.tripped || Boolean(introVis && !introVis.bandVisible) ? 0 : 0.6;
     });
 
     const drumsOk = trackHealth(state, 'drums') !== 'cut';
@@ -204,27 +215,57 @@ export class ClubView {
     });
   }
 
-  private syncLightsAndHaze(state: ShowState, dt: number, pulse: number, beat: number, meterOf: (k: PlayerKind) => number): void {
+  private syncLightsAndHaze(
+    state: ShowState,
+    dt: number,
+    pulse: number,
+    beat: number,
+    meterOf: (k: PlayerKind) => number,
+    introVis?: IntroVisuals,
+  ): void {
     const [sec1, sec2, powerBase] = SECTION_LOOK[state.section] ?? SECTION_LOOK.Verse!;
     const vLook = VENUE_LOOKS[state.venue];
     const c1 = state.section === 'Verse' && vLook.c1Override ? vLook.c1Override : sec1;
     const c2 = state.section === 'Verse' && vLook.c2Override ? vLook.c2Override : sec2;
     const isSetup = state.mode === 'setup';
-    const dark = state.blackout ? 0.03 : 1;
+    const dark = introVis ? introVis.darkFactor : state.blackout ? 0.03 : 1;
     const power = (isSetup ? 0.22 : state.mode === 'doors' ? 0.38 : 1) * dark * powerBase;
+    const introDark = Boolean(introVis && !introVis.bandVisible);
 
-    this.stage.hemi.intensity = isSetup ? 1.25 : state.mode === 'doors' ? 0.95 : state.venue === 'festival' ? 0.62 : 0.46;
-    this.stage.backdropMat.color.setHex(c2).multiplyScalar((0.52 + pulse * 0.48) * dark + 0.04);
-    this.stage.crowdRim.color.setHex(c1);
-    this.stage.crowdRim.intensity = (0.7 + pulse * 0.55) * dark;
-    for (const wl of this.stage.wingLights) wl.intensity = 15;
+    const baseHemi = isSetup ? 1.25 : state.mode === 'doors' ? 0.95 : state.venue === 'festival' ? 0.62 : 0.46;
+    this.stage.hemi.intensity = introVis ? 0.025 + introVis.revealProgress * (baseHemi - 0.025) : baseHemi;
+    this.stage.backdropMat.color.setHex(introDark ? 0x0c0a12 : c2).multiplyScalar(introDark ? 1 : (0.52 + pulse * 0.48) * dark + 0.04);
+    this.stage.crowdRim.color.setHex(introDark ? 0xd9c2a0 : c1);
+    this.stage.crowdRim.intensity = introDark ? 0.14 : (0.7 + pulse * 0.55) * dark;
+    for (const wl of this.stage.wingLights) wl.intensity = introVis ? introVis.revealProgress * 15 : 15;
 
-    const starKind: PlayerKind = state.section === 'Solo' && state.gear.guitar.has ? 'guitar' : state.gear.vocals.has ? 'vocals' : 'drums';
-    const star = state.band[starKind];
-    this.stage.keyLight.target.position.lerp(this.projVec.set(star.x, 1.15, star.z), Math.min(1, dt * 4.5));
-    this.stage.keyLight.intensity = state.blackout ? 18 : 340;
+    if (introDark) {
+      this.stage.keyLight.target.position.set(-0.2, 1.38, 1.42);
+      this.stage.keyLight.intensity = 10;
+    } else {
+      const starKind: PlayerKind = state.section === 'Solo' && state.gear.guitar.has ? 'guitar' : state.gear.vocals.has ? 'vocals' : 'drums';
+      const star = state.band[starKind];
+      this.stage.keyLight.target.position.lerp(this.projVec.set(star.x, 1.15, star.z), Math.min(1, dt * 4.5));
+      this.stage.keyLight.intensity = state.blackout ? 18 : 340;
+    }
 
     this.stage.movers.forEach((m, idx) => {
+      if (introDark) {
+        if (idx === 0) {
+          m.beam.aim(-0.22, 0, 1.44, 0.62, 0xffe2ac, false, 0.72);
+          m.light.angle = 0.22;
+          m.light.penumbra = 0.72;
+          m.light.target.position.set(-0.22, 0.85, 1.44);
+          m.light.color.setHex(0xffe6ba);
+          m.light.intensity = 165;
+        } else {
+          m.beam.aim(m.beam.from.x, 0, m.beam.from.z, 0);
+          m.light.intensity = 0;
+        }
+        return;
+      }
+      m.light.angle = 0.48;
+      m.light.penumbra = 0.65;
       const pool = state.pools[idx];
       if (!pool) {
         m.beam.aim(m.beam.from.x, 0, m.beam.from.z, 0);
@@ -242,7 +283,9 @@ export class ClubView {
       m.light.intensity = 225 * power;
     });
 
-    if (state.watch) {
+    if (introDark) {
+      for (const par of this.stage.pars) par.aim(par.from.x, 0, -1.3, 0);
+    } else if (state.watch) {
       const ordered = PLAYERS.filter((k) => state.gear[k].has).sort((a, b) => state.band[a].hx - state.band[b].hx);
       for (const k of ordered) {
         const v = trackHealth(state, k) === 'cut' ? 0 : meterOf(k);
@@ -264,13 +307,13 @@ export class ClubView {
 
     this.stage.haze.forEach((cloud, idx) => {
       cloud.position.x = -8.5 + ((idx * 1.85 + state.t * 0.14) % 17);
-      cloud.material.color.setHex(idx % 2 ? c1 : c2);
-      cloud.material.opacity = 0.082 * power * (0.72 + pulse * 0.38) + 0.008;
+      cloud.material.color.setHex(introDark ? 0xd8c8a8 : idx % 2 ? c1 : c2);
+      cloud.material.opacity = introDark ? 0.042 : 0.082 * power * (0.72 + pulse * 0.38) + 0.008;
     });
   }
 
-  private syncCrowd(state: ShowState, beat: number): void {
-    const emptyRoom = state.mode === 'setup';
+  private syncCrowd(state: ShowState, beat: number, introVis?: IntroVisuals): void {
+    const emptyRoom = state.mode === 'setup' || Boolean(introVis && !introVis.bandVisible);
     this.stage.crowdBody.visible = !emptyRoom;
     this.stage.crowdHead.visible = !emptyRoom;
     this.stage.crowdArm.visible = !emptyRoom;
@@ -298,10 +341,21 @@ export class ClubView {
     this.stage.crowdArm.instanceMatrix.needsUpdate = true;
   }
 
-  private syncCamera(state: ShowState, dt: number): void {
+  private syncCamera(state: ShowState, dt: number, intro?: IntroState): void {
     const aspect = window.innerWidth / Math.max(1, window.innerHeight);
     const wide = aspect > 1.05;
     const drift = this.reducedMotion ? 0 : Math.sin(state.t * 0.16);
+
+    if (intro) {
+      this.targetPos.set(wide ? -2.0 + drift * 0.45 : drift * 0.35, wide ? 2.15 : 2.25, wide ? 7.9 : 9.4);
+      this.targetLook.set(wide ? -1.35 : 0, wide ? 1.38 : 2.1, -1.3);
+      this.camera.fov = applyIntroCamera(intro, state.t, wide, this.camPos, this.camLook, this.targetPos, this.targetLook);
+      this.camera.position.copy(this.camPos);
+      this.camera.aspect = aspect;
+      this.camera.updateProjectionMatrix();
+      this.camera.lookAt(this.camLook);
+      return;
+    }
 
     if (state.watch) {
       const orbit = this.reducedMotion ? 0 : state.songTime * 0.12;

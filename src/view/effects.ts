@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import type { TomatoArc } from '../sim/types.ts';
 import { glowSprite, std } from './materials.ts';
 
-interface PuffParticle { mesh: THREE.Mesh; life: number; vx: number }
+interface PuffParticle { mesh: THREE.Mesh; life: number; vx: number; scale: number }
 interface SparkParticle { sprite: THREE.Sprite; life: number; vel: THREE.Vector3 }
 
 export class StageEffects {
@@ -65,14 +65,15 @@ export class StageEffects {
     }
   }
 
-  spawnPuff(x: number, y: number, z: number, color = 0xb8b4be): void {
+  spawnPuff(x: number, y: number, z: number, color = 0xb8b4be, scale = 1): void {
     const mesh = new THREE.Mesh(
       this.puffGeom,
       new THREE.MeshLambertMaterial({ color, transparent: true, opacity: 0.6, depthWrite: false }),
     );
     mesh.position.set(x, y, z);
+    mesh.scale.setScalar(scale);
     this.scene.add(mesh);
-    this.puffs.push({ mesh, life: 1, vx: ((this.puffs.length % 5) - 2) * 0.14 });
+    this.puffs.push({ mesh, life: 1, vx: ((this.puffs.length % 5) - 2) * 0.14, scale });
   }
 
   sync(tomatoes: readonly TomatoArc[], dt: number): void {
@@ -81,7 +82,7 @@ export class StageEffects {
       p.life -= dt * 0.72;
       p.mesh.position.y += dt * 0.9;
       p.mesh.position.x += p.vx * dt;
-      p.mesh.scale.setScalar(2.5 - p.life * 1.5);
+      p.mesh.scale.setScalar((2.5 - p.life * 1.5) * p.scale);
       (p.mesh.material as THREE.MeshLambertMaterial).opacity = Math.max(0, p.life * 0.5);
       if (p.life <= 0) {
         this.scene.remove(p.mesh);

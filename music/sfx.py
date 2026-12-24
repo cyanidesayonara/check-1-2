@@ -49,6 +49,11 @@ NEEDED = [
     ('voice', 'samples/misc/ay_rr2.wav'),
     ('voice', 'samples/misc/oi_rr1.wav'),
     ('voice', 'samples/misc/oi_rr2.wav'),
+    ('voice', 'samples/consonants/c_from_cat_rr1.wav'),
+    ('voice', 'samples/consonants/ch_from_chop_rr1.wav'),
+    ('voice', 'samples/vowels/e_from_pet_rr1.wav'),
+    ('voice', 'samples/misc/numbers_one.wav'),
+    ('voice', 'samples/misc/numbers_two.wav'),
     ('vcsl', 'Idiophones/Struck Idiophones/Claps/Clap_rr1.wav'),
     ('vcsl', 'Idiophones/Struck Idiophones/Claps/Clap_rr2.wav'),
     ('vcsl', 'Idiophones/Struck Idiophones/Claps/Clap_rr3.wav'),
@@ -197,6 +202,36 @@ def cheer():
     return room(squeeze(out, -15, 3, 0.008, 0.12), 0.8, 0.26)
 
 
+def roadie_check():
+    """Gruff roadie placeholder saying 'Check... one, two.' through a boxy stage PA."""
+    out = np.zeros(int(1.95 * SR))
+    ch = gate(repitch(take('voice', 'samples/consonants/ch_from_chop_rr1.wav', cut=0.04), -5.0, int(0.14 * SR)), 0.09, 0.04)
+    eh = gate(repitch(take('voice', 'samples/vowels/e_from_pet_rr1.wav', cut=0.04), -5.5, int(0.2 * SR)), 0.12, 0.05)
+    ck = gate(repitch(take('voice', 'samples/consonants/c_from_cat_rr1.wav', cut=0.04), -4.5, int(0.12 * SR)), 0.06, 0.04)
+    one = gate(repitch(take('voice', 'samples/misc/numbers_one.wav', cut=0.02), -5.2, int(0.56 * SR)), 0.44, 0.09)
+    two = gate(repitch(take('voice', 'samples/misc/numbers_two.wav', cut=0.02), -6.2, int(0.62 * SR)), 0.48, 0.1)
+    put(out, ch, 0.04, 1.35)
+    put(out, eh, 0.1, 0.95)
+    put(out, ck, 0.21, 1.2)
+    put(out, one, 0.56, 1.05)
+    put(out, two, 1.12, 1.08)
+    pa = peak(band(band(drive(squeeze(out, -18, 4.5, 0.005, 0.1), 2.1, 0.08), 'high', 140), 'low', 3600), 1750, 5.5, 0.9)
+    slap = int(0.095 * SR)
+    pa[slap:] += band(pa[:-slap], 'low', 2400) * 0.22
+    return room(pa, 0.65, 0.2)
+
+
+def squeak():
+    """Brief live-PA microphone feedback ring that makes the roadie flinch."""
+    n = int(0.24 * SR)
+    t = np.arange(n) / SR
+    env = np.sin(np.pi * np.clip(t / 0.22, 0, 1)) ** 1.4
+    freq = 2480.0 + 45.0 * np.sin(2 * np.pi * 14.0 * t)
+    tone = np.sin(2 * np.pi * np.cumsum(freq) / SR) * env * 0.55
+    tone += np.sin(2 * np.pi * np.cumsum(freq * 1.997) / SR) * env * 0.12
+    return room(band(tone, 'low', 5500), 0.35, 0.18)
+
+
 MAKE = {
     'step': (step, 0.45, False),
     'case': (case, 0.82, False),
@@ -208,6 +243,8 @@ MAKE = {
     'splat': (splat, 0.85, False),
     'boo': (boo, 0.82, True),
     'cheer': (cheer, 0.85, True),
+    'roadie-check': (roadie_check, 0.88, False),
+    'squeak': (squeak, 0.42, False),
 }
 
 if __name__ == '__main__':

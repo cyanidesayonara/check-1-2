@@ -1,0 +1,137 @@
+// App-level controller for the once-per-session live 3D mic-check intro curtain and replay flow.
+
+import type { SfxName } from '../sim/types.ts';
+import { syncIntroCurtain } from '../ui/tour.ts';
+import {
+  createIntroState, resetIntroToWait, skipIntro, stepIntro, triggerIntro,
+  type IntroHooks, type IntroState,
+} from '../view/intro.ts';
+import { markIntroSeen, seenIntro } from './storage.ts';
+
+export interface IntroControllerDeps {
+  isDebug: boolean;
+  isTitle: () => boolean;
+  isReady: () => boolean;
+  unlockAudio: () => void;
+  sfx: (name: SfxName) => void;
+  puff: (x: number, y: number, z: number, color?: number) => void;
+  bump: (strong: number, weak: number, ms: number) => void;
+  snapCamera: () => void;
+}
+
+export class IntroController {
+  readonly state: IntroState;
+  private readonly deps: IntroControllerDeps;
+  private subtitle = '';
+  private pending = false;
+  private readonly hooks: IntroHooks;
+
+  constructor(deps: IntroControllerDeps) {
+    this.deps = deps;
+    this.state = createIntroState(!deps.isDebug && !seenIntro());
+    this.hooks = {
+      sfx: deps.sfx,
+      puff: deps.puff,
+      bump: deps.bump,
+      subtitle: (text) => { this.subtitle = text; },
+    };
+    this.bindDom();
+    this.syncUi();
+  }
+
+  private bindDom(): void {
+    document.getElementById('introCurtain')?.addEventListener('click', () => this.tapOrSkip());
+    document.getElementById('replayIntroBtn')?.addEventListener('click', () => this.replay());
+    window.addEventListener('keydown', (e) => {
+      if (!this.active()) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || e.key === 'Tab') return;
+      e.preventDefault();
+      this.tapOrSkip();
+    });
+  }
+
+  active(): boolean {
+    return this.deps.isTitle() && this.state.phase !== 'done';
+  }
+
+  onAudioReady(): void {
+    if (this.pending && this.state.phase === 'wait') {
+      this.pending = false;
+      this.subtitle = '';
+      triggerIntro(this.state);
+      this.syncUi();
+    }
+  }
+
+  tapOrSkip(): void {
+    if (!this.deps.isTitle()) return;
+    this.deps.unlockAudio();
+    markIntroSeen();
+    if (this.state.phase === 'wait') {
+      if (this.deps.isReady()) {
+        this.pending = false;
+        this.subtitle = '';
+        triggerIntro(this.state);
+      } else {
+        this.pending = true;
+      }
+      this.syncUi();
+    } else if (this.state.phase === 'play' && this.state.t > 0.25) {
+      this.skip();
+    }
+  }
+
+  replay(): void {
+    if (!this.deps.isTitle()) return;
+    this.deps.unlockAudio();
+    markIntroSeen();
+    this.subtitle = '';
+    if (this.deps.isReady()) {
+      this.pending = false;
+      triggerIntro(this.state);
+    } else {
+      resetIntroToWait(this.state);
+      this.pending = true;
+    }
+    this.syncUi();
+  }
+
+  skip(): void {
+    skipIntro(this.state);
+    this.pending = false;
+    this.subtitle = '';
+    this.deps.snapCamera();
+    this.syncUi();
+  }
+
+  step(dt: number, padPressed: boolean): void {
+    if (!this.deps.isTitle()) {
+      if (this.state.phase !== 'done') this.skip();
+      return;
+    }
+    if (padPressed && this.state.phase !== 'done') this.tapOrSkip();
+    if (this.state.phase === 'play') stepIntro(this.state, dt, this.hooks);
+    this.syncUi();
+  }
+
+  debugWait(): void {
+    this.pending = false;
+    this.subtitle = '';
+    resetIntroToWait(this.state);
+    this.syncUi();
+  }
+
+  debugPlay(atT = 0, forceDroop?: boolean): void {
+    this.pending = false;
+    this.subtitle = '';
+    triggerIntro(this.state, forceDroop);
+    while (this.state.t < atT && this.state.phase === 'play') {
+      stepIntro(this.state, 1 / 60, this.hooks);
+    }
+    this.syncUi();
+  }
+
+  private syncUi(): void {
+    syncIntroCurtain(this.deps.isTitle() ? this.state.phase : 'done', this.subtitle, this.deps.isReady(), this.pending);
+  }
+}
