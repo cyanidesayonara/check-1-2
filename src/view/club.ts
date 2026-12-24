@@ -127,6 +127,8 @@ export class ClubView {
     animateBand(this.bandRigs, state, dt, beat, this.windSpeed);
     this.syncCrowd(state, beat);
     this.effects.sync(state.tomatoes, dt);
+    const showLive = state.mode === 'show' && !state.watch;
+    this.effects.syncAlert(state.band.vocals.x, state.band.vocals.z, state.t, showLive && state.warnedLook, showLive && state.lookActiveT > 0);
     this.syncCamera(state, dt);
 
     this.renderer.render(this.scene, this.camera);
@@ -157,6 +159,10 @@ export class ClubView {
       rig.halo.material.opacity = ledColor === 0x333333 ? 0 : 0.7;
 
       rig.tape.visible = g.taped;
+      const rattle = g.diagnosed && (how === 'crackle' || how === 'dull')
+        ? Math.sin(state.t * (how === 'crackle' ? 42 : 24)) * (0.045 + g.fixHits * 0.025)
+        : 0;
+      rig.group.rotation.z = rattle;
       if (k === 'vocals' && rig.stand) {
         rig.stand.rotation.x = g.micTilt;
       }
@@ -229,9 +235,10 @@ export class ClubView {
       m.x += (pool.x - m.x) * k;
       m.z += (pool.z - m.z) * k;
       const col = idx % 2 === 1 ? c2 : c1;
-      m.beam.aim(m.x, 0, m.z, power * 0.96, col);
+      const danger = state.mode === 'show' && !state.watch && state.inPool && Math.hypot(m.x - state.roadie.x, m.z - state.roadie.z) < pool.r + 0.25;
+      m.beam.aim(m.x, 0, m.z, power * 0.96, col, danger, pool.r);
       m.light.target.position.set(m.x, 0, m.z);
-      m.light.color.setHex(col).lerp(WHITE, 0.42);
+      m.light.color.setHex(danger ? 0xff4422 : col).lerp(WHITE, 0.42);
       m.light.intensity = 225 * power;
     });
 

@@ -256,12 +256,28 @@ function stepFrame(dt: number): void {
 
   const isPad = input.device === 'pad';
   const mode = state.mode;
+  if (input.takeKey('KeyM')) {
+    mixer.setMuted(!mixer.muted);
+    const muteBtn = document.getElementById('muteBtn');
+    if (muteBtn) muteBtn.textContent = `Sound: ${mixer.muted ? 'off' : 'on'}`;
+  }
+  if (mode === 'title') {
+    if (input.takeKey('Digit1')) chooseVenue('cellar');
+    if (input.takeKey('Digit2')) chooseVenue('ballroom');
+    if (input.takeKey('Digit3')) chooseVenue('festival');
+    if (input.takeKey('KeyR')) { rerollBand(state); hud.syncBandCard(state); }
+  }
   if (mode === 'title' && (input.take('start') || (isPad && input.take('use')))) {
     launch('show');
   } else if (mode === 'title' && isPad && input.take('crouch')) {
     rerollBand(state);
     hud.syncBandCard(state);
+  } else if (mode === 'setup' && !paused && input.take('skip')) {
+    handleEvents(skipSetup(state));
   } else if (mode === 'review' && isPad && state.t - reviewEnteredAt > 1.2 && input.take('use')) {
+    const nextBtn = document.getElementById('nextVenueBtn') as HTMLButtonElement | null;
+    const next = nextBtn && !nextBtn.hidden ? (nextBtn.dataset.nextVenue as VenueId | undefined) : undefined;
+    if (next) chooseVenue(next);
     launch('show');
   } else if ((mode === 'setup' || mode === 'doors' || mode === 'show') && input.take('start')) {
     setPaused(!paused);

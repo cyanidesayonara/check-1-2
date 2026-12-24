@@ -1,7 +1,7 @@
 // Tour venue strip and unlock banner helpers for the minimal HUD overlay.
 // Imports only src/sim (tools/check.mjs).
 
-import { nextVenueOf, VENUE_ORDER, VENUES, type TourProgress, type VenueId } from '../sim/venues.ts';
+import { nextVenueOf, roadieRank, tourComplete, tourTotalStars, VENUE_ORDER, VENUES, type TourProgress, type VenueId } from '../sim/venues.ts';
 
 const fmtEur = (v: number) => `${v < 0 ? '\u2212' : ''}\u20ac${Math.abs(v).toFixed(2)}`;
 
@@ -38,7 +38,7 @@ export function renderTourStrip(
   }
   const spec = VENUES[activeVenue];
   const tally = tour.gigsPlayed > 0
-    ? ` Tour: ${tour.gigsPlayed} ${tour.gigsPlayed === 1 ? 'gig' : 'gigs'}, balance ${fmtEur(tour.netEur)}.`
+    ? ` ${tourComplete(tour) ? 'Tour complete! ' : ''}${roadieRank(tour)} (${tourTotalStars(tour)}/15\u2605, ${fmtEur(tour.netEur)}).`
     : '';
   noteEl.textContent = `${spec.name}: ${spec.blurb}${tally}`;
 }
@@ -63,9 +63,9 @@ export function renderTourBanner(
   if (unlockedNext) {
     bannerEl.hidden = false;
     bannerEl.textContent = `Tour stop unlocked: ${VENUES[unlockedNext].name} \u2014 ${VENUES[unlockedNext].blurb}`;
-  } else if (venueId === 'festival' && tour.bestStars.festival >= 3) {
+  } else if (tourComplete(tour)) {
     bannerEl.hidden = false;
-    bannerEl.textContent = `Tour survived across all three venues. Running tab: ${fmtEur(tour.netEur)}.`;
+    bannerEl.textContent = `Tour complete! Rank: ${roadieRank(tour)} (${tourTotalStars(tour)}/15\u2605). Running tab: ${fmtEur(tour.netEur)}.`;
   } else if (next && !tour.unlocked[next]) {
     bannerEl.hidden = false;
     bannerEl.textContent = VENUES[next].unlockHint;

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createRng, PLAYERS, type PlayerKind } from '../src/sim/roster.ts';
 import {
-  createShow, createTourProgress, parseTourProgress, recordGigResult, setVenue,
-  STAGE_EDGE_X, startGig, stepShow, trackHealth, VENUE_ORDER, VENUES,
+  createShow, createTourProgress, parseTourProgress, recordGigResult, roadieRank, setVenue,
+  STAGE_EDGE_X, startGig, stepShow, tourComplete, tourTotalStars, trackHealth, VENUE_ORDER, VENUES,
   type ShowState, type SimInput, type VenueId,
 } from '../src/sim/show.ts';
 
@@ -150,6 +150,8 @@ describe('three venues and tour progression', () => {
 
   it('lets a roadie with good ears finish all three venues with 3+ stars and unlock the full tour', () => {
     let tour = createTourProgress();
+    expect(tourComplete(tour)).toBe(false);
+    expect(roadieRank(tour)).toBe('Unpaid Intern');
     for (const id of VENUE_ORDER) {
       const s = runVenueWithGoodEars(id, 303);
       setVenue(s, id);
@@ -161,5 +163,8 @@ describe('three venues and tour progression', () => {
     }
     expect(tour.unlocked).toEqual({ cellar: true, ballroom: true, festival: true });
     expect(tour.gigsPlayed).toBe(3);
+    expect(tourComplete(tour)).toBe(true);
+    expect(tourTotalStars(tour)).toBeGreaterThanOrEqual(9);
+    expect(roadieRank(tour)).not.toBe('Unpaid Intern');
   });
 });
