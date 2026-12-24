@@ -32,11 +32,12 @@ export const PLAYERS_FOR_HIRE = [
 
 export const OTHER_HIMSELF = { name: 'OTHER', short: 'OTHER', who: 'is OTHER' };
 
-/** Two words and a picture, which logo.js draws. Looked up on 2026-12-23: no band of any of these names was found. */
+/** Two words and a picture, which logo.js draws. Looked up on 2026-12-23: no band of any of these names was found, except the last. */
 export const BANDS = [
   ['Velvet', 'Forklift', 'forklift'], ['Goose', 'Tribunal', 'goose'], ['Unholy', 'Crumpet', 'crumpet'], ['Tax', 'Goblin', 'goblin'], ['Lukewarm', 'Fury', 'thermometer'], ['Chrome', 'Haddock', 'fish'], ['Badger', 'Invoice', 'invoice'], ['Moth', 'Lawyer', 'moth'],
   ['Midnight', 'Colander', 'colander'], ['Sausage', 'Eclipse', 'eclipse'], ['Leather', 'Dentist', 'tooth'], ['Wizard', 'Parking', 'parking'], ['Satan’s', 'Cardigan', 'cardigan'], ['Electric', 'Turnip', 'turnip'], ['Thunder', 'Nan', 'bolt'], ['Damp', 'Cathedral', 'cathedral'],
-].map(([a, b, mark]) => ({ words: [a, b], name: `${a} ${b}`, mark, hand: /goblin|eclipse|tooth|turnip/.test(mark) }));
+  ['Sponge', 'Doorknobs', 'doorknob'], // Santtu's idea, and a real band is said to have played under it once: see docs/DECISIONS.md before any release
+].map(([a, b, mark]) => ({ words: [a, b], name: `${a} ${b}`, mark, hand: /goblin|eclipse|tooth|turnip|doorknob/.test(mark) }));
 
 const SEATS = ['guitar', 'bass', 'drums', 'keys'];
 /** A new band, with nobody in it who was in the last one. */

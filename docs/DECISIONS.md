@@ -24,6 +24,8 @@ What is settled, with the reason. To change one, propose it. Do not argue it aga
    - Keep "Start the show" first and keep "Just watch the band" sharing the same stage, band and stems.
    - Keep it compact and free of outside calls so it can sit inside Stemma or ship standalone on itch.io, CrazyGames or Steam.
 
+9. **Keep "Sponge Doorknobs" in the band roster.** 2026-12-24, Santtu's call: keep it as a personal Easter egg in the random band pool.
+
 ## Open
 
 - **The name.** Looked up on 2026-12-23 in the US trademark register and on the web. The EU register could not be reached, so check it before committing to any of these.
