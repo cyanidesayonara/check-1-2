@@ -1,7 +1,7 @@
 // Types, tuning constants and health helpers shared across the pure show simulation.
 
 import type { FaultSound, GigReport, PastFault } from './ears.ts';
-import { GEAR, KINDS, type Cast, type GearKind, type OtherInstrument, type PlayerKind, type Rng } from './roster.ts';
+import { GEAR, KINDS, STRIP_CAPACITY, type Cast, type GearKind, type OtherInstrument, type PlayerKind, type Rng } from './roster.ts';
 import type { SongSpec } from './song.ts';
 import type { VenueId } from './venues.ts';
 
@@ -253,4 +253,17 @@ export function recomputeLoads(state: ShowState): void {
   state.strips.forEach((s, idx) => {
     s.load = KINDS.reduce((sum, k) => sum + (state.gear[k].strip === idx ? GEAR[k].load : 0), 0);
   });
+}
+
+/**
+ * The plug worth pulling from a strip. When it is overloaded that is the least missed one that
+ * brings it back under the limit on its own, so a single trip across the stage is enough.
+ */
+export function plugToMove(state: ShowState, idx: number): GearKind | null {
+  const strip = state.strips[idx];
+  if (!strip) return null;
+  const byWeight = KINDS.filter((k) => state.gear[k].strip === idx).sort((a, b) => GEAR[a].weight - GEAR[b].weight);
+  const excess = strip.load - STRIP_CAPACITY;
+  if (excess <= 0) return byWeight[0] ?? null;
+  return byWeight.find((k) => GEAR[k].load >= excess) ?? byWeight.sort((a, b) => GEAR[b].load - GEAR[a].load)[0] ?? null;
 }

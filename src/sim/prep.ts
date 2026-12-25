@@ -2,7 +2,7 @@
 // Pure and deterministic from its seed: no browser, no clock (tools/check.mjs).
 
 import { fill, GEAR, KINDS, pickOne, PLAYERS, STRIP_CAPACITY, type PlayerKind } from './roster.ts';
-import { recomputeLoads, type ShowState, type SimEvent } from './types.ts';
+import { plugToMove, recomputeLoads, type ShowState, type SimEvent } from './types.ts';
 import type { VenueId } from './venues.ts';
 
 /** Seconds of pre-show stage prep before doors automatically open (players can also open doors early). */
@@ -153,11 +153,7 @@ export function setupAction(state: ShowState, events: SimEvent[]): PrepAction | 
   state.strips.forEach((s, idx) => {
     const d = Math.hypot(r.x - s.x, r.z - s.z);
     if (d > 1.35) return;
-    const attached = KINDS.filter((k) => state.gear[k].strip === idx);
-    if (attached.length === 0) return;
-    const pick = s.load > STRIP_CAPACITY
-      ? attached.sort((a, b) => GEAR[b].load - GEAR[a].load)[0]
-      : attached.sort((a, b) => GEAR[a].weight - GEAR[b].weight)[0];
+    const pick = plugToMove(state, idx);
     if (!pick) return;
     const over = s.load > STRIP_CAPACITY;
     offer(d + (over ? -0.35 : 0.25), {
@@ -171,14 +167,13 @@ export function setupAction(state: ShowState, events: SimEvent[]): PrepAction | 
         g.strip = null;
         g.plug = 'hand';
         r.carryingPlug = pick;
-        s.retripT = 0;
         recomputeLoads(state);
         events.push({ type: 'sfx', name: 'pop' });
       },
     });
   });
 
-  for (const k of PLAYERS) {
+  for (const k of KINDS) {
     const g = state.gear[k];
     if (!g.has) continue;
     const d = Math.hypot(r.x - g.x, r.z - g.z);
@@ -195,7 +190,7 @@ export function setupAction(state: ShowState, events: SimEvent[]): PrepAction | 
       }
       continue;
     }
-    if (d >= 1.5) continue;
+    if (k === 'wind' || d >= 1.5) continue;
     if (!g.taped && state.tapeLeft > 0) {
       offer(d, {
         id: `tape:${k}`,

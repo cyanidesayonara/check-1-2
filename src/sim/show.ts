@@ -17,9 +17,9 @@ import { VENUES, type VenueSpec } from './venues.ts';
 export * from './types.ts';
 export * from './venues.ts';
 export { SETUP_DURATION_S, TAPE_ROLL } from './prep.ts';
-export { tutorialBanner } from './tutorial.ts';
+export { tutorialBanner, tutorialOver } from './tutorial.ts';
 export { finishShow, toggleWatchPlug } from './actions.ts';
-export { createShow, cycleOtherPick, rerollBand, setSong, setVenue, skipSetup, startGig, startTutorial } from './setup.ts';
+export { createShow, cycleOtherPick, rerollBand, resetStage, setSong, setVenue, skipSetup, startGig, startTutorial } from './setup.ts';
 
 function computeLightPools(t: number, big: boolean, sec: string, venue: VenueSpec): LightPool[] {
   const sp = (big ? 1.5 : sec === 'Break' ? 0.4 : 0.8) * venue.poolSpeed;
@@ -125,6 +125,8 @@ export function stepShow(state: ShowState, input: SimInput, dt: number): SimEven
       else r.x = 2.0 * (r.x < 0 ? -1 : 1);
     }
     for (const k of PLAYERS) { if (state.gear[k].has && state.mode !== 'setup') pushOut(r, state.band[k].x, state.band[k].z, 0.42); }
+    r.x = clamp(r.x, BOUNDS.minX, BOUNDS.maxX);
+    r.z = clamp(r.z, BOUNDS.minZ, BOUNDS.maxZ);
 
     state.stillTimer = mag > 0.12 ? 0 : state.stillTimer + dt;
     const wasCased = r.cased;
@@ -333,7 +335,7 @@ export function stepShow(state: ShowState, input: SimInput, dt: number): SimEven
       if (state.lookActiveT > 0 && !behindAmp) exposure += 32 * venue.seenRate * (r.crouch ? 0.7 : 1);
     }
     state.seen = clamp(state.seen + (exposure > 0 ? exposure : onStage ? (hidden ? -16 : -8) : -24) * dt, 0, 100);
-    if (state.seen >= 100) {
+    if (state.seen >= 100 && state.endingT === 0) {
       state.thrownCount++;
       state.throwT = 3.2;
       state.seen = 0;
@@ -348,7 +350,7 @@ export function stepShow(state: ShowState, input: SimInput, dt: number): SimEven
       events.push({ type: 'sfx', name: 'boo' }, { type: 'bump', strong: 1, weak: 1, ms: 650 }, { type: 'caption', text: `${state.cast.vocals.short}: \u201cWho is that? Get that fan off my stage!\u201d`, secs: 3.8 });
     }
 
-    if (state.ego <= 0 && !state.stormedOff) {
+    if (state.ego <= 0 && !state.stormedOff && state.endingT === 0) {
       state.stormedOff = true;
       state.endingT = 4.6;
       events.push({ type: 'caption', text: fill('{R} has left the building. {He} {is} outside. It is raining.', state.cast), secs: 5.5 }, { type: 'bump', strong: 1, weak: 1, ms: 750 });

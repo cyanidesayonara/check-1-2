@@ -1,12 +1,18 @@
 // Shared BFS roadie bot for deterministic ear-accuracy and venue simulation tests.
 
 import { createRng, PLAYERS, type PlayerKind } from '../src/sim/roster.ts';
+import { applyPreShowLoads } from '../src/sim/prep.ts';
 import { createShow, STAGE_EDGE_X, startGig, stepShow, trackHealth, type ShowState, type VenueId } from '../src/sim/show.ts';
 
-export function playSeededShow(seed: number, accuracy: number, listenSeconds: number, venue: VenueId = 'cellar'): ShowState {
+export function playSeededShow(seed: number, accuracy: number, listenSeconds: number, venue: VenueId = 'cellar', overload = false): ShowState {
   const s = createShow(seed, undefined, venue);
   const rng = createRng(seed ^ 0x9e3779b9);
   startGig(s, 'show', { skipSetup: true });
+  if (overload) {
+    // Went straight to the doors without looking at the strips.
+    applyPreShowLoads(s);
+    s.strips[0]!.retripT = 6;
+  }
   let faultSeenCount = 0;
   let waitT = 0;
   let guess: PlayerKind | null = null;
@@ -88,6 +94,8 @@ export function playSeededShow(seed: number, accuracy: number, listenSeconds: nu
       const unplugged = PLAYERS.find((k) => s.gear[k].has && s.gear[k].strip === null);
       const diagnosed = PLAYERS.find((k) => s.gear[k].has && s.gear[k].diagnosed && trackHealth(s, k) !== null);
       const ill = PLAYERS.find((k) => trackHealth(s, k) !== null);
+      const dead = s.strips.findIndex((x) => x.tripped);
+      const heavy = s.strips.findIndex((x) => x.load > 6);
 
       if (s.pastFaults.length !== faultSeenCount) {
         faultSeenCount = s.pastFaults.length;
@@ -101,8 +109,14 @@ export function playSeededShow(seed: number, accuracy: number, listenSeconds: nu
       } else if (s.roadie.carryingPlug) {
         const carryKind = s.roadie.carryingPlug;
         const stripIdx = (s.strips[0]?.load ?? 0) + (carryKind === 'guitar' || carryKind === 'bass' ? 3 : carryKind === 'drums' ? 2 : 1) <= 6 ? 0 : 1;
-        if (s.prompt?.id.startsWith('plug:')) useDown = frame % 6 < 2;
+        if (s.prompt?.id === `plug:${carryKind}:${stripIdx}`) useDown = frame % 6 < 2;
         else steer(s.strips[stripIdx]!.x, s.strips[stripIdx]!.z + 0.3);
+      } else if (dead >= 0) {
+        if (s.prompt?.id === `reset:${dead}`) useDown = true;
+        else steer(s.strips[dead]!.x, s.strips[dead]!.z + 0.3);
+      } else if (heavy >= 0) {
+        if (s.prompt?.id.startsWith('unplug:')) useDown = frame % 6 < 2;
+        else steer(s.strips[heavy]!.x, s.strips[heavy]!.z + 0.3);
       } else if (unplugged) {
         if (s.prompt?.id === `cable:${unplugged}`) useDown = frame % 6 < 2;
         else steer(s.gear[unplugged].px, s.gear[unplugged].pz);

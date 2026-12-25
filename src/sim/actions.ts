@@ -3,7 +3,7 @@
 import { buildReview, CREDIT, FIX_LABEL, FOUND_LABEL, restSeconds } from './ears.ts';
 import { fill, GEAR, KINDS, PLAYERS, STRIP_CAPACITY, type GearKind, type PlayerKind } from './roster.ts';
 import {
-  BREAKER_HOLD_S, CHECK_HOLD_S, clamp, DROOP_HOLD_S, gearHealth, recomputeLoads, REPAIR_EGO,
+  BREAKER_HOLD_S, CHECK_HOLD_S, clamp, DROOP_HOLD_S, gearHealth, plugToMove, recomputeLoads, REPAIR_EGO,
   THUMP_HITS, WIGGLE_TAPS, WRONG_CHECK_EGO, type ShowState, type SimEvent,
 } from './types.ts';
 import { VENUES } from './venues.ts';
@@ -119,8 +119,7 @@ export function currentAction(state: ShowState, events: SimEvent[]): ActionSpec 
         },
       });
     } else if (s.load > STRIP_CAPACITY) {
-      const attached = KINDS.filter((k) => state.gear[k].strip === idx);
-      const pick = attached.sort((a, b) => GEAR[a].weight - GEAR[b].weight)[0];
+      const pick = plugToMove(state, idx);
       if (pick) {
         offer(d + 0.2, {
           id: `unplug:${pick}`,
@@ -132,8 +131,8 @@ export function currentAction(state: ShowState, events: SimEvent[]): ActionSpec 
             g.strip = null;
             g.plug = 'hand';
             r.carryingPlug = pick;
-            s.retripT = 0;
             recomputeLoads(state);
+            if (s.load <= STRIP_CAPACITY) s.retripT = 0;
             events.push({ type: 'sfx', name: 'pop' });
           },
         });
@@ -141,7 +140,7 @@ export function currentAction(state: ShowState, events: SimEvent[]): ActionSpec 
     }
   });
 
-  for (const k of PLAYERS) {
+  for (const k of KINDS) {
     const g = state.gear[k];
     if (!g.has) continue;
     const d = Math.hypot(r.x - g.x, r.z - g.z);
@@ -162,7 +161,7 @@ export function currentAction(state: ShowState, events: SimEvent[]): ActionSpec 
       }
       continue;
     }
-    if (state.mode !== 'show' || d >= 1.48) continue;
+    if (k === 'wind' || state.mode !== 'show' || d >= 1.48) continue;
 
     const ill = gearHealth(state, k);
     const known = Boolean(ill && (g.diagnosed || state.settings.desk));
