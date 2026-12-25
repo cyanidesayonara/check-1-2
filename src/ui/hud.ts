@@ -46,6 +46,8 @@ export class ClubHud {
   private device: InputDevice = 'keys';
   private captionT = 0;
   private captionLocked = false;
+  private promptKey = '';
+  private promptBox = { half: 0, height: 0, panelRight: 0, panelBottom: 0 };
   private deskCells: Partial<Record<GearKind, HTMLElement>> = {};
   private lastReportRef: ShowState['report'] = null;
 
@@ -350,9 +352,15 @@ export class ClubHud {
     const pos = projector.project(state.roadie.x, 2.22, state.roadie.z);
     const y = clamp(pos.y, 104, window.innerHeight - 135);
     // Never over the panel in the corner: at soundcheck that is a button.
-    const half = promptEl.offsetWidth / 2;
-    const panel = el(state.mode === 'setup' ? 'setupBar' : 'left').getBoundingClientRect();
-    const minX = y - promptEl.offsetHeight < panel.bottom ? panel.right + 8 + half : half + 8;
+    // Measuring makes the browser lay the page out again, so only when something could have changed size.
+    const key = `${promptEl.textContent}|${state.mode}|${window.innerWidth}x${window.innerHeight}|${this.device}`;
+    if (key !== this.promptKey) {
+      this.promptKey = key;
+      const panel = el(state.mode === 'setup' ? 'setupBar' : 'left').getBoundingClientRect();
+      this.promptBox = { half: promptEl.offsetWidth / 2, height: promptEl.offsetHeight, panelRight: panel.right, panelBottom: panel.bottom };
+    }
+    const { half, height, panelRight, panelBottom } = this.promptBox;
+    const minX = y - height < panelBottom ? panelRight + 8 + half : half + 8;
     promptEl.style.left = `${Math.max(minX, Math.min(pos.x, window.innerWidth - half - 8))}px`;
     promptEl.style.top = `${y}px`;
   }

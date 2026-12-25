@@ -35,6 +35,9 @@ function sharedMaterial(m: THREE.MeshStandardMaterial): { key: string; mat: THRE
   return { key, mat };
 }
 
+/** Smaller than this, in meters, a part's own shadow is lost in the one it sits on, and still costs a draw call. */
+const MIN_CASTER = 0.11;
+
 function flatten(mesh: THREE.Mesh, toRoot: THREE.Matrix4, color: THREE.Color): THREE.BufferGeometry {
   const src = mesh.geometry;
   const geo = new THREE.BufferGeometry();
@@ -80,7 +83,8 @@ export function bake<T extends THREE.Object3D>(root: T): T {
   }
   for (const { mat, geos, cast, receive } of groups.values()) {
     const mesh = new THREE.Mesh(mergeGeometries(geos), mat);
-    mesh.castShadow = cast;
+    mesh.geometry.computeBoundingSphere();
+    mesh.castShadow = cast && mesh.geometry.boundingSphere!.radius >= MIN_CASTER;
     mesh.receiveShadow = receive;
     root.add(mesh);
     for (const g of geos) g.dispose();

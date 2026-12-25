@@ -93,7 +93,7 @@ export function stepTutorial(state: ShowState, dt: number, events: SimEvent[]): 
     state.tutorialHoldT = 0;
     state.lookActiveT = 8.0;
     events.push(
-      { type: 'toast', text: `${state.cast.vocals.short} is turning round!`, bad: true, at: [state.band.vocals.x, state.band.vocals.z] },
+      { type: 'toast', text: `${state.cast.vocals.short} is turning around!`, bad: true, at: [state.band.vocals.x, state.band.vocals.z] },
       { type: 'bump', strong: 0.4, weak: 0.6, ms: 200 },
     );
     return;

@@ -330,7 +330,7 @@ function stepFrame(dt: number): void {
     const encore = state.tutorial && state.songTime >= state.song.len - 0.3;
     if (encore) state.songTime = 0;
     // The browser held the sound back for a while and the show went on without it.
-    const behind = state.mode === 'show' && heard !== null && state.songTime - heard > RESYNC_S;
+    const behind = state.mode === 'show' && state.endingT === 0 && heard !== null && state.songTime - heard > RESYNC_S;
     if (encore || behind) mixer.startSong(state.song.present, (k) => trackHealth(state, k), state.songTime);
     silentS = !manualClock && state.mode !== 'title' && state.mode !== 'review' && mixer.blocked ? silentS + dt : 0;
     if (silentS > SILENCE_NOTE_S) hud.showCaption('No sound yet. Press any key or tap the picture.', 0.5);

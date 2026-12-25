@@ -316,7 +316,7 @@ export function stepShow(state: ShowState, input: SimInput, dt: number): SimEven
     state.lookT -= dt * (deadNow > 0 ? 1.5 : 1);
     if (state.lookActiveT <= 0 && state.lookT <= SINGER_WARN_S && !state.warnedLook) {
       state.warnedLook = true;
-      events.push({ type: 'toast', text: `${state.cast.vocals.short} is turning round`, bad: true, at: [state.band.vocals.x, state.band.vocals.z] }, { type: 'bump', strong: 0, weak: 0.6, ms: 200 });
+      events.push({ type: 'toast', text: `${state.cast.vocals.short} is turning around`, bad: true, at: [state.band.vocals.x, state.band.vocals.z] }, { type: 'bump', strong: 0, weak: 0.6, ms: 200 });
     }
     if (state.lookT <= 0 && state.lookActiveT <= 0) {
       state.lookActiveT = SINGER_LOOK_S;
