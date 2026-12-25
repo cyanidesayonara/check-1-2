@@ -277,6 +277,25 @@ def check_boos(g):
       return [shouts > 20, over / shouts < 0.05];
     }""")
     g.expect('shouts are heard and do not cover each other', over, [True, True])
+    for width, height in ((800, 450), (667, 375), (360, 640)):
+        g.page.set_viewport_size({'width': width, 'height': height})
+        g.show()
+        clear = g.js("""() => {
+          const s = clubDebug.state, use = clubDebug.input.down;
+          Object.assign(s.roadie, { x: -3.2, z: 0.5 });
+          s.dueFaultT = s.lookT = 1e9;
+          clubDebug.step(1 / 60);
+          use.use = true;
+          const poll = clubDebug.input.poll;
+          clubDebug.input.poll = () => {};
+          for (let i = 0; i < 200 && !s.wrongTotal; i++) clubDebug.step(1 / 60);
+          clubDebug.input.poll = poll;
+          use.use = false;
+          clubDebug.step(1 / 60);
+          const t = document.querySelector('#floats .toast'), p = document.getElementById('prompt').getBoundingClientRect();
+          return Boolean(t) && p.width > 0 && t.offsetTop - t.offsetHeight >= p.bottom - 1;
+        }""")
+        g.expect(f'the answer to a check is not behind the question at {width}x{height}', clear, True)
 
 
 def check_offline(g):

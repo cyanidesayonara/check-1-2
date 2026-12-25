@@ -4,6 +4,7 @@
 import { FIX_LABEL, FOUND_LABEL } from '../sim/ears.ts';
 import { GEAR, KINDS, PLAYERS, type GearKind, type PlayerKind } from '../sim/roster.ts';
 import { onStageTonight, STAGE_EDGE_X, trackHealth, tutorialBanner, type ShowState, type TourProgress, type VenueId } from '../sim/show.ts';
+import { showToast, type ToastLook } from './toast.ts';
 import { renderReport } from './review.ts';
 import { renderTourBanner, renderTourStrip } from './tour.ts';
 
@@ -217,27 +218,9 @@ export class ClubHud {
     el('floats').replaceChildren();
   }
 
-  spawnToast(text: string, projector: ScreenProjector, state: ShowState, opts: { bad?: boolean; boo?: boolean; at?: readonly [number, number] } = {}): void {
-    const floats = el('floats');
-    for (const old of [...floats.children]) if (old.textContent === text) old.remove();
-    const chip = document.createElement('div');
-    chip.className = `toast${opts.bad ? ' bad' : ''}${opts.boo ? ' boo' : ''}`;
-    chip.textContent = text;
-    const wx = opts.at ? opts.at[0] : state.roadie.x;
-    const wy = opts.boo ? 0.8 : 2.15;
-    const wz = opts.at ? opts.at[1] : state.roadie.z;
-    const pos = projector.project(wx, wy, wz);
-    floats.append(chip);
-    const half = chip.offsetWidth / 2 + 8;
-    const left = clamp(pos.x, half, Math.max(half, window.innerWidth - half));
-    let top = clamp(pos.y, 76, window.innerHeight - 120);
-    // Newest first: each one still showing where this would go moves it up a line.
-    for (const o of ([...floats.children] as HTMLElement[]).reverse()) {
-      if (o !== chip && Math.abs(o.offsetLeft - left) < half + o.offsetWidth / 2 && Math.abs(o.offsetTop - top) < chip.offsetHeight) top = o.offsetTop - chip.offsetHeight;
-    }
-    chip.style.left = `${left}px`;
-    chip.style.top = `${top}px`;
-    window.setTimeout(() => chip.remove(), 1650);
+  spawnToast(text: string, projector: ScreenProjector, state: ShowState, opts: ToastLook & { at?: readonly [number, number] } = {}): void {
+    const [x, z] = opts.at ?? [state.roadie.x, state.roadie.z];
+    showToast(el('floats'), el('prompt'), text, projector.project(x, opts.boo ? 0.8 : 2.15, z), opts);
   }
 
   update(state: ShowState, dt: number, projector: ScreenProjector): void {
