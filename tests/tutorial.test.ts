@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PLAYERS } from '../src/sim/roster.ts';
 import {
-  createShow, startGig, startTutorial, stepShow, trackHealth, tutorialBanner,
+  createShow, startGig, startTutorial, stepShow, trackHealth, tutorialBanner, tutorialOver,
   type SimInput,
 } from '../src/sim/show.ts';
 
@@ -85,5 +85,18 @@ describe('first-gig fairness and guided tutorial', () => {
     expect(s.tutorialStep).toBe(4);
     expect(s.ego).toBeGreaterThanOrEqual(55);
     expect(tutorialBanner(s, 'E', 'Shift')).toContain('Tutorial complete');
+  });
+});
+
+describe('after the last lesson', () => {
+  it('leaves time for the applause and then says the tutorial is over', () => {
+    const s = createShow(703);
+    startTutorial(s);
+    s.tutorialStep = 3;
+    for (let i = 0; i < 90; i++) stepShow(s, { ...IDLE, crouchDown: true }, 1 / 60);
+    expect(s.tutorialStep).toBe(4);
+    expect(tutorialOver(s)).toBe(false);
+    for (let i = 0; i < 60 * 7; i++) stepShow(s, IDLE, 1 / 60);
+    expect(tutorialOver(s)).toBe(true);
   });
 });

@@ -18,6 +18,13 @@ const KEY_MAP: Record<ActionName, readonly string[]> = {
   skip: ['KeyQ'],
 };
 
+/** Keys a browser uses to press the button that has the focus. */
+const PRESSES_BUTTON = new Set(['Enter', 'NumpadEnter', 'Space']);
+
+/** How far the stick or D-pad has to go to count as a push in a menu, and how far back before the next. */
+const MENU_PUSH = 0.6;
+const MENU_RELEASE = 0.35;
+
 /** Analog stick deadzone before movement registers. */
 const STICK_DEADZONE = 0.2;
 /** Minimum interval between gamepad rumble packets, in milliseconds. */
@@ -36,8 +43,14 @@ export class ControllerInput {
   /** Gets every keydown first. A key it claims never becomes a game action. */
   claimKey?: (e: KeyboardEvent) => boolean;
 
+  private padX = 0;
+  private padY = 0;
+  private menuHeld = false;
   private keys = new Set<string>();
+  /** Pressed since the last poll. A tap shorter than a frame still counts. */
+  private tapped = new Set<string>();
   private keyEdges = new Set<string>();
+  private touchTaps = new Set<ActionName>();
   private touchButtons: Partial<Record<ActionName, boolean>> = {};
   private touchStick: { id: number; ox: number; oy: number; x: number; y: number } | null = null;
   private kick = { strong: 0, weak: 0, until: 0 };
@@ -48,15 +61,20 @@ export class ControllerInput {
     window.addEventListener('keydown', (e) => {
       if (this.claimKey?.(e)) return;
       const tag = document.activeElement?.tagName;
-      if (/^(Space|Arrow)/.test(e.code) && tag !== 'BUTTON' && tag !== 'INPUT') e.preventDefault();
+      const onButton = tag === 'BUTTON' || tag === 'INPUT';
+      if (/^(Space|Arrow)/.test(e.code) && !onButton) e.preventDefault();
       if (e.repeat) return;
       this.setDevice('keys');
+      // The browser presses the button. If the game heard the same key it would start a show and pause it at once.
+      if (onButton && PRESSES_BUTTON.has(e.code)) return;
       this.keys.add(e.code);
+      this.tapped.add(e.code);
       this.keyEdges.add(e.code);
     });
     window.addEventListener('keyup', (e) => { this.keys.delete(e.code); });
     window.addEventListener('blur', () => {
       this.keys.clear();
+      this.tapped.clear();
       this.keyEdges.clear();
       this.touchButtons = {};
       this.touchStick = null;
@@ -96,6 +114,7 @@ export class ControllerInput {
     });
     zone.addEventListener('pointerup', endStick);
     zone.addEventListener('pointercancel', endStick);
+    zone.addEventListener('lostpointercapture', endStick);
 
     for (const btn of buttons) {
       const act = btn.dataset.act as ActionName | undefined;
@@ -105,10 +124,12 @@ export class ControllerInput {
         this.setDevice('touch');
         btn.setPointerCapture(e.pointerId);
         this.touchButtons[act] = true;
+        this.touchTaps.add(act);
       });
       const release = () => { this.touchButtons[act] = false; };
       btn.addEventListener('pointerup', release);
       btn.addEventListener('pointercancel', release);
+      btn.addEventListener('lostpointercapture', release);
     }
   }
 
@@ -121,6 +142,8 @@ export class ControllerInput {
       this.blocked = true;
     }
     this.pad = gp;
+    this.padX = 0;
+    this.padY = 0;
 
     let x = 0;
     let y = 0;
@@ -142,6 +165,8 @@ export class ControllerInput {
         x = (btn(15) ? 1 : 0) - (btn(14) ? 1 : 0);
         y = (btn(12) ? 1 : 0) - (btn(13) ? 1 : 0);
       }
+      this.padX = x;
+      this.padY = y;
       for (const act of actions) {
         if (PAD_MAP[act].some(btn)) {
           now[act] = true;
@@ -158,16 +183,16 @@ export class ControllerInput {
       x = kx / m;
       y = ky / m;
     }
-    const onButton = document.activeElement?.tagName === 'BUTTON';
     for (const act of actions) {
-      const suppressUiKey = onButton && (act === 'use' || act === 'start') && !has('KeyE', 'KeyP', 'Escape');
-      if (!suppressUiKey && KEY_MAP[act].some((c) => this.keys.has(c))) now[act] = true;
+      if (has(...KEY_MAP[act]) || KEY_MAP[act].some((c) => this.tapped.has(c))) now[act] = true;
     }
+    this.tapped.clear();
 
     if (this.touchStick) { x = this.touchStick.x; y = this.touchStick.y; }
     for (const act of actions) {
-      if (this.touchButtons[act]) now[act] = true;
+      if (this.touchButtons[act] || this.touchTaps.has(act)) now[act] = true;
     }
+    this.touchTaps.clear();
 
     this.x = x;
     this.y = y;
@@ -183,6 +208,15 @@ export class ControllerInput {
     return val;
   }
 
+  /** One push of the stick or D-pad, for menus. Screen directions: down is positive. */
+  takeMenuPush(): readonly [number, number] | null {
+    const m = Math.max(Math.abs(this.padX), Math.abs(this.padY));
+    if (m < MENU_RELEASE) this.menuHeld = false;
+    if (this.menuHeld || m < MENU_PUSH) return null;
+    this.menuHeld = true;
+    return Math.abs(this.padX) > Math.abs(this.padY) ? [Math.sign(this.padX), 0] : [0, -Math.sign(this.padY)];
+  }
+
   takeKey(code: string): boolean {
     if (!this.keyEdges.has(code)) return false;
     this.keyEdges.delete(code);
@@ -190,6 +224,8 @@ export class ControllerInput {
   }
 
   clear(): void {
+    this.tapped.clear();
+    this.touchTaps.clear();
     this.pressed = { use: false, crouch: false, start: false, skip: false };
     this.keyEdges.clear();
   }

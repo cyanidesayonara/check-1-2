@@ -2,6 +2,7 @@
 
 import * as THREE from 'three';
 import { GEAR, KINDS, STRIPS, type BandIdentity, type GearKind } from '../sim/roster.ts';
+import { CATERING, WING_CASES } from '../sim/types.ts';
 import type { VenueId } from '../sim/venues.ts';
 import { bake } from './bake.ts';
 import { contactShadow } from './body.ts';
@@ -113,7 +114,8 @@ export function buildClubStage(scene: THREE.Scene): BuiltStage {
   scene.add(kit);
 
   const catering = new THREE.Group();
-  catering.position.set(9.0, 0, -3.1);
+  catering.position.set(CATERING.x, 0, CATERING.z);
+  for (const x of [-0.88, 0.88]) for (const z of [-0.33, 0.33]) catering.add(cyl(0.025, 0.025, 0.84, M.metal, x, 0.42, z, 8));
   const sSign = labelMesh('Crew sandwich (1)', 1.3, 0.24);
   sSign.position.set(0, 0.55, 0.42);
   catering.add(box(1.9, 0.06, 0.8, M.wood, 0, 0.85, 0), cyl(0.2, 0.2, 0.03, M.white, -0.25, 0.9, 0.05), box(0.22, 0.09, 0.16, std(0xd9b46c), -0.25, 0.95, 0.05), sSign);
@@ -121,10 +123,10 @@ export function buildClubStage(scene: THREE.Scene): BuiltStage {
   const dockSign = labelMesh('LOADING DOCK', 2.2, 0.34);
   dockSign.position.set(-8.5, 3.0, -4.8);
   scene.add(dockSign, box(2.1, 2.6, 0.06, std(0x504c58, 0.6, { metalness: 0.4 }), -8.5, 1.3, -4.82));
-  for (const [x, z, sc, rot] of [[-9.9, -3.8, 0.8, 0.1], [-9.9, 2.0, 0.7, 0.3], [9.95, 1.3, 0.78, 0.2], [9.9, 0.3, 0.62, -0.1]] as const) {
-    const fc = flightCaseMesh(sc);
+  for (const { x, z, scale, turn } of WING_CASES) {
+    const fc = flightCaseMesh(scale);
     fc.position.set(x, 0, z);
-    fc.rotation.y = rot;
+    fc.rotation.y = turn;
     scene.add(fc);
   }
 

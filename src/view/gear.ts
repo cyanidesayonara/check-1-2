@@ -118,9 +118,10 @@ export class CableRig {
     scene.add(this.mesh, this.plug);
   }
 
-  setEndpoints(a: THREE.Vector3, b: THREE.Vector3, held: boolean): void {
+  setEndpoints(a: THREE.Vector3, b: THREE.Vector3, held: boolean, yaw = 0): void {
     const k = `${a.x.toFixed(2)},${a.y.toFixed(2)},${a.z.toFixed(2)},${b.x.toFixed(2)},${b.y.toFixed(2)},${b.z.toFixed(2)},${held ? 1 : 0}`;
     this.plug.position.copy(b);
+    this.plug.rotation.y = yaw;
     this.mesh.visible = true;
     this.plug.visible = true;
     if (k === this.key) return;
@@ -274,7 +275,7 @@ export function buildGearRig(kind: GearKind): GearRig {
     scarf.position.set(0, 1.0, 0.012);
     stand.add(holder, micBall, band, scarf);
     group.add(stand);
-    ledPos = [0, 0.86, 0.034];
+    ledPos = [0, 1.075, 0.022]; // Above the knot: lower down, the scarf blows over it.
     top = 1.62;
   } else if (kind === 'drums') {
     group.add(box(0.72, 0.42, 0.5, M.tolex, 0, 0.23, 0), box(0.62, 0.02, 0.4, M.metal, 0, 0.45, 0), contactShadow(SOFT_GLOW, 1.2, 0.95, 0.8));

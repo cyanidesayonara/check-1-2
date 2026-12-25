@@ -22,8 +22,8 @@ export interface HudCallbacks {
   onUseShippedSong: () => void;
   onTogglePause: (paused: boolean) => void;
   onQuitToTitle: () => void;
-  onToggleMute: () => boolean;
-  onToggleRumble: () => boolean;
+  onToggleMute: () => void;
+  onToggleRumble: () => void;
   onToggleSetting: (key: 'desk' | 'captions' | 'pointing') => void;
 }
 
@@ -46,6 +46,8 @@ export class ClubHud {
   private device: InputDevice = 'keys';
   private captionT = 0;
   private captionLocked = false;
+  private promptKey = '';
+  private promptBox = { half: 0, height: 0, panelRight: 0, panelBottom: 0 };
   private deskCells: Partial<Record<GearKind, HTMLElement>> = {};
   private lastReportRef: ShowState['report'] = null;
 
@@ -100,14 +102,8 @@ export class ClubHud {
     el<HTMLButtonElement>('againBtn').onclick = () => cb.onStartShow();
     el<HTMLButtonElement>('toTitleBtn').onclick = () => cb.onQuitToTitle();
 
-    el<HTMLButtonElement>('muteBtn').onclick = (ev) => {
-      const muted = cb.onToggleMute();
-      setText(ev.currentTarget as HTMLElement, `Sound: ${muted ? 'off' : 'on'}`);
-    };
-    el<HTMLButtonElement>('rumbleBtn').onclick = (ev) => {
-      const on = cb.onToggleRumble();
-      setText(ev.currentTarget as HTMLElement, `Rumble: ${on ? 'on' : 'off'}`);
-    };
+    el<HTMLButtonElement>('muteBtn').onclick = () => cb.onToggleMute();
+    el<HTMLButtonElement>('rumbleBtn').onclick = () => cb.onToggleRumble();
     for (const btn of document.querySelectorAll<HTMLButtonElement>('[data-setting]')) {
       btn.onclick = () => {
         const key = btn.dataset.setting as 'desk' | 'captions' | 'pointing';
@@ -194,6 +190,11 @@ export class ClubHud {
     }
   }
 
+  syncSoundButtons(muted: boolean, rumble: boolean): void {
+    setText(el('muteBtn'), `Sound: ${muted ? 'off' : 'on'}`);
+    setText(el('rumbleBtn'), `Rumble: ${rumble ? 'on' : 'off'}`);
+  }
+
   setPaused(paused: boolean): void {
     el('pauseSheet').hidden = !paused;
     if (paused) el<HTMLButtonElement>('resumeBtn').focus();
@@ -270,6 +271,7 @@ export class ClubHud {
 
     const showDesk = state.settings.desk && !state.watch;
     el('desk').hidden = !showDesk;
+    document.body.toggleAttribute('data-desk', showDesk);
     if (showDesk) {
       for (const k of KINDS) {
         const cell = this.deskCells[k];
@@ -348,13 +350,24 @@ export class ClubHud {
       : p.text;
     setText(promptEl.children[1] ?? null, label);
     const pos = projector.project(state.roadie.x, 2.22, state.roadie.z);
-    promptEl.style.left = `${clamp(pos.x, 125, window.innerWidth - 125)}px`;
-    promptEl.style.top = `${clamp(pos.y, 92, window.innerHeight - 135)}px`;
+    const y = clamp(pos.y, 104, window.innerHeight - 135);
+    // Never over the panel in the corner: at soundcheck that is a button.
+    // Measuring makes the browser lay the page out again, so only when something could have changed size.
+    const key = `${promptEl.textContent}|${state.mode}|${window.innerWidth}x${window.innerHeight}|${this.device}`;
+    if (key !== this.promptKey) {
+      this.promptKey = key;
+      const panel = el(state.mode === 'setup' ? 'setupBar' : 'left').getBoundingClientRect();
+      this.promptBox = { half: promptEl.offsetWidth / 2, height: promptEl.offsetHeight, panelRight: panel.right, panelBottom: panel.bottom };
+    }
+    const { half, height, panelRight, panelBottom } = this.promptBox;
+    const minX = y - height < panelBottom ? panelRight + 8 + half : half + 8;
+    promptEl.style.left = `${Math.max(minX, Math.min(pos.x, window.innerWidth - half - 8))}px`;
+    promptEl.style.top = `${y}px`;
   }
 
   private updateTip(state: ShowState): void {
     const tipEl = el('tip');
-    if (state.watch || state.tutorial || state.mode !== 'show') {
+    if (state.watch || state.tutorial || state.mode !== 'show' || state.throwT > 0) {
       tipEl.hidden = true;
       return;
     }

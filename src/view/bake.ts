@@ -35,6 +35,9 @@ function sharedMaterial(m: THREE.MeshStandardMaterial): { key: string; mat: THRE
   return { key, mat };
 }
 
+/** Smaller than this, in meters, a part's own shadow is lost in the one it sits on, and still costs a draw call. */
+const MIN_CASTER = 0.11;
+
 function flatten(mesh: THREE.Mesh, toRoot: THREE.Matrix4, color: THREE.Color): THREE.BufferGeometry {
   const src = mesh.geometry;
   const geo = new THREE.BufferGeometry();
@@ -44,7 +47,10 @@ function flatten(mesh: THREE.Mesh, toRoot: THREE.Matrix4, color: THREE.Color): T
   const colors = new Float32Array(count * 3);
   for (let i = 0; i < count; i++) color.toArray(colors, i * 3);
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  geo.setIndex(src.index ? [...src.index.array] : Array.from({ length: count }, (_, i) => i));
+  const index = src.index ? [...src.index.array] : Array.from({ length: count }, (_, i) => i);
+  // A mirrored part turns its triangles inside out, and only an unmerged mesh gets that put right for it.
+  if (toRoot.determinant() < 0) for (let i = 0; i + 2 < index.length; i += 3) [index[i], index[i + 2]] = [index[i + 2]!, index[i]!];
+  geo.setIndex(index);
   return geo.applyMatrix4(toRoot);
 }
 
@@ -77,7 +83,8 @@ export function bake<T extends THREE.Object3D>(root: T): T {
   }
   for (const { mat, geos, cast, receive } of groups.values()) {
     const mesh = new THREE.Mesh(mergeGeometries(geos), mat);
-    mesh.castShadow = cast;
+    mesh.geometry.computeBoundingSphere();
+    mesh.castShadow = cast && mesh.geometry.boundingSphere!.radius >= MIN_CASTER;
     mesh.receiveShadow = receive;
     root.add(mesh);
     for (const g of geos) g.dispose();

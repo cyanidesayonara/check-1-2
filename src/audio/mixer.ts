@@ -212,6 +212,13 @@ export class ClubMixer {
     }
     this.sources = [];
     this.playing = false;
+    // The next line check is heard from the stage, wherever the last show left the roadie.
+    if (this.ctx) this.muffleFilter?.frequency.setTargetAtTime(CLEAR_HZ, this.ctx.currentTime, 0.05);
+  }
+
+  /** The browser is holding the sound back until the player presses something. */
+  get blocked(): boolean {
+    return !this.held && this.ctx?.state !== 'running';
   }
 
   fadeOut(seconds = 1.2): void {
@@ -370,18 +377,16 @@ export class ClubMixer {
     if (this.outGain) this.outGain.gain.value = muted ? 0 : MASTER_GAIN;
   }
 
-  async loadStemmaFiles(files: readonly File[]): Promise<{ song: SongSpec; booked: PlayerKind[]; silent: PlayerKind[] }> {
+  /** Decodes a player's files and changes nothing yet: a show may be running. */
+  readStems(files: readonly File[]): ReturnType<typeof decodeStemmaSelection> {
     this.unlock();
     if (!this.ctx) throw new Error('Audio could not start on this browser.');
-    const res = await decodeStemmaSelection(this.ctx, files);
-    this.customBuffers = res.buffers;
-    this.custom = true;
-    return { song: res.song, booked: res.booked, silent: res.silent };
+    return decodeStemmaSelection(this.ctx, files);
   }
 
-  useShippedSong(): SongSpec {
-    this.custom = false;
-    this.customBuffers = {};
-    return this.shippedSongSpec();
+  /** The player's own tracks from here on, or null for the house song. */
+  useStems(buffers: Partial<Record<PlayerKind, AudioBuffer>> | null): void {
+    this.custom = buffers !== null;
+    this.customBuffers = buffers ?? {};
   }
 }

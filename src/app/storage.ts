@@ -3,6 +3,7 @@
 import { createTourProgress, parseTourProgress, type TourProgress } from '../sim/show.ts';
 
 const TOUR_STORAGE_KEY = 'check-1-2.tour.v1';
+const SETTINGS_KEY = 'check-1-2.settings.v1';
 const INTRO_SEEN_KEY = 'check-1-2.intro.v1';
 
 export function loadTour(): TourProgress {
@@ -17,6 +18,25 @@ export function loadTour(): TourProgress {
 export function saveTour(tour: TourProgress): void {
   try {
     window.localStorage.setItem(TOUR_STORAGE_KEY, JSON.stringify(tour));
+  } catch { /* private mode or storage blocked */ }
+}
+
+export interface SavedSettings { desk?: boolean; captions?: boolean; pointing?: boolean; muted?: boolean; rumble?: boolean }
+
+/** Whoever needs the desk or no rumble should have to say so once. */
+export function loadSettings(): SavedSettings {
+  try {
+    const raw: unknown = JSON.parse(window.localStorage.getItem(SETTINGS_KEY) ?? '{}');
+    if (!raw || typeof raw !== 'object') return {};
+    return Object.fromEntries(Object.entries(raw).filter(([, v]) => typeof v === 'boolean'));
+  } catch {
+    return {};
+  }
+}
+
+export function saveSettings(settings: SavedSettings): void {
+  try {
+    window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
   } catch { /* private mode or storage blocked */ }
 }
 

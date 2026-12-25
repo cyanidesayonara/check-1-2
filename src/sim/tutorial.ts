@@ -10,6 +10,14 @@ const TUTORIAL_GROOVE_S = 3.5;
 /** Seconds crouched still as a flight case to complete the stealth lesson. */
 const TUTORIAL_CASE_HOLD_S = 0.55;
 
+/** Seconds to enjoy finishing before the real show starts by itself. */
+const TUTORIAL_BOW_S = 6;
+
+/** The lessons are done and the applause is over. */
+export function tutorialOver(state: ShowState): boolean {
+  return state.tutorial && state.tutorialStep === 4 && state.tutorialHoldT > TUTORIAL_BOW_S;
+}
+
 export function clearCheckedFine(state: ShowState): void {
   for (const k of PLAYERS) state.gear[k].checkedFine = false;
 }
@@ -85,11 +93,13 @@ export function stepTutorial(state: ShowState, dt: number, events: SimEvent[]): 
     state.tutorialHoldT = 0;
     state.lookActiveT = 8.0;
     events.push(
-      { type: 'toast', text: `${state.cast.vocals.short} is turning round!`, bad: true, at: [state.band.vocals.x, state.band.vocals.z] },
+      { type: 'toast', text: `${state.cast.vocals.short} is turning around!`, bad: true, at: [state.band.vocals.x, state.band.vocals.z] },
       { type: 'bump', strong: 0.4, weak: 0.6, ms: 200 },
     );
     return;
   }
+
+  if (state.tutorialStep === 4) state.tutorialHoldT += dt;
 
   if (state.tutorialStep === 3) {
     state.lookActiveT = Math.max(state.lookActiveT, 1.5);
@@ -97,12 +107,13 @@ export function stepTutorial(state: ShowState, dt: number, events: SimEvent[]): 
       state.tutorialHoldT += dt;
       if (state.tutorialHoldT >= TUTORIAL_CASE_HOLD_S) {
         state.tutorialStep = 4;
+        state.tutorialHoldT = 0;
         state.lookActiveT = 0;
         state.creditT = 2.5;
         events.push(
           { type: 'sfx', name: 'cheer' },
           { type: 'toast', text: 'Invisible! Ready for the real gig!' },
-          { type: 'caption', text: 'Tutorial complete! Click Start real show or wait a moment.', secs: 4.5 },
+          { type: 'caption', text: 'Tutorial complete! The real show starts in a moment.', secs: 4.5 },
         );
       }
     }

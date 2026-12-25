@@ -136,7 +136,9 @@ export async function decodeStemmaSelection(
   const decoded = new Map<Track, AudioBuffer>();
   const dbMap = new Map<Track, Float32Array>();
   for (const [track, file] of chosen.tracks) {
-    const buf = await ctx.decodeAudioData(await file.arrayBuffer());
+    const buf = await file.arrayBuffer().then((bytes) => ctx.decodeAudioData(bytes)).catch(() => {
+      throw new Error(`This browser could not read ${file.name}.`);
+    });
     decoded.set(track, buf);
     dbMap.set(track, stemLevels(monoDownmix(buf), buf.sampleRate));
   }

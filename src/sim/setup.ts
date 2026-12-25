@@ -90,20 +90,17 @@ export function cycleOtherPick(state: ShowState): OtherInstrument | 'random' {
   return next;
 }
 
-export function startGig(state: ShowState, kind: 'show' | 'watch', opts: { skipSetup?: boolean } = {}): SimEvent[] {
-  const events: SimEvent[] = [];
-  if (state.mode === 'review') rerollBand(state);
-  if (state.otherPick === 'random') state.otherActive = rollOtherInstrument(state.rng, state.otherActive);
-  state.watch = kind === 'watch';
+/** Clears every trace of the last show: faults, plugs, boos, tomatoes. The band, song and venue stay. */
+export function resetStage(state: ShowState): void {
   state.tutorial = false;
   state.tutorialStep = 0;
   state.tutorialHoldT = 0;
   state.songTime = 0;
-  state.ego = state.watch ? 85 : INITIAL_EGO;
+  state.ego = INITIAL_EGO;
   state.seen = 0;
   state.stormedOff = false;
   state.endingT = 0;
-  state.lookT = state.watch ? 1e9 : 11;
+  state.lookT = 11;
   state.lookActiveT = 0;
   state.warnedLook = false;
   state.creditT = 0;
@@ -114,7 +111,7 @@ export function startGig(state: ShowState, kind: 'show' | 'watch', opts: { skipS
   state.badT = 0;
   state.hinted = false;
   state.deepHinted = false;
-  state.dueFaultT = state.watch ? 1e9 : FIRST_FAULT_S;
+  state.dueFaultT = FIRST_FAULT_S;
   state.pastFaults = [];
   state.deadSeconds = { vocals: 0, drums: 0, bass: 0, guitar: 0, piano: 0, other: 0 };
   state.deadStreakT = 0;
@@ -131,14 +128,19 @@ export function startGig(state: ShowState, kind: 'show' | 'watch', opts: { skipS
   state.splatT = 0;
   state.tomatoes = [];
   state.report = null;
+  state.prompt = null;
+  state.blackout = false;
+  state.inPool = false;
+  state.shake = 0;
+  state.booLevel = 0;
+  state.cheerLevel = 0;
+  state.booCooldown = 0;
+  state.lobCooldown = 0;
+  state.roadie.carryingPlug = null;
   state.holdKey = '';
   state.holdProgress = 0;
   state.watchPick = null;
   state.watchPickT = 0;
-  state.tapeLeft = TAPE_ROLL[state.venue];
-  state.setupT = SETUP_DURATION_S;
-  state.smallTalkT = 1.6;
-  state.smallTalkIdx = 0;
 
   for (const s of state.strips) { s.tripped = false; s.retripT = 0; }
   for (const k of KINDS) {
@@ -158,9 +160,24 @@ export function startGig(state: ShowState, kind: 'show' | 'watch', opts: { skipS
     g.checkedFine = false;
   }
   recomputeLoads(state);
+}
+
+export function startGig(state: ShowState, kind: 'show' | 'watch', opts: { skipSetup?: boolean } = {}): SimEvent[] {
+  const events: SimEvent[] = [];
+  if (state.mode === 'review') rerollBand(state);
+  if (state.otherPick === 'random') state.otherActive = rollOtherInstrument(state.rng, state.otherActive);
+  state.watch = kind === 'watch';
+  resetStage(state);
+  state.tapeLeft = TAPE_ROLL[state.venue];
+  state.setupT = SETUP_DURATION_S;
+  state.smallTalkT = 1.6;
+  state.smallTalkIdx = 0;
 
   if (state.watch) {
     state.mode = 'show';
+    state.ego = 85;
+    state.lookT = 1e9;
+    state.dueFaultT = 1e9;
     state.roadie.x = -30;
     state.roadie.carryingPlug = null;
     for (const k of PLAYERS) {
@@ -186,7 +203,7 @@ export function startGig(state: ShowState, kind: 'show' | 'watch', opts: { skipS
     return beginWalkOn(state);
   }
   applyPreShowLoads(state);
-  events.push({ type: 'caption', text: 'Soundcheck! Tape cables down and check strip loads before doors open.', secs: 4.0 });
+  events.push({ type: 'caption', text: 'Soundcheck! Tape the cables, balance the strips.', secs: 4.0 });
   return events;
 }
 
