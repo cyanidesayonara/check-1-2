@@ -24,6 +24,7 @@ export class IntroController {
   private readonly deps: IntroControllerDeps;
   private subtitle = '';
   private pending = false;
+  private silent = false;
   /** The last key the intro took. Its auto-repeats belong to the intro until it is pressed anew. */
   private heldKey = '';
   private readonly hooks: IntroHooks;
@@ -73,6 +74,12 @@ export class IntroController {
     }
   }
 
+  /** No sound, no mic check. The title says what went wrong, so it must not stay behind the curtain. */
+  onAudioFailed(): void {
+    this.silent = true;
+    this.skip();
+  }
+
   tapOrSkip(): void {
     if (!this.deps.isTitle()) return;
     this.deps.unlockAudio();
@@ -92,7 +99,7 @@ export class IntroController {
   }
 
   replay(): void {
-    if (!this.deps.isTitle()) return;
+    if (!this.deps.isTitle() || this.silent) return;
     this.deps.unlockAudio();
     markIntroSeen();
     this.subtitle = '';

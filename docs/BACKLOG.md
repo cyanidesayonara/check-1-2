@@ -15,5 +15,5 @@ Difficulty, from play: on 2026-12-24 Santtu got through the first song and said 
 7. **Graphics, models, menus and HUD.** Live since 2026-12-24, after Santtu called them really rough: people with shoulders, hands and faces, drawn guitars and kit, a proper crowd, planks and brick with relief, calmer light, our own fonts, and menus made of tape, flyers and tickets. Santtu, 2026-12-25: "looks promising so far". Not measured: a real phone's frame rate.
 8. **A round of bug hunting.** Live since 2026-12-25. `tests/longrun.test.ts` plays random shows and `tools/verify_play.py` plays the built page with keys, a controller and thumbs. Two changes a player feels wait for Santtu: overloaded strips on the Ballroom and Mudfest now really trip (good ears still get their stars, by the scripted player), and the camera follows the roadie into the wings.
 9. **Own songs that play like shows.** On `claude/elegant-dirac-f9mbql`: a song with fewer than six tracks never had a fault, because a musician who was not booked counted as broken. Fixed and tested for every mix of tracks. The singer now also turns up for a song without singing, which is a look for Santtu to judge. Long songs are trimmed and, over 260 MB, played from one channel for each track. Only one instrument for OTHER is loaded at a time.
-9. **The songs we ship**, with their papers in `docs/ASSETS.md`.
-10. **The name**, with the EU register checked.
+10. **The songs we ship**, with their papers in `docs/ASSETS.md`.
+11. **The name**, with the EU register checked.

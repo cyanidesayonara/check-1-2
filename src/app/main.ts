@@ -233,7 +233,10 @@ mixer.preload(state.otherActive).then(
     introCtrl.onAudioReady();
     if (pendingLaunch) launch(pendingLaunch);
   },
-  () => hud.setLoading(false, 0, true),
+  () => {
+    hud.setLoading(false, 0, true);
+    introCtrl.onAudioFailed();
+  },
 );
 
 const { muted = false, rumble = true, ...shown } = loadSettings();

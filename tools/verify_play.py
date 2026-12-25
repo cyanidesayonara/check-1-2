@@ -279,6 +279,17 @@ def check_boos(g):
     g.expect('shouts are heard and do not cover each other', over, [True, True])
 
 
+def check_offline(g):
+    """The sound never arrives. The player is told, and is not left tapping a microphone that never wakes."""
+    g.page.route('**/*.mp3', lambda route: route.abort())
+    g.page.goto(g.page.url.split('#')[0])
+    g.page.keyboard.press('Space')
+    g.page.wait_for_function("document.getElementById('startBtn').textContent.includes('Reload')", timeout=30000)
+    g.page.click('#replayIntroBtn', timeout=5000)
+    with g.page.expect_navigation(timeout=5000):
+        g.page.click('#startBtn', timeout=5000)
+
+
 # Anything a thumb or an eye needs that has something else on top of it.
 OVERLAPS = """() => {
   const ids = ['left', 'setupBar', 'openDoorsBtn', 'caption', 'pauseBtn', 'prompt', 'tip', 'tutorialBar', 'desk', 'knobBase'];
@@ -338,7 +349,7 @@ def main():
     try:
         with sync_playwright() as p:
             browser = p.chromium.launch(**options)
-            checks = {f.__name__[6:]: f for f in (check_keys, check_stage, check_tutorial, check_pad, check_own_song, check_other, check_settings, check_menus, check_boos, check_phone)}
+            checks = {f.__name__[6:]: f for f in (check_keys, check_stage, check_tutorial, check_pad, check_own_song, check_other, check_settings, check_menus, check_boos, check_offline, check_phone)}
             for name in sys.argv[1:] or checks:
                 thumbs = {'viewport': {'width': 667, 'height': 375}, 'has_touch': True, 'is_mobile': True}
                 page = browser.new_context(**(thumbs if name == 'phone' else {'viewport': {'width': 800, 'height': 450}})).new_page()
