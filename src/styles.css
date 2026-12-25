@@ -79,7 +79,7 @@ button.main { background: var(--deep); color: #ffffff; box-shadow: inset 0 -3px 
 button.main:hover { background: var(--deep-hover); }
 button.quiet { background: transparent; color: var(--tape); box-shadow: inset 0 0 0 1.5px rgb(242 236 220 / 0.34); font-weight: 550; }
 button.quiet:hover, button.quiet[aria-expanded="true"] { background: rgb(242 236 220 / 0.14); }
-button:focus-visible { outline: 3px solid #ffffff; outline-offset: 2px; }
+button:focus-visible, [data-device="pad"] button:focus { outline: 3px solid #ffffff; outline-offset: 2px; }
 
 kbd {
   display: inline-block;
@@ -182,7 +182,7 @@ kbd {
 }
 .venueBtn::after { content: ""; position: absolute; right: 13px; top: 6px; bottom: 6px; border-right: 2px dotted currentColor; opacity: 0.4; }
 .venueBtn:hover { background: #4b4451; }
-.venueBtn:focus-visible { outline-offset: -4px; outline-color: currentColor; }
+.venueBtn:focus-visible, [data-device="pad"] .venueBtn:focus { outline-offset: -4px; outline-color: currentColor; }
 .venueBtn b { font: 700 15px/1.1 var(--body); }
 .venueBtn small { font: 600 12px/1.1 var(--body); color: var(--amber); white-space: nowrap; }
 .venueBtn.active { background: var(--tape); color: var(--ink); }
@@ -429,7 +429,7 @@ kbd {
 .knobs button:first-child { border-top: 1px solid #c4b99f; }
 .knobs button:hover { background: #e2d8c0; }
 #pauseSheet #quitBtn, #reviewSheet .go button:not(.main) { background: #d6ceba; }
-#pauseSheet button:focus-visible { outline-color: var(--ink); }
+#pauseSheet button:focus-visible, [data-device="pad"] #pauseSheet button:focus { outline-color: var(--ink); }
 
 /* ---------- The morning after ---------- */
 #reviewSheet article { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 22px; width: min(900px, 100%); color: var(--ink); align-items: start; }

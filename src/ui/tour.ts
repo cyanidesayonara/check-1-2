@@ -13,6 +13,7 @@ export function renderTourStrip(
   onSelect: (id: VenueId) => void,
   lockedHint?: VenueId | null,
 ): void {
+  const focused = container.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.venue : undefined;
   container.replaceChildren(
     ...VENUE_ORDER.map((id, idx) => {
       const spec = VENUES[id];
@@ -31,6 +32,9 @@ export function renderTourStrip(
       return btn;
     }),
   );
+
+  // The buttons are new, so whoever is choosing with keys or a controller gets their place back.
+  if (focused) container.querySelector<HTMLButtonElement>(`[data-venue="${focused}"]`)?.focus();
 
   if (lockedHint) {
     noteEl.textContent = VENUES[lockedHint].unlockHint;

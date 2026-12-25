@@ -22,8 +22,8 @@ export interface HudCallbacks {
   onUseShippedSong: () => void;
   onTogglePause: (paused: boolean) => void;
   onQuitToTitle: () => void;
-  onToggleMute: () => boolean;
-  onToggleRumble: () => boolean;
+  onToggleMute: () => void;
+  onToggleRumble: () => void;
   onToggleSetting: (key: 'desk' | 'captions' | 'pointing') => void;
 }
 
@@ -100,14 +100,8 @@ export class ClubHud {
     el<HTMLButtonElement>('againBtn').onclick = () => cb.onStartShow();
     el<HTMLButtonElement>('toTitleBtn').onclick = () => cb.onQuitToTitle();
 
-    el<HTMLButtonElement>('muteBtn').onclick = (ev) => {
-      const muted = cb.onToggleMute();
-      setText(ev.currentTarget as HTMLElement, `Sound: ${muted ? 'off' : 'on'}`);
-    };
-    el<HTMLButtonElement>('rumbleBtn').onclick = (ev) => {
-      const on = cb.onToggleRumble();
-      setText(ev.currentTarget as HTMLElement, `Rumble: ${on ? 'on' : 'off'}`);
-    };
+    el<HTMLButtonElement>('muteBtn').onclick = () => cb.onToggleMute();
+    el<HTMLButtonElement>('rumbleBtn').onclick = () => cb.onToggleRumble();
     for (const btn of document.querySelectorAll<HTMLButtonElement>('[data-setting]')) {
       btn.onclick = () => {
         const key = btn.dataset.setting as 'desk' | 'captions' | 'pointing';
@@ -192,6 +186,11 @@ export class ClubHud {
       setText(btn, `Pointing singer: ${pointing ? 'on' : 'off'}`);
       btn.setAttribute('aria-pressed', String(pointing));
     }
+  }
+
+  syncSoundButtons(muted: boolean, rumble: boolean): void {
+    setText(el('muteBtn'), `Sound: ${muted ? 'off' : 'on'}`);
+    setText(el('rumbleBtn'), `Rumble: ${rumble ? 'on' : 'off'}`);
   }
 
   setPaused(paused: boolean): void {

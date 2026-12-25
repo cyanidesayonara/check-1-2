@@ -19,9 +19,19 @@ describe('picture quality', () => {
     const q = new Quality();
     run(q, 1 / 25, 50);
     expect(q.scale).toBeLessThan(1);
-    run(q, 1 / 25, 2000);
+    run(q, 1 / 30, 2000);
     expect(q.scale).toBe(0.5);
     run(q, 1 / 60, 2000);
     expect(q.scale).toBe(0.5);
+  });
+
+  it('gives the full picture back when fewer pixels did not help, and does not try again', () => {
+    const q = new Quality();
+    run(q, 1 / 30, 150);
+    expect(q.scale).toBe(0.5);
+    run(q, 1 / 30, 50);
+    expect(q.scale).toBe(1);
+    run(q, 1 / 30, 2000);
+    expect(q.scale).toBe(1);
   });
 });

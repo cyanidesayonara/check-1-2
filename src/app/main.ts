@@ -1,24 +1,33 @@
 // Wires the pure simulation, Web Audio mixer, three.js small club, controller input and minimal HUD.
 
 import { ClubMixer } from '../audio/mixer.ts';
-import { GEAR, PLAYERS, type PlayerKind } from '../sim/roster.ts';
 import {
-  createShow, cycleOtherPick, finishShow, recordGigResult, rerollBand, setSong, setVenue,
-  skipSetup, STAGE_EDGE_X, startGig, startTutorial, stepShow, toggleWatchPlug, trackHealth,
-  type ShowState, type SimEvent, type VenueId,
+  createShow, cycleOtherPick, recordGigResult, rerollBand, resetStage, setSong, setVenue,
+  skipSetup, STAGE_EDGE_X, startGig, startTutorial, stepShow, trackHealth, tutorialOver,
+  type SimEvent, type VenueId,
 } from '../sim/show.ts';
 import { ClubHud } from '../ui/hud.ts';
 import { ClubView } from '../view/club.ts';
+import { installDebug } from './debug.ts';
 import { loadFonts } from './fonts.ts';
 import { ControllerInput } from './input.ts';
 import { IntroController } from './introFlow.ts';
-import { loadTour, saveTour } from './storage.ts';
+import { OwnSong } from './ownSong.ts';
+import { moveFocus, pressFocused } from './padMenu.ts';
+import { bindWatchPointer } from './watchPointer.ts';
+import { loadSettings, loadTour, saveSettings, saveTour } from './storage.ts';
 
 const MAX_DT_S = 0.05;
-const DEFAULT_OWN_NOTE = 'Drop or pick 2 to 6 stems from a Stemma export folder. Files stay on this device.';
+/** Seconds the review ignores the controller, so the last press of the show does not skip it. */
+const REVIEW_GUARD_S = 1.2;
+/** The picture may run this far ahead of the sound before the sound is started again from here. */
+const RESYNC_S = 0.3;
+/** Seconds of a show without sound before saying what to do about it. */
+const SILENCE_NOTE_S = 1.5;
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
 const loadEl = document.getElementById('load') as HTMLElement;
+const [titleSheet, pauseSheet, reviewSheet] = ['titleSheet', 'pauseSheet', 'reviewSheet'].map((id) => document.getElementById(id)!) as [HTMLElement, HTMLElement, HTMLElement];
 
 let tour = loadTour();
 const state = createShow(Date.now() & 0x7fffffff);
@@ -51,6 +60,7 @@ let reviewEnteredAt = 0;
 let lastPadConnected = false;
 let frozenForTest = false;
 let manualClock = false;
+let silentS = 0;
 
 function chooseVenue(id: VenueId, force = false): void {
   if (!force && !tour.unlocked[id]) {
@@ -88,6 +98,12 @@ function handleEvents(events: readonly SimEvent[]): void {
   }
 }
 
+function pickOther(): void {
+  // Only the loudness map changes with OTHER's instrument. setSong would also undo what the show has plugged in where.
+  const updated = mixer.setOtherInstrument(state.otherActive);
+  if (updated) state.song = updated;
+}
+
 function launch(kind: 'show' | 'watch' | 'tutorial'): void {
   mixer.unlock();
   if (!mixer.ready) {
@@ -99,10 +115,10 @@ function launch(kind: 'show' | 'watch' | 'tutorial'): void {
   songStarted = false;
   hud.setPaused(false);
   hud.clearOverlays();
+  ownSong.takeStage(kind === 'tutorial');
   const events = kind === 'tutorial' ? startTutorial(state) : startGig(state, kind);
   mixer.setVenue(state.venue);
-  const updated = mixer.setOtherInstrument(state.otherActive);
-  if (updated) setSong(state, updated);
+  pickOther();
   hud.syncBandCard(state);
   hud.syncTour(state, tour);
   view.snap();
@@ -125,8 +141,9 @@ function returnToTitle(): void {
   if (state.mode === 'review') rerollBand(state);
   state.mode = 'title';
   state.watch = false;
-  state.tutorial = false;
-  hud.syncBandCard(state);
+  resetStage(state);
+  ownSong.takeStage();
+  input.clear();
   hud.syncTour(state, tour);
   view.snap();
 }
@@ -162,44 +179,34 @@ const hud = new ClubHud({
   },
   onCycleOther: () => {
     cycleOtherPick(state);
-    const updated = mixer.setOtherInstrument(state.otherActive);
-    if (updated) setSong(state, updated);
+    pickOther();
     hud.syncBandCard(state);
   },
-  onPickFiles: async (files) => {
-    hud.setCustomStatus('Reading your tracks on this device\u2026', false);
-    try {
-      const res = await mixer.loadStemmaFiles(files);
-      setSong(state, res.song);
-      const list = (ks: PlayerKind[]) => ks.map((k) => GEAR[k].short.toLowerCase()).join(', ');
-      const note = `On stage (${res.song.title}): ${list(res.booked)}.${res.silent.length ? ` Staying home: ${list(res.silent)}.` : ''}`;
-      hud.setCustomStatus(note, true);
-      hud.syncBandCard(state);
-    } catch (err) {
-      hud.setCustomStatus(err instanceof Error ? err.message : 'Could not read those files.', false);
-    }
-  },
-  onUseShippedSong: () => {
-    setSong(state, mixer.useShippedSong());
-    hud.setCustomStatus(DEFAULT_OWN_NOTE, false);
-    hud.syncBandCard(state);
-  },
+  onPickFiles: (files) => void ownSong.read(files),
+  onUseShippedSong: () => ownSong.forget(),
   onTogglePause: (next) => setPaused(next),
   onQuitToTitle: () => returnToTitle(),
   onToggleMute: () => {
     mixer.setMuted(!mixer.muted);
-    return mixer.muted;
+    settingsChanged();
   },
   onToggleRumble: () => {
     input.rumbleOn = !input.rumbleOn;
     if (input.rumbleOn) input.bump(0.75, 0.45, 220);
-    return input.rumbleOn;
+    settingsChanged();
   },
   onToggleSetting: (key) => {
     state.settings[key] = !state.settings[key];
-    hud.syncSettingButtons(state);
+    settingsChanged();
   },
 });
+const ownSong = new OwnSong(mixer, state, () => hud);
+
+function settingsChanged(): void {
+  hud.syncSettingButtons(state);
+  hud.syncSoundButtons(mixer.muted, input.rumbleOn);
+  saveSettings({ ...state.settings, muted: mixer.muted, rumble: input.rumbleOn });
+}
 
 input.bindTouch(
   document.getElementById('zone') as HTMLElement,
@@ -212,21 +219,7 @@ for (const evName of ['pointerdown', 'keydown'] as const) {
   window.addEventListener(evName, () => mixer.unlock(), { passive: true });
 }
 
-canvas.addEventListener('pointerdown', (e) => {
-  if (!state.watch || paused || state.mode !== 'show') return;
-  const picked = view.pickMusicianAt(e.clientX, e.clientY, state);
-  if (picked) handleEvents(toggleWatchPlug(state, picked));
-});
-
-canvas.addEventListener('pointermove', (e) => {
-  if (!state.watch || e.pointerType !== 'mouse' || state.mode !== 'show') return;
-  const picked = view.pickMusicianAt(e.clientX, e.clientY, state);
-  canvas.style.cursor = picked ? 'pointer' : '';
-  if (picked) {
-    state.watchPick = picked;
-    state.watchPickT = 1.2;
-  }
-});
+bindWatchPointer(canvas, state, (x, y) => view.pickMusicianAt(x, y, state), () => paused, handleEvents);
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) setPaused(true);
@@ -244,6 +237,11 @@ mixer.preload().then(
   () => hud.setLoading(false, 0, true),
 );
 
+const { muted = false, rumble = true, ...shown } = loadSettings();
+Object.assign(state.settings, shown);
+mixer.setMuted(muted);
+input.rumbleOn = rumble;
+hud.syncSoundButtons(muted, rumble);
 hud.syncBandCard(state);
 hud.syncTour(state, tour);
 hud.setDevice(input.device, false, false, false);
@@ -253,6 +251,8 @@ function stepFrame(dt: number): void {
   input.poll();
   if (Boolean(input.pad) !== lastPadConnected) {
     lastPadConnected = Boolean(input.pad);
+    // A flat battery is no reason to be thrown off the stage.
+    if (!lastPadConnected && input.device === 'pad') setPaused(true);
     hud.setDevice(input.device, lastPadConnected, input.canRumble, input.blocked);
   }
 
@@ -268,8 +268,13 @@ function stepFrame(dt: number): void {
 
   if (input.takeKey('KeyM')) {
     mixer.setMuted(!mixer.muted);
-    const muteBtn = document.getElementById('muteBtn');
-    if (muteBtn) muteBtn.textContent = `Sound: ${mixer.muted ? 'off' : 'on'}`;
+    settingsChanged();
+  }
+  const push = input.takeMenuPush();
+  const sheet = introActive ? null : paused ? pauseSheet : mode === 'title' ? titleSheet : mode === 'review' ? reviewSheet : null;
+  if (sheet && push) moveFocus(sheet, push);
+  if (sheet && isPad && (mode !== 'review' || state.t - reviewEnteredAt > REVIEW_GUARD_S) && input.pressed.use && pressFocused(sheet)) {
+    input.take('use');
   }
   if (mode === 'title' && !introActive) {
     if (input.takeKey('Digit1')) chooseVenue('cellar');
@@ -277,17 +282,22 @@ function stepFrame(dt: number): void {
     if (input.takeKey('Digit3')) chooseVenue('festival');
     if (input.takeKey('KeyR')) { rerollBand(state); hud.syncBandCard(state); }
   }
-  if (mode === 'title' && !introActive && (input.take('start') || (isPad && input.take('use')))) {
+  if (state.mode !== mode) {
+    // A menu button just changed the scene. What was pressed is spent.
+    input.clear();
+  } else if (mode === 'title' && !introActive && (input.take('start') || (isPad && input.take('use')))) {
     launch('show');
   } else if (mode === 'title' && !introActive && isPad && input.take('crouch')) {
     rerollBand(state);
     hud.syncBandCard(state);
   } else if (mode === 'setup' && !paused && input.take('skip')) {
     handleEvents(skipSetup(state));
-  } else if (mode === 'review' && isPad && state.t - reviewEnteredAt > 1.2 && input.take('use')) {
+  } else if (mode === 'review' && isPad && state.t - reviewEnteredAt > REVIEW_GUARD_S && input.take('use')) {
     const nextBtn = document.getElementById('nextVenueBtn') as HTMLButtonElement | null;
     const next = nextBtn && !nextBtn.hidden ? (nextBtn.dataset.nextVenue as VenueId | undefined) : undefined;
     if (next) chooseVenue(next);
+    launch('show');
+  } else if (state.tutorial && state.tutorialStep === 4 && !paused && (input.take('start') || input.take('use') || tutorialOver(state))) {
     launch('show');
   } else if ((mode === 'setup' || mode === 'doors' || mode === 'show') && input.take('start')) {
     setPaused(!paused);
@@ -297,6 +307,7 @@ function stepFrame(dt: number): void {
 
   if (!paused) {
     const prevMode = state.mode;
+    const heard = manualClock ? null : mixer.currentTime();
     const events = stepShow(
       state,
       {
@@ -305,7 +316,7 @@ function stepFrame(dt: number): void {
         useDown: input.down.use,
         usePressed: input.take('use'),
         crouchDown: input.down.crouch,
-        audioTime: manualClock ? null : mixer.currentTime(),
+        audioTime: heard,
       },
       dt,
     );
@@ -315,6 +326,15 @@ function stepFrame(dt: number): void {
       mixer.startSong(state.song.present, (k) => trackHealth(state, k), 0);
       songStarted = true;
     }
+    // Lessons take as long as they take, so the band plays the song again.
+    const encore = state.tutorial && state.songTime >= state.song.len - 0.3;
+    if (encore) state.songTime = 0;
+    // The browser held the sound back for a while and the show went on without it.
+    const behind = state.mode === 'show' && heard !== null && state.songTime - heard > RESYNC_S;
+    if (encore || behind) mixer.startSong(state.song.present, (k) => trackHealth(state, k), state.songTime);
+    silentS = !manualClock && state.mode !== 'title' && state.mode !== 'review' && mixer.blocked ? silentS + dt : 0;
+    if (silentS > SILENCE_NOTE_S) hud.showCaption('No sound yet. Press any key or tap the picture.', 0.5);
+
     if (state.mode === 'show') {
       mixer.syncHealth((k) => trackHealth(state, k));
       const onStage = Math.abs(state.roadie.x) < STAGE_EDGE_X;
@@ -331,6 +351,8 @@ function stepFrame(dt: number): void {
       songStarted = false;
       reviewEnteredAt = state.t;
       recordCurrentReport();
+    } else if (prevMode === 'show' && state.mode === 'title') {
+      returnToTitle();
     }
   }
 
@@ -352,37 +374,14 @@ function loop(now: number): void {
 requestAnimationFrame(loop);
 
 if (window.location.hash === '#debug') {
-  (window as unknown as { clubDebug: unknown }).clubDebug = {
-    state,
-    mixer,
-    view,
-    hud,
-    launch,
-    returnToTitle,
-    startIntro: () => introCtrl.debugWait(),
-    playIntro: (atT = 0, forceDroop?: boolean) => introCtrl.debugPlay(atT, forceDroop),
-    skipIntro: () => introCtrl.skip(),
-    skipSetup: () => handleEvents(skipSetup(state)),
-    setVenue: (id: VenueId) => chooseVenue(id, true),
-    finish: () => { finishShow(state); mixer.stopSong(); recordCurrentReport(); },
-    step: (dt: number) => stepFrame(dt),
-    simStep: (dt: number) => {
-      const prevMode = state.mode;
-      handleEvents(stepShow(state, { moveX: 0, moveY: 0, useDown: false, usePressed: false, crouchDown: false, audioTime: null }, dt));
-      if (prevMode === 'doors' && state.mode === 'show' && !songStarted) {
-        mixer.startSong(state.song.present, (k) => trackHealth(state, k), 0);
-        songStarted = true;
-      }
-      if (state.mode === 'show') mixer.syncHealth((k) => trackHealth(state, k));
+  installDebug({
+    state, mixer, view, hud, input, ownSong, intro: introCtrl,
+    launch, returnToTitle, handleEvents, chooseVenue, stepFrame, recordCurrentReport,
+    freeze: (on) => { frozenForTest = on; manualClock = on; },
+    beginSong: () => {
+      if (songStarted) return;
+      mixer.startSong(state.song.present, (k) => trackHealth(state, k), 0);
+      songStarted = true;
     },
-    freeze: (on: boolean) => { frozenForTest = on; manualClock = on; },
-    setFault: (k: PlayerKind, f: ShowState['gear'][PlayerKind]['fault']) => {
-      state.gear[k].fault = f;
-      mixer.syncHealth((t) => trackHealth(state, t));
-    },
-    pull: (k: PlayerKind) => handleEvents(toggleWatchPlug(state, k)),
-    trackHealth: (k: PlayerKind) => trackHealth(state, k),
-    stats: () => view.stats(),
-    players: PLAYERS,
-  };
+  });
 }
