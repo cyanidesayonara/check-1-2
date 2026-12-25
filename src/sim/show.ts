@@ -2,7 +2,7 @@
 // Pure and deterministic from its seed: no browser, no clock, no three.js (tools/check.mjs).
 
 import { currentAction, finishShow, toggleWatchPlug } from './actions.ts';
-import { BLAME, FAULT_COST, FOUND_LABEL, HECKLE, nextFault, scapegoat, WRONG } from './ears.ts';
+import { BLAME, BLAME_NOBODY, FAULT_COST, FOUND_LABEL, HECKLE, nextFault, scapegoat, WRONG } from './ears.ts';
 import { beginWalkOn, setupAction, stepSmallTalk } from './prep.ts';
 import { fill, GEAR, KINDS, pickOne, PLAYERS, STRIP_CAPACITY, type PlayerKind } from './roster.ts';
 import { isTrackActive, nextMoment, sectionAt } from './song.ts';
@@ -301,7 +301,7 @@ export function stepShow(state: ShowState, input: SimInput, dt: number): SimEven
           const goat = state.settings.pointing ? scapegoat(state.gear, target, state.rng) : null;
           state.scapegoat = goat;
           state.scapegoatT = goat ? 2.6 : 0;
-          events.push({ type: 'caption', text: `${state.cast.vocals.short}: \u201c${fill(pickOne(goat ? WRONG[goat] : BLAME[target], state.rng), state.cast)}\u201d`, secs: 3, aid: true });
+          events.push({ type: 'caption', text: `${state.cast.vocals.short}: \u201c${fill(pickOne(goat ? WRONG[goat] : state.settings.pointing ? BLAME[target] : BLAME_NOBODY, state.rng), state.cast)}\u201d`, secs: 3, aid: true });
         }
       }
     }

@@ -82,6 +82,11 @@ function poseSinger(p: PersonRig, state: ShowState, t: number, beat: number, pla
   }
 }
 
+/** During a show the band mimes on through a dead track, so only ears can tell. The singer cannot mime a dead microphone. */
+export function looksHealthy(state: ShowState, k: PlayerKind): boolean {
+  return trackHealth(state, k) !== 'cut' || (!state.settings.desk && !state.watch && state.mode === 'show' && k !== 'vocals');
+}
+
 function poseOther(p: PersonRig, kind: ShowState['otherActive'], t: number, beat: number, playingNow: boolean, healthy: boolean): void {
   const [L, R] = p.arms;
   const sway = playingNow ? Math.sin(beat * 1.5708) : 0;
@@ -148,7 +153,7 @@ export function animateBand(
     const onRiser = k === 'drums' && pz < -2.9 && Math.abs(px) < 1.75;
     rig.root.position.set(px, onRiser ? 0.4 : 0, pz);
 
-    const healthy = posed || trackHealth(state, k) !== 'cut' || (!state.settings.desk && !state.watch && state.mode === 'show' && k !== 'vocals');
+    const healthy = posed || looksHealthy(state, k);
     const playingNow = state.mode === 'show' ? isTrackActive(state.song, k, state.songTime) : posed;
     const bob = Math.abs(Math.sin(beat * Math.PI)) * 0.052;
 

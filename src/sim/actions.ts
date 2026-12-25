@@ -4,7 +4,7 @@ import { buildReview, CREDIT, FIX_LABEL, FOUND_LABEL, restSeconds } from './ears
 import { fill, GEAR, KINDS, PLAYERS, STRIP_CAPACITY, type GearKind, type PlayerKind } from './roster.ts';
 import {
   BREAKER_HOLD_S, CHECK_HOLD_S, clamp, DROOP_HOLD_S, gearHealth, plugToMove, recomputeLoads, REPAIR_EGO,
-  THUMP_HITS, WIGGLE_TAPS, WRONG_CHECK_EGO, type ShowState, type SimEvent,
+  THUMP_HITS, WIGGLE_TAPS, wrongCheckEgo, GUESSING_STREAK, type ShowState, type SimEvent,
 } from './types.ts';
 import { VENUES } from './venues.ts';
 
@@ -251,11 +251,13 @@ export function currentAction(state: ShowState, events: SimEvent[]): ActionSpec 
           g.checkedFine = true;
           state.wrongStreak++;
           state.wrongTotal++;
-          state.ego = clamp(state.ego + WRONG_CHECK_EGO, 0, 100);
+          state.ego = clamp(state.ego + wrongCheckEgo(state.wrongStreak), 0, 100);
           events.push(
             { type: 'sfx', name: 'step' },
             { type: 'bump', strong: 0.12, weak: 0.3, ms: 90 },
-            { type: 'toast', text: `${GEAR[k].short} sounds fine — keep listening` },
+            state.wrongStreak < GUESSING_STREAK
+              ? { type: 'toast', text: `${GEAR[k].short} sounds fine — keep listening` }
+              : { type: 'toast', text: `Fine too. ${state.cast.vocals.short} can tell you\u2019re guessing`, bad: true },
           );
           return;
         }

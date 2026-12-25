@@ -21,7 +21,7 @@ export function saveTour(tour: TourProgress): void {
   } catch { /* private mode or storage blocked */ }
 }
 
-export interface SavedSettings { desk?: boolean; captions?: boolean; pointing?: boolean; muted?: boolean; rumble?: boolean }
+export interface SavedSettings { desk?: boolean; captions?: boolean; naming?: boolean; pointing?: boolean; muted?: boolean; rumble?: boolean }
 
 /** Whoever needs the desk or no rumble should have to say so once. */
 export function loadSettings(): SavedSettings {

@@ -35,7 +35,7 @@ export function createShow(seed = 12022026, song: SongSpec = createShippedSong()
   const state: ShowState = {
     seed, rng, venue, mode: 'title', watch: false, tutorial: false, tutorialStep: 0, tutorialHoldT: 0, t: 0, songTime: 0, song, cast,
     otherPick: 'random', otherActive, otherNext: otherActive,
-    settings: { desk: false, captions: true, pointing: true },
+    settings: { desk: false, captions: true, naming: false, pointing: true },
     ego: INITIAL_EGO, seen: 0, section: 'Intro', bigSection: false, blackout: false, inPool: false,
     stormedOff: false, endingT: 0, lookT: 11, lookActiveT: 0, warnedLook: false,
     creditT: 0, bows: 0, scapegoat: null, scapegoatT: 0, pendingBlame: null, blameTimer: 0,
