@@ -2,10 +2,11 @@
 // Imports only src/sim and ./tracks.ts; no DOM, no three.js, no outside network calls (tools/check.mjs).
 
 import type { FaultSound } from '../sim/ears.ts';
-import { GEAR, OTHERS, PLAYERS, type OtherInstrument, type PlayerKind } from '../sim/roster.ts';
+import { GEAR, PLAYERS, type OtherInstrument, type PlayerKind } from '../sim/roster.ts';
 import { VENUES, type SfxName, type VenueId } from '../sim/show.ts';
-import { ACTIVITY_HZ, createShippedSong, type SongSpec } from '../sim/song.ts';
-import { buildVenueImpulse, decodeStemmaSelection, envelopeOf, OTHER_URLS, SFX_URLS, SONG_URLS, type RecordedCue } from './tracks.ts';
+import { ACTIVITY_HZ, type SongSpec } from '../sim/song.ts';
+import { SongLibrary } from './library.ts';
+import { buildVenueImpulse, decodeStemmaSelection, type RecordedCue } from './tracks.ts';
 
 /** Low-pass cutoff in Hz when a track has gone dull ("blanket on the amp"). */
 const DULL_HZ: Partial<Record<PlayerKind, number>> = { drums: 240, guitar: 380, other: 380 };
@@ -39,8 +40,7 @@ export class ClubMixer {
   playing = false;
   muted = false;
   custom = false;
-  progress = 0;
-  otherKind: OtherInstrument = 'accordion';
+  readonly library = new SongLibrary();
   venueId: VenueId = 'cellar';
   onProgress?: (p: number) => void;
 
@@ -50,63 +50,21 @@ export class ClubMixer {
   private muffleFilter: BiquadFilterNode | null = null;
   private convolver: ConvolverNode | null = null;
   private wetGain: GainNode | null = null;
-  private shippedBuffers: Partial<Record<Exclude<PlayerKind, 'other'>, AudioBuffer>> = {};
-  private otherBuffers: Partial<Record<OtherInstrument, AudioBuffer>> = {};
   private customBuffers: Partial<Record<PlayerKind, AudioBuffer>> = {};
-  private oneTwoBuffer: AudioBuffer | null = null;
-  private sfxBuffers: Partial<Record<RecordedCue, AudioBuffer>> = {};
   private sources: AudioBufferSourceNode[] = [];
   private chains: Partial<Record<PlayerKind, TrackChain>> = {};
   private waveScratch = new Float32Array(1024);
   private t0 = 0;
   private held = false;
 
-  private async decodeUrl(url: string): Promise<AudioBuffer> {
-    const bytes = await (await fetch(url)).arrayBuffer();
-    return new OfflineAudioContext(1, 1, 44100).decodeAudioData(bytes);
-  }
-
-  async preload(): Promise<SongSpec> {
-    const sfxEntries = Object.entries(SFX_URLS) as [RecordedCue, string][];
-    const jobs: (() => Promise<void>)[] = [
-      ...(['drums', 'bass', 'guitar', 'piano', 'vocals'] as const).map((k) => async () => {
-        this.shippedBuffers[k] = await this.decodeUrl(SONG_URLS[k]);
-      }),
-      ...OTHERS.map((o) => async () => { this.otherBuffers[o] = await this.decodeUrl(OTHER_URLS[o]); }),
-      async () => { this.oneTwoBuffer = await this.decodeUrl(SONG_URLS.onetwo); },
-      ...sfxEntries.map(([name, url]) => async () => { this.sfxBuffers[name] = await this.decodeUrl(url); }),
-    ];
-    let done = 0;
-    const total = jobs.length;
-    const queue = [...jobs];
-    const worker = async () => {
-      while (queue.length > 0) {
-        const job = queue.shift();
-        if (!job) break;
-        await job();
-        this.progress = ++done / total;
-        this.onProgress?.(this.progress);
-      }
-    };
-    await Promise.all([worker(), worker(), worker()]);
+  async preload(other: OtherInstrument): Promise<SongSpec> {
+    await this.library.preload(other, (share) => this.onProgress?.(share));
     this.ready = true;
-    return this.shippedSongSpec();
+    return this.library.songSpec();
   }
 
   shippedSongSpec(): SongSpec {
-    const env: Partial<Record<PlayerKind, Float32Array>> = {};
-    for (const k of ['drums', 'bass', 'guitar', 'piano', 'vocals'] as const) {
-      const b = this.shippedBuffers[k];
-      if (b) env[k] = envelopeOf(b);
-    }
-    const ob = this.otherBuffers[this.otherKind];
-    if (ob) env.other = envelopeOf(ob);
-    return createShippedSong(env);
-  }
-
-  setOtherInstrument(kind: OtherInstrument): SongSpec | null {
-    this.otherKind = kind;
-    return !this.custom && this.ready ? this.shippedSongSpec() : null;
+    return this.library.songSpec();
   }
 
   setVenue(id: VenueId): void {
@@ -124,6 +82,9 @@ export class ClubMixer {
     }
     const Ctor = globalThis.AudioContext ?? (globalThis as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!Ctor) return;
+    // An iPhone's silent switch mutes a page, unless the page says that sound is what it is for.
+    const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+    if (session) session.type = 'playback';
     const c = (this.ctx = new Ctor());
     void c.resume().catch(() => {});
 
@@ -153,8 +114,7 @@ export class ClubMixer {
   }
 
   private bufferFor(kind: PlayerKind): AudioBuffer | undefined {
-    if (this.custom) return this.customBuffers[kind];
-    return kind === 'other' ? this.otherBuffers[this.otherKind] : this.shippedBuffers[kind];
+    return this.custom ? this.customBuffers[kind] : this.library.tracks[kind];
   }
 
   startSong(present: ReadonlySet<PlayerKind>, initialHealth: (k: PlayerKind) => FaultSound | null, at = 0): void {
@@ -320,10 +280,10 @@ export class ClubMixer {
     const out = this.outGain;
     if (!c || !out) return;
     if (name === 'onetwo') {
-      if (!this.oneTwoBuffer) return;
+      if (!this.library.oneTwo) return;
       const src = c.createBufferSource();
       const g = c.createGain();
-      src.buffer = this.oneTwoBuffer;
+      src.buffer = this.library.oneTwo;
       g.gain.value = 0.75;
       src.connect(g);
       g.connect(out);
@@ -333,7 +293,7 @@ export class ClubMixer {
     if (name === 'clip' && track) {
       const buf = this.bufferFor(track);
       if (!buf) return;
-      const env = envelopeOf(buf);
+      const env = this.library.envelope(buf);
       let startS = 0;
       for (let i = 4; i < env.length; i++) {
         if ((env[i] ?? 0) > 0.25) { startS = i / ACTIVITY_HZ; break; }
@@ -355,7 +315,7 @@ export class ClubMixer {
       src.start(now, startS, dur + 0.04);
       return;
     }
-    const buf = this.sfxBuffers[name as RecordedCue];
+    const buf = this.library.sfx[name as RecordedCue];
     if (!buf) return;
     const src = c.createBufferSource();
     const g = c.createGain();

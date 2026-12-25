@@ -9,7 +9,7 @@ import { isTrackActive, nextMoment, sectionAt } from './song.ts';
 import { clearCheckedFine, stepDeskHints, stepTutorial } from './tutorial.ts';
 import {
   BOUNDS, clamp, CROUCH_SPEED, DISGUISE_STILL_S, END_GRACE_S,
-  SINGER_LOOK_S, SINGER_WARN_S, STAGE_EDGE_X, THROW_LANDS_S, trackHealth, WALK_SPEED, WING_OBSTACLES,
+  onStageTonight, SINGER_LOOK_S, SINGER_WARN_S, STAGE_EDGE_X, THROW_LANDS_S, trackHealth, WALK_SPEED, WING_OBSTACLES,
   type LightPool, type RoadieState, type ShowState, type SimEvent, type SimInput,
 } from './types.ts';
 import { VENUES, type VenueSpec } from './venues.ts';
@@ -124,7 +124,7 @@ export function stepShow(state: ShowState, input: SimInput, dt: number): SimEven
       if (r.z > -2.85) r.z = -2.45;
       else r.x = 2.0 * (r.x < 0 ? -1 : 1);
     }
-    for (const k of PLAYERS) { if (state.gear[k].has && state.mode !== 'setup') pushOut(r, state.band[k].x, state.band[k].z, 0.42); }
+    for (const k of PLAYERS) { if (onStageTonight(state, k) && state.mode !== 'setup') pushOut(r, state.band[k].x, state.band[k].z, 0.42); }
     for (const o of WING_OBSTACLES) pushOut(r, o.x, o.z, o.r);
     r.x = clamp(r.x, BOUNDS.minX, BOUNDS.maxX);
     r.z = clamp(r.z, BOUNDS.minZ, BOUNDS.maxZ);
@@ -159,7 +159,7 @@ export function stepShow(state: ShowState, input: SimInput, dt: number): SimEven
 
   for (const k of PLAYERS) {
     const m = state.band[k];
-    if (!state.gear[k].has) continue;
+    if (!onStageTonight(state, k)) continue;
     const stormWalk = k === 'vocals' && state.stormedOff;
     const tx = stormWalk ? 9.6 : m.hx + (k === 'vocals' && state.mode === 'show' ? Math.sin(state.t * 0.33) * 0.32 : 0);
     const tz = stormWalk ? 0.4 : m.hz;

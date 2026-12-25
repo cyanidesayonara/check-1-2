@@ -167,6 +167,8 @@ export interface ShowState {
   cast: Cast;
   otherPick: OtherInstrument | 'random';
   otherActive: OtherInstrument;
+  /** What OTHER brings to the next show. Known a show ahead, so its sound has time to load. */
+  otherNext: OtherInstrument;
   settings: ShowSettings;
   ego: number;
   seen: number;
@@ -240,9 +242,16 @@ export const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.mi
 
 export function gearHealth(state: ShowState, kind: GearKind): FaultSound | null {
   const g = state.gear[kind];
-  if (!g.has || !g.placed || g.strip === null) return 'cut';
+  // A musician the song has no part for was never booked. Nothing of theirs can be broken.
+  if (!g.has) return null;
+  if (!g.placed || g.strip === null) return 'cut';
   if (state.strips[g.strip]?.tripped) return 'cut';
   return g.fault;
+}
+
+/** Who is on stage tonight. The singer always turns up, also when the song has nothing to sing: the roadie hides from somebody. */
+export function onStageTonight(state: ShowState, kind: PlayerKind): boolean {
+  return kind === 'vocals' || state.gear[kind].has;
 }
 
 export function trackHealth(state: ShowState, kind: PlayerKind): FaultSound | null {

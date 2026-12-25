@@ -34,7 +34,7 @@ export function createShow(seed = 12022026, song: SongSpec = createShippedSong()
 
   const state: ShowState = {
     seed, rng, venue, mode: 'title', watch: false, tutorial: false, tutorialStep: 0, tutorialHoldT: 0, t: 0, songTime: 0, song, cast,
-    otherPick: 'random', otherActive,
+    otherPick: 'random', otherActive, otherNext: otherActive,
     settings: { desk: false, captions: true, pointing: true },
     ego: INITIAL_EGO, seen: 0, section: 'Intro', bigSection: false, blackout: false, inPool: false,
     stormedOff: false, endingT: 0, lookT: 11, lookActiveT: 0, warnedLook: false,
@@ -87,6 +87,7 @@ export function cycleOtherPick(state: ShowState): OtherInstrument | 'random' {
   const next = order[(order.indexOf(state.otherPick) + 1) % order.length] ?? 'random';
   state.otherPick = next;
   state.otherActive = next === 'random' ? rollOtherInstrument(state.rng, state.otherActive) : next;
+  state.otherNext = state.otherActive;
   return next;
 }
 
@@ -165,8 +166,9 @@ export function resetStage(state: ShowState): void {
 export function startGig(state: ShowState, kind: 'show' | 'watch', opts: { skipSetup?: boolean } = {}): SimEvent[] {
   const events: SimEvent[] = [];
   if (state.mode === 'review') rerollBand(state);
-  if (state.otherPick === 'random') state.otherActive = rollOtherInstrument(state.rng, state.otherActive);
   state.watch = kind === 'watch';
+  state.otherActive = state.otherNext;
+  if (state.otherPick === 'random') state.otherNext = rollOtherInstrument(state.rng, state.otherActive);
   resetStage(state);
   state.tapeLeft = TAPE_ROLL[state.venue];
   state.setupT = SETUP_DURATION_S;

@@ -12,6 +12,7 @@ import { installDebug } from './debug.ts';
 import { loadFonts } from './fonts.ts';
 import { ControllerInput } from './input.ts';
 import { IntroController } from './introFlow.ts';
+import { OtherCase } from './otherCase.ts';
 import { OwnSong } from './ownSong.ts';
 import { moveFocus, pressFocused } from './padMenu.ts';
 import { bindWatchPointer } from './watchPointer.ts';
@@ -98,12 +99,6 @@ function handleEvents(events: readonly SimEvent[]): void {
   }
 }
 
-function pickOther(): void {
-  // Only the loudness map changes with OTHER's instrument. setSong would also undo what the show has plugged in where.
-  const updated = mixer.setOtherInstrument(state.otherActive);
-  if (updated) state.song = updated;
-}
-
 function launch(kind: 'show' | 'watch' | 'tutorial'): void {
   mixer.unlock();
   if (!mixer.ready) {
@@ -118,7 +113,7 @@ function launch(kind: 'show' | 'watch' | 'tutorial'): void {
   ownSong.takeStage(kind === 'tutorial');
   const events = kind === 'tutorial' ? startTutorial(state) : startGig(state, kind);
   mixer.setVenue(state.venue);
-  pickOther();
+  otherCase.open();
   hud.syncBandCard(state);
   hud.syncTour(state, tour);
   view.snap();
@@ -126,6 +121,7 @@ function launch(kind: 'show' | 'watch' | 'tutorial'): void {
   (document.activeElement as HTMLElement | null)?.blur?.();
   handleEvents(events);
   if (state.mode === 'show') {
+    otherCase.songStarts();
     mixer.startSong(state.song.present, (k) => trackHealth(state, k), 0);
     songStarted = true;
   }
@@ -143,6 +139,7 @@ function returnToTitle(): void {
   state.watch = false;
   resetStage(state);
   ownSong.takeStage();
+  otherCase.showOver();
   input.clear();
   hud.syncTour(state, tour);
   view.snap();
@@ -179,11 +176,11 @@ const hud = new ClubHud({
   },
   onCycleOther: () => {
     cycleOtherPick(state);
-    pickOther();
+    otherCase.open();
     hud.syncBandCard(state);
   },
   onPickFiles: (files) => void ownSong.read(files),
-  onUseShippedSong: () => ownSong.forget(),
+  onUseShippedSong: () => { ownSong.forget(); otherCase.open(); },
   onTogglePause: (next) => setPaused(next),
   onQuitToTitle: () => returnToTitle(),
   onToggleMute: () => {
@@ -200,6 +197,7 @@ const hud = new ClubHud({
     settingsChanged();
   },
 });
+const otherCase = new OtherCase(mixer, state);
 const ownSong = new OwnSong(mixer, state, () => hud);
 
 function settingsChanged(): void {
@@ -226,15 +224,19 @@ document.addEventListener('visibilitychange', () => {
 });
 
 mixer.onProgress = (p) => hud.setLoading(false, p);
-mixer.preload().then(
+mixer.preload(state.otherActive).then(
   (song) => {
     if (!mixer.custom) setSong(state, song);
+    otherCase.open();
     hud.setLoading(true, 1);
     hud.syncBandCard(state);
     introCtrl.onAudioReady();
     if (pendingLaunch) launch(pendingLaunch);
   },
-  () => hud.setLoading(false, 0, true),
+  () => {
+    hud.setLoading(false, 0, true);
+    introCtrl.onAudioFailed();
+  },
 );
 
 const { muted = false, rumble = true, ...shown } = loadSettings();
@@ -323,6 +325,7 @@ function stepFrame(dt: number): void {
     handleEvents(events);
 
     if (prevMode === 'doors' && state.mode === 'show' && !songStarted) {
+      otherCase.songStarts();
       mixer.startSong(state.song.present, (k) => trackHealth(state, k), 0);
       songStarted = true;
     }
@@ -351,6 +354,7 @@ function stepFrame(dt: number): void {
       songStarted = false;
       reviewEnteredAt = state.t;
       recordCurrentReport();
+      otherCase.showOver();
     } else if (prevMode === 'show' && state.mode === 'title') {
       returnToTitle();
     }

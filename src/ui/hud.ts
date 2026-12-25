@@ -3,7 +3,7 @@
 
 import { FIX_LABEL, FOUND_LABEL } from '../sim/ears.ts';
 import { GEAR, KINDS, PLAYERS, type GearKind, type PlayerKind } from '../sim/roster.ts';
-import { STAGE_EDGE_X, trackHealth, tutorialBanner, type ShowState, type TourProgress, type VenueId } from '../sim/show.ts';
+import { onStageTonight, STAGE_EDGE_X, trackHealth, tutorialBanner, type ShowState, type TourProgress, type VenueId } from '../sim/show.ts';
 import { renderReport } from './review.ts';
 import { renderTourBanner, renderTourStrip } from './tour.ts';
 
@@ -118,6 +118,7 @@ export class ClubHud {
     const watch = el<HTMLButtonElement>('watchBtn');
     if (failed) {
       setText(start, 'Audio failed to load. Reload');
+      setText(watch, 'No tracks');
       start.onclick = () => location.reload();
       return;
     }
@@ -156,7 +157,7 @@ export class ClubHud {
     setText(el('egoName'), state.cast.vocals.short);
     const list = el('tonightWho');
     list.replaceChildren(
-      ...PLAYERS.filter((k) => state.gear[k].has).map((k) => {
+      ...PLAYERS.filter((k) => onStageTonight(state, k)).map((k) => {
         const item = document.createElement('i');
         const part = document.createElement('small');
         part.textContent = k === 'other' ? '' : GEAR[k].short.toLowerCase();
@@ -218,9 +219,7 @@ export class ClubHud {
 
   spawnToast(text: string, projector: ScreenProjector, state: ShowState, opts: { bad?: boolean; boo?: boolean; at?: readonly [number, number] } = {}): void {
     const floats = el('floats');
-    for (const existing of [...floats.children]) {
-      if (existing.textContent === text) existing.remove();
-    }
+    for (const old of [...floats.children]) if (old.textContent === text) old.remove();
     const chip = document.createElement('div');
     chip.className = `toast${opts.bad ? ' bad' : ''}${opts.boo ? ' boo' : ''}`;
     chip.textContent = text;
@@ -230,8 +229,14 @@ export class ClubHud {
     const pos = projector.project(wx, wy, wz);
     floats.append(chip);
     const half = chip.offsetWidth / 2 + 8;
-    chip.style.left = `${clamp(pos.x, half, Math.max(half, window.innerWidth - half))}px`;
-    chip.style.top = `${clamp(pos.y, 76, window.innerHeight - 120)}px`;
+    const left = clamp(pos.x, half, Math.max(half, window.innerWidth - half));
+    let top = clamp(pos.y, 76, window.innerHeight - 120);
+    // Newest first: each one still showing where this would go moves it up a line.
+    for (const o of ([...floats.children] as HTMLElement[]).reverse()) {
+      if (o !== chip && Math.abs(o.offsetLeft - left) < half + o.offsetWidth / 2 && Math.abs(o.offsetTop - top) < chip.offsetHeight) top = o.offsetTop - chip.offsetHeight;
+    }
+    chip.style.left = `${left}px`;
+    chip.style.top = `${top}px`;
     window.setTimeout(() => chip.remove(), 1650);
   }
 
@@ -340,7 +345,6 @@ export class ClubHud {
     promptEl.classList.toggle('quiet', Boolean(p.quiet));
     promptEl.classList.toggle('warn', Boolean(p.warn));
     setText(promptEl.children[0] ?? null, `${p.hold > 0 ? 'Hold ' : ''}${keys.use}`);
-    setText(promptEl.children[1] ?? null, p.text);
     promptEl.style.setProperty('--p', String(p.progress));
     const label = state.settings.desk && p.id.startsWith('fix:')
       ? (() => {

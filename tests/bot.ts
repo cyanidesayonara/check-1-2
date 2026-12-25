@@ -2,10 +2,12 @@
 
 import { createRng, PLAYERS, type PlayerKind } from '../src/sim/roster.ts';
 import { applyPreShowLoads } from '../src/sim/prep.ts';
-import { createShow, STAGE_EDGE_X, startGig, stepShow, trackHealth, type ShowState, type VenueId } from '../src/sim/show.ts';
+import type { SongSpec } from '../src/sim/song.ts';
+import { createShow, setSong, STAGE_EDGE_X, startGig, stepShow, trackHealth, type ShowState, type VenueId } from '../src/sim/show.ts';
 
-export function playSeededShow(seed: number, accuracy: number, listenSeconds: number, venue: VenueId = 'cellar', overload = false): ShowState {
+export function playSeededShow(seed: number, accuracy: number, listenSeconds: number, venue: VenueId = 'cellar', overload = false, song?: SongSpec): ShowState {
   const s = createShow(seed, undefined, venue);
+  if (song) setSong(s, song);
   const rng = createRng(seed ^ 0x9e3779b9);
   startGig(s, 'show', { skipSetup: true });
   if (overload) {

@@ -254,7 +254,7 @@ export class ClubView {
       this.stage.keyLight.target.position.set(-0.2, 1.38, 1.42);
       this.stage.keyLight.intensity = 10;
     } else {
-      const starKind: PlayerKind = state.section === 'Solo' && state.gear.guitar.has ? 'guitar' : state.gear.vocals.has ? 'vocals' : 'drums';
+      const starKind: PlayerKind = state.section === 'Solo' && state.gear.guitar.has ? 'guitar' : 'vocals';
       const star = state.band[starKind];
       this.stage.keyLight.target.position.lerp(this.projVec.set(star.x, 1.15, star.z), Math.min(1, dt * 4.5));
       this.stage.keyLight.intensity = state.blackout ? 6 : KEY_POWER;

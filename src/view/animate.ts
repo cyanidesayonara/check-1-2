@@ -1,7 +1,7 @@
 // Musician performance animations: the singer's ego, flummoxed dead mic, wind cape and OTHER.
 
 import { PLAYERS, type PlayerKind } from '../sim/roster.ts';
-import { trackHealth, type ShowState } from '../sim/show.ts';
+import { onStageTonight, trackHealth, type ShowState } from '../sim/show.ts';
 import { isTrackActive } from '../sim/song.ts';
 import type { PersonRig } from './person.ts';
 
@@ -138,7 +138,7 @@ export function animateBand(
   for (const k of PLAYERS) {
     const rig = bandRigs[k];
     const simM = state.band[k];
-    const has = state.gear[k].has;
+    const has = onStageTonight(state, k);
     rig.root.visible = has;
     if (!has) continue;
 
