@@ -1,5 +1,6 @@
 // Asset URLs, waveform activity envelopes and local Stemma file decoding helpers.
 
+import { fitTo, planFit } from './fit.ts';
 import type { OtherInstrument, PlayerKind } from '../sim/roster.ts';
 import type { SfxName } from '../sim/show.ts';
 import { ACTIVITY_HZ, type SongSection, type SongSpec } from '../sim/song.ts';
@@ -152,8 +153,10 @@ export async function decodeStemmaSelection(
 
   const buffers: Partial<Record<PlayerKind, AudioBuffer>> = {};
   const level: Partial<Record<PlayerKind, Float32Array>> = {};
-  for (const t of activeTracks) {
-    const buf = decoded.get(t)!;
+  const plan = planFit(activeTracks.map((t) => decoded.get(t)!), len);
+  for (const [i, t] of activeTracks.entries()) {
+    const buf = fitTo((channels, length, rate) => ctx.createBuffer(channels, length, rate), decoded.get(t)!, plan.lengths[i]!, plan.mono);
+    decoded.delete(t);
     buffers[t] = buf;
     level[t] = envelopeOf(buf);
   }

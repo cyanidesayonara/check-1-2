@@ -76,6 +76,8 @@ export function nextFault(opts: {
   const { gear, playing, t, past, rng, beginnerStage } = opts;
   const last = past[past.length - 1];
   const countOf = (k: PlayerKind) => past.filter((p) => p.kind === k).length;
+  // Never the same one twice running, unless nobody else is in the band.
+  const alone = PLAYERS.filter((k) => gear[k].has).length === 1;
   const staysAudible = (k: PlayerKind) => {
     let activeWindows = 0;
     const steps = LOOKAHEAD_S * 2;
@@ -87,7 +89,7 @@ export function nextFault(opts: {
 
   let candidates = PLAYERS.filter((k) => {
     const g = gear[k];
-    return g.has && g.placed && g.strip !== null && g.fault === null && k !== last?.kind && staysAudible(k);
+    return g.has && g.placed && g.strip !== null && g.fault === null && (alone || k !== last?.kind) && staysAudible(k);
   });
   // What you skipped taping during setup breaks first, unless every playing track is taped.
   const untaped = candidates.filter((k) => !gear[k].taped);

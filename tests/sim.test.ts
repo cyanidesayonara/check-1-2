@@ -311,3 +311,15 @@ describe('pure show simulation', () => {
     expect(failed).toBeGreaterThanOrEqual(3);
   });
 });
+
+describe('OTHER', () => {
+  it('brings a new instrument to every show, and it is known a show ahead', () => {
+    const s = createShow(77);
+    for (let i = 0; i < 6; i++) {
+      const promised = s.otherNext;
+      startGig(s, 'show');
+      expect(s.otherActive).toBe(promised);
+      expect(s.otherNext).not.toBe(promised);
+    }
+  });
+});
