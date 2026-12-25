@@ -3,7 +3,7 @@
 
 import { FIX_LABEL, FOUND_LABEL } from '../sim/ears.ts';
 import { GEAR, KINDS, PLAYERS, type GearKind, type PlayerKind } from '../sim/roster.ts';
-import { onStageTonight, STAGE_EDGE_X, trackHealth, tutorialBanner, type ShowState, type TourProgress, type VenueId } from '../sim/show.ts';
+import { onStageTonight, STAGE_EDGE_X, trackHealth, tutorialBanner, type ShowSettings, type ShowState, type TourProgress, type VenueId } from '../sim/show.ts';
 import { showToast, type ToastLook } from './toast.ts';
 import { renderReport } from './review.ts';
 import { renderTourBanner, renderTourStrip } from './tour.ts';
@@ -25,7 +25,7 @@ export interface HudCallbacks {
   onQuitToTitle: () => void;
   onToggleMute: () => void;
   onToggleRumble: () => void;
-  onToggleSetting: (key: 'desk' | 'captions' | 'pointing') => void;
+  onToggleSetting: (key: keyof ShowSettings) => void;
 }
 
 export interface ScreenProjector {
@@ -107,7 +107,7 @@ export class ClubHud {
     el<HTMLButtonElement>('rumbleBtn').onclick = () => cb.onToggleRumble();
     for (const btn of document.querySelectorAll<HTMLButtonElement>('[data-setting]')) {
       btn.onclick = () => {
-        const key = btn.dataset.setting as 'desk' | 'captions' | 'pointing';
+        const key = btn.dataset.setting as keyof ShowSettings;
         cb.onToggleSetting(key);
       };
     }
@@ -177,18 +177,16 @@ export class ClubHud {
   }
 
   syncSettingButtons(state: ShowState): void {
-    const { desk, captions, pointing } = state.settings;
-    for (const btn of document.querySelectorAll<HTMLButtonElement>('[data-setting="desk"]')) {
-      setText(btn, `Desk: ${desk ? 'on (shows faults)' : 'off (by ear)'}`);
-      btn.setAttribute('aria-pressed', String(desk));
-    }
-    for (const btn of document.querySelectorAll<HTMLButtonElement>('[data-setting="captions"]')) {
-      setText(btn, `Captions: ${captions ? 'on' : 'off'}`);
-      btn.setAttribute('aria-pressed', String(captions));
-    }
-    for (const btn of document.querySelectorAll<HTMLButtonElement>('[data-setting="pointing"]')) {
-      setText(btn, `Pointing singer: ${pointing ? 'on' : 'off'}`);
-      btn.setAttribute('aria-pressed', String(pointing));
+    const labels: Record<keyof ShowSettings, readonly [on: string, off: string]> = {
+      desk: ['Desk: on (shows faults)', 'Desk: off (by ear)'],
+      captions: ['Captions: on', 'Captions: off'],
+      naming: ['Hints: name it', 'Hints: vague'],
+      pointing: ['Pointing singer: on', 'Pointing singer: off'],
+    };
+    for (const btn of document.querySelectorAll<HTMLButtonElement>('[data-setting]')) {
+      const key = btn.dataset.setting as keyof ShowSettings;
+      setText(btn, labels[key][state.settings[key] ? 0 : 1]);
+      btn.setAttribute('aria-pressed', String(state.settings[key]));
     }
   }
 

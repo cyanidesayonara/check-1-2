@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BLAME, BLAME_NOBODY, CREDIT, HINT, LOOKAHEAD_S, WRONG } from '../src/sim/ears.ts';
+import { BLAME, BLAME_NOBODY, CREDIT, HINT, LOOKAHEAD_S, VAGUE_DEEP_HINT, VAGUE_HINT, WRONG } from '../src/sim/ears.ts';
 import { createRng, fill, HIRED_SEATS, PLAYERS, rollCast, type Cast } from '../src/sim/roster.ts';
 import {
   createShow, rerollBand, startGig, stepShow, toggleWatchPlug, trackHealth,
@@ -33,6 +33,8 @@ describe('seeded roster and jokes', () => {
       ...Object.values(WRONG).flat(),
       ...Object.values(BLAME).flat(),
       ...BLAME_NOBODY,
+      ...VAGUE_HINT,
+      VAGUE_DEEP_HINT,
       ...CREDIT,
       ...Object.values(HINT).flatMap((m) => Object.values(m)),
     ];

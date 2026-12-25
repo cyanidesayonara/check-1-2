@@ -159,6 +159,16 @@ export const HECKLE: readonly string[] = [
   'Boo!', 'Booooo!', 'Refund!', 'Louder!', 'Play the good one!', 'Is it broken?', 'I left work for this!',
 ];
 
+/** What the sound desk says to everybody: that something is wrong, never what. The song is won by ear. */
+export const VAGUE_HINT: readonly string[] = [
+  'Something is wrong up there. I can\u2019t put my finger on it.',
+  'One of them doesn\u2019t sound right. Not the singer. Well, maybe the singer.',
+  'It sounded better a moment ago.',
+];
+/** After a longer wait it tells how to find it, still not where. */
+export const VAGUE_DEEP_HINT = 'Walk past them one by one and listen up close.';
+
+/** Names the instrument, only for whoever asked for that in the settings. */
 export const HINT: Record<FaultSound, Partial<Record<PlayerKind, string>>> = {
   cut: {
     drums: 'The drums are gone. Nobody out here knows when to clap.',

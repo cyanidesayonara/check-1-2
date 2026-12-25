@@ -175,9 +175,10 @@ def check_pad(g):
 
 def check_settings(g):
     g.title()
-    g.js("document.querySelector('#extras [data-setting=desk]').click(); document.getElementById('muteBtn').click();")
+    g.js("document.querySelector('#extras [data-setting=desk]').click(); document.getElementById('muteBtn').click(); document.querySelector('[data-setting=naming]').click();")
     g.page.reload()
     ready(g.page)
+    g.expect('also that hints may name it', g.js("[clubDebug.state.settings.naming, document.querySelector('[data-setting=naming]').textContent]"), [True, 'Hints: name it'])
     g.expect('settings are remembered', g.js("[clubDebug.state.settings.desk, clubDebug.mixer.muted, document.getElementById('muteBtn').textContent]"), [True, True, 'Sound: off'])
 
 

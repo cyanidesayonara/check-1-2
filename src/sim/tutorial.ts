@@ -1,7 +1,7 @@
 // Guided 30-second interactive tutorial gig and two-stage Sound Desk ear hints.
 // Pure and deterministic from its seed: no browser, no clock (tools/check.mjs).
 
-import { HINT, scapegoat, WRONG } from './ears.ts';
+import { HINT, scapegoat, VAGUE_DEEP_HINT, VAGUE_HINT, WRONG } from './ears.ts';
 import { fill, GEAR, pickOne, PLAYERS, type PlayerKind } from './roster.ts';
 import { DEEP_HINT_DELAY_S, gearHealth, HINT_DELAY_S, type ShowState, type SimEvent } from './types.ts';
 
@@ -27,13 +27,15 @@ export function stepDeskHints(state: ShowState, ill: PlayerKind | null, events: 
   if (!state.hinted && state.badT > HINT_DELAY_S) {
     state.hinted = true;
     const how = gearHealth(state, ill) ?? 'cut';
-    const hintLine = HINT[how][ill] ?? HINT.cut[ill] ?? 'Something sounds off.';
+    const hintLine = state.settings.naming
+      ? HINT[how][ill] ?? HINT.cut[ill] ?? 'Something sounds off.'
+      : VAGUE_HINT[state.pastFaults.length % VAGUE_HINT.length]!;
     events.push({ type: 'caption', text: `Sound desk: \u201c${fill(hintLine, state.cast)}\u201d`, secs: 4.8, aid: true });
   } else if (!state.deepHinted && state.badT > DEEP_HINT_DELAY_S) {
     state.deepHinted = true;
     events.push({
       type: 'caption',
-      text: `Sound desk (whispering): \u201cGo check ${GEAR[ill].the}!\u201d`,
+      text: `Sound desk (whispering): \u201c${state.settings.naming ? `Go check ${GEAR[ill].the}!` : VAGUE_DEEP_HINT}\u201d`,
       secs: 5.0,
       aid: true,
     });

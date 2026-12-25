@@ -1,8 +1,8 @@
 // Ears win the show and guessing does not. A sample of shows, because any four seeds can happen to agree with you.
 
 import { describe, expect, it, vi } from 'vitest';
-import { BLAME } from '../src/sim/ears.ts';
-import { fill, PLAYERS } from '../src/sim/roster.ts';
+import { BLAME, FAULT_SOUNDS, type FaultSound } from '../src/sim/ears.ts';
+import { fill, PLAYERS, type PlayerKind } from '../src/sim/roster.ts';
 import { createShow, startGig, stepShow, UNLOCK_STARS, VENUE_ORDER, type ShowState, type VenueId } from '../src/sim/show.ts';
 import { looksHealthy } from '../src/view/animate.ts';
 import { playSeededShow } from './bot.ts';
@@ -54,6 +54,26 @@ it('never has the singer give the broken instrument away', () => {
 
 it('lets somebody who is right half the time get through the first venue more often than not', () => {
   expect(share(play(30, 0.5, 3, 'cellar'), passed)).toBeGreaterThan(0.5);
+});
+
+it('has the sound desk say what broke only to whoever asked', () => {
+  const heard = (kind: PlayerKind, sound: FaultSound, naming: boolean) => {
+    const s = createShow(8);
+    s.settings.naming = naming;
+    startGig(s, 'show', { skipSetup: true });
+    const said: string[] = [];
+    while (s.songTime < 30 && !s.stormedOff) {
+      s.dueFaultT = Infinity;
+      if (s.songTime > 9) s.gear[kind].fault = sound;
+      for (const e of stepShow(s, IDLE, 1 / 60)) if (e.type === 'caption' && e.text.startsWith('Sound desk')) said.push(e.text);
+    }
+    return said;
+  };
+  const vague = PLAYERS.flatMap((k) => FAULT_SOUNDS[k].map((f) => heard(k, f, false)));
+  // The same words whatever broke, so there is nothing to work out from them.
+  for (const said of vague) expect(said).toEqual(vague[0]);
+  expect(vague[0]).toHaveLength(2);
+  expect(heard('guitar', 'cut', true).join()).toMatch(/guitar.*guitar/i);
 });
 
 it('shows nothing of a dead track by eye, unless the desk is on or it is the microphone', () => {

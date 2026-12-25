@@ -69,6 +69,8 @@ export interface ShowSettings {
   desk: boolean;
   /** Shows lyric, blame and sound-desk captions at the top of the screen. */
   captions: boolean;
+  /** Lets the sound desk name the broken instrument, for players who cannot hear which one it is. */
+  naming: boolean;
   /** Lets the singer turn and point at an innocent scapegoat when a track fails. */
   pointing: boolean;
 }
