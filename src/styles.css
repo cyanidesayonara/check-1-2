@@ -457,7 +457,8 @@ kbd {
 #slip .sum { border: 0; border-top: 3px double var(--ink); font-weight: 750; font-size: 17px; margin-top: 4px; padding-top: 9px; }
 #rNote { font-size: 14px; margin: 10px 0 0; text-wrap: pretty; }
 #tourBanner { grid-column: 1 / -1; background: var(--amber); color: var(--ink); font-weight: 650; padding: 11px 18px; font-size: 15.5px; clip-path: var(--torn-wide); }
-#reviewSheet .go { grid-column: 1 / -1; }
+/* The paper can be longer than the screen. What to do next stays in sight. */
+#reviewSheet .go { grid-column: 1 / -1; position: sticky; bottom: -16px; z-index: 2; margin: 0 -16px; padding: 18px 16px 14px; background: linear-gradient(transparent, rgb(9 7 12 / 0.94) 34%); }
 #reviewSheet .go button { min-height: 48px; padding-inline: 20px; }
 
 /* ---------- Smaller rooms ---------- */
@@ -474,7 +475,8 @@ kbd {
   #left, #setupBar { width: min(214px, 56vw); }
 }
 
-@media (max-height: 440px) {
+@media (max-height: 560px) {
+  #reviewSheet .go button { min-height: 42px; padding-inline: 14px; }
   #titleSheet { padding-top: max(10px, env(safe-area-inset-top)); gap: 8px; }
   #rack { max-width: 440px; gap: 8px; }
   #titleSheet h1 { font-size: 30px; margin-bottom: 0; }

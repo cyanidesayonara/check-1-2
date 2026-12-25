@@ -1,8 +1,9 @@
 """Plays the built game with real keys, a pretend controller and fingers, and looks for what a player would trip over.
 
-    npm run build && python3 tools/verify_play.py
+    npm run build && python3 tools/verify_play.py            everything, about two minutes
+    python3 tools/verify_play.py keys pad                    only these
 """
-import json, shutil
+import json, shutil, sys
 from playwright.sync_api import sync_playwright
 from verify import start_server
 
@@ -24,8 +25,8 @@ class Game:
     def __init__(self, page):
         self.page, self.problems = page, []
 
-    def js(self, code):
-        return self.page.evaluate(code)
+    def js(self, code, arg=None):
+        return self.page.evaluate(code, arg)
 
     def frames(self, n=3):
         self.js(f'for (let i = 0; i < {n}; i++) clubDebug.step(1 / 60);')
@@ -208,11 +209,74 @@ def check_own_song(g):
     g.expect('the tutorial has its drums', g.js(present), before)
     g.js("clubDebug.returnToTitle(); clubDebug.launch('show')")
     g.expect('the next show is the own song', g.js(f'[clubDebug.state.song.custom, {present}.length]'), [True, 2])
+    g.js('clubDebug.skipSetup(); clubDebug.view.renderer.render = () => {}; for (let i = 0; i < 1800 && clubDebug.state.songTime < 13; i++) clubDebug.step(1 / 60);')
+    g.expect('and something in it breaks', g.js('clubDebug.state.pastFaults.length > 0'), True)
     g.js("clubDebug.returnToTitle(); document.getElementById('ownResetBtn').click()")
     g.expect('back to the house song', g.js(present), before)
     g.js("async () => clubDebug.ownSong.read([new File(['no'], 'a_drums.wav'), new File(['no'], 'a_bass.wav')])")
     note = g.js("document.getElementById('ownNote').textContent")
     g.expect(f'a broken file is named ("{note}")', 'a_drums.wav' in note, True)
+
+
+def check_other(g):
+    sound = '[clubDebug.state.otherActive === clubDebug.mixer.library.other, Boolean(clubDebug.mixer.chains.other)]'
+    g.title()
+    for _ in range(2):
+        before = g.js('clubDebug.state.otherActive')
+        g.js("clubDebug.launch('watch'); clubDebug.step(1 / 60);")
+        g.expect('OTHER sounds like what is on stage', g.js(sound), [True, True])
+        g.js('clubDebug.returnToTitle()')
+        g.page.wait_for_function('clubDebug.state.otherActive === clubDebug.mixer.library.other', timeout=15000)
+        g.expect('and brings something else next time', g.js('clubDebug.state.otherActive') != before, True)
+    g.page.route('**/other-*', lambda route: route.abort())
+    g.js("clubDebug.launch('watch'); clubDebug.returnToTitle(); clubDebug.launch('watch'); clubDebug.step(1 / 60);")
+    g.expect('with the network gone, OTHER plays what is here', g.js(sound), [True, True])
+
+
+def check_menus(g):
+    """Whatever the screen, the way on is on it without scrolling."""
+    g.js("localStorage.clear()")
+    for width, height in ((568, 320), (844, 390), (800, 450), (1024, 540), (1180, 600), (390, 844), (360, 640)):
+        g.page.set_viewport_size({'width': width, 'height': height})
+        for where, button, setup in (('title', 'startBtn', ''), ('review', 'nextVenueBtn', "clubDebug.launch('show'); clubDebug.skipSetup(); clubDebug.finish();"),
+                                     ('review', 'againBtn', ''), ('pause', 'resumeBtn', "clubDebug.returnToTitle(); clubDebug.launch('show'); document.getElementById('pauseBtn').click();")):
+            if where == 'title':
+                g.title()
+            g.js(setup or '0')
+            g.frames(2)
+            seen = g.js('''(id) => {
+              const e = document.getElementById(id), r = e.getBoundingClientRect();
+              return e.hidden || (r.width > 0 && r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth
+                && e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)));
+            }''', button)
+            g.expect(f'{button} in sight at {width}x{height}', seen, True)
+        g.js("document.getElementById('resumeBtn').click()")
+
+
+def check_boos(g):
+    """A crowd that shouts at once can still be read. Shouts are aged by game time: the page removes them by the clock."""
+    g.show()
+    over = g.js("""() => {
+      const d = clubDebug, s = d.state;
+      const box = (e) => [e.offsetLeft - e.offsetWidth / 2, e.offsetTop - e.offsetHeight, e.offsetLeft + e.offsetWidth / 2, e.offsetTop];
+      const hit = (a, b) => Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 4 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 4;
+      let shouts = 0, over = 0;
+      d.view.renderer.render = () => {};
+      for (let i = 0; i < 2400; i++) {
+        Object.assign(s, { ego: 90, deadStreakT: 9, songTime: Math.min(s.songTime, 40) });
+        s.roadie.x = [-7, 0, 6][Math.floor(i / 800)];
+        d.step(1 / 60);
+        const all = [...document.querySelectorAll('.toast')];
+        for (const t of all) { t.born ??= i; if (i - t.born > 93) t.remove(); }
+        const t = all.at(-1);
+        if (!t?.classList.contains('boo') || t.seen) continue;
+        t.seen = true;
+        shouts++;
+        if (all.some((o) => o !== t && o.isConnected && hit(box(o), box(t)))) over++;
+      }
+      return [shouts > 20, over / shouts < 0.05];
+    }""")
+    g.expect('shouts are heard and do not cover each other', over, [True, True])
 
 
 # Anything a thumb or an eye needs that has something else on top of it.
@@ -274,25 +338,21 @@ def main():
     try:
         with sync_playwright() as p:
             browser = p.chromium.launch(**options)
-            page = browser.new_page(viewport={'width': 800, 'height': 450})
-            page.on('pageerror', lambda e: problems.append(f'pageerror: {e}'))
-            page.add_init_script(FAKE_PAD)
-            page.goto(f'http://127.0.0.1:{port}/#debug')
-            ready(page)
-            g = Game(page)
-            for check in (check_keys, check_stage, check_tutorial, check_pad, check_own_song, check_settings):
-                found = len(g.problems)
-                check(g)
-                print(f'{check.__name__[6:]}: {"ok" if len(g.problems) == found else json.dumps(g.problems[found:], indent=2)}', flush=True)
-            phone = browser.new_context(viewport={'width': 667, 'height': 375}, has_touch=True, is_mobile=True).new_page()
-            phone.on('pageerror', lambda e: problems.append(f'pageerror: {e}'))
-            phone.goto(f'http://127.0.0.1:{port}/#debug')
-            ready(phone)
-            phone.touchscreen.tap(330, 4)
-            hand = Game(phone)
-            check_phone(hand)
-            print(f'phone: {"ok" if not hand.problems else json.dumps(hand.problems, indent=2)}', flush=True)
-            problems += g.problems + hand.problems
+            checks = {f.__name__[6:]: f for f in (check_keys, check_stage, check_tutorial, check_pad, check_own_song, check_other, check_settings, check_menus, check_boos, check_phone)}
+            for name in sys.argv[1:] or checks:
+                thumbs = {'viewport': {'width': 667, 'height': 375}, 'has_touch': True, 'is_mobile': True}
+                page = browser.new_context(**(thumbs if name == 'phone' else {'viewport': {'width': 800, 'height': 450}})).new_page()
+                page.on('pageerror', lambda e: problems.append(f'pageerror: {e}'))
+                page.add_init_script(FAKE_PAD)
+                page.goto(f'http://127.0.0.1:{port}/#debug')
+                ready(page)
+                if name == 'phone':
+                    page.touchscreen.tap(330, 4)
+                game = Game(page)
+                checks[name](game)
+                print(f'{name}: {"ok" if not game.problems else json.dumps(game.problems, indent=2)}', flush=True)
+                problems += game.problems
+                page.context.close()
             browser.close()
     finally:
         httpd.shutdown()
