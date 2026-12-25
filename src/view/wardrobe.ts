@@ -21,6 +21,26 @@ function capeGeometry(): THREE.PlaneGeometry {
   return g;
 }
 
+/** Rounded where it leaves the chin and drawn out to a point. */
+function longBeardMesh(m: THREE.Material): THREE.Mesh {
+  const pts = [[0, 0.06], [0.06, 0.05], [0.108, 0.015], [0.128, -0.05], [0.118, -0.15], [0.09, -0.27], [0.052, -0.39], [0.018, -0.47], [0, -0.49]] as const;
+  const mesh = solid(new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)).reverse(), 28), m, 0, -0.02, 0.11);
+  mesh.rotation.x = -0.08;
+  mesh.scale.z = 0.72;
+  return mesh;
+}
+
+/** One side of a big pointed shirt collar, hanging from the neck. */
+const LAPEL = (() => {
+  const s = new THREE.Shape();
+  s.moveTo(0, 0);
+  s.lineTo(0.075, 0.035);
+  s.lineTo(0.205, -0.09);
+  s.lineTo(0.075, -0.185);
+  s.closePath();
+  return new THREE.ExtrudeGeometry(s, { depth: 0.012, bevelEnabled: true, bevelSize: 0.006, bevelThickness: 0.006, bevelSegments: 2 });
+})();
+
 /** A skirt with pleats that deepen toward the floor. */
 function gownGeometry(w: number): THREE.BufferGeometry {
   const pts = [[0.165, 0], [0.178, -0.06], [0.205, -0.16], [0.25, -0.32], [0.31, -0.52], [0.38, -0.74], [0.39, -0.79]] as const;
@@ -69,12 +89,12 @@ const PARTS: Record<PartName, PartBuilder> = {
   moustache: (_p, h, m) => { for (const s of [-1, 1]) { const c = ball(0.052, m, s * 0.046, 0.076, 0.164, 1.15, 0.55, 0.6); c.rotation.z = -s * 0.25; h.add(c); } },
   handlebar: (_p, h, m) => { for (const s of [-1, 1]) { const c = cap(0.014, 0.09, m); const e = cap(0.011, 0.05, m); c.position.set(s * 0.056, 0.078, 0.17); c.rotation.z = Math.PI / 2 - s * 0.2; e.position.set(s * 0.118, 0.108, 0.158); e.rotation.z = -s * 0.35; h.add(c, e); } },
   beard: (p, h, m) => { h.add(ball(0.15, m, 0, -0.01, 0.058, 1, 1.1, 0.8)); p.mouth.position.set(0, 0.056, 0.18); },
-  longbeard: (p, h, m, o, r) => { h.add(ball(0.145, m, 0, 0, 0.058, 0.98, 0.9, 0.8), cone(0.125, 0.5, m, 0, -0.24, 0.135, Math.PI, 0.12)); PARTS.moustache(p, h, m, o, r); p.mouth.position.set(0, 0.046, 0.188); },
+  longbeard: (p, h, m, o, r) => { h.add(ball(0.145, m, 0, 0, 0.058, 0.98, 0.9, 0.8), longBeardMesh(m)); PARTS.moustache(p, h, m, o, r); p.mouth.position.set(0, 0.046, 0.188); },
   cape: (p, _h, _m, o) => { const c = new THREE.Mesh(capeGeometry(), soft(o.cape ?? 0x5a1fa0, 0.5, { side: THREE.DoubleSide })); c.position.set(0, 0.03, -0.22); c.castShadow = true; p.body.add(live(c)); p.cape = c; p.capeRest = new Float32Array(c.geometry.attributes.position!.array); },
   belt: (p, _h, _m, _o, r) => { p.body.add(box(0.2, 0.055, 0.03, M.brass, 0, 0.03, r + 0.01, false)); },
   gown: (p, _h, _m, o) => { p.body.add(solid(gownGeometry(o.wide ?? 1), p.mats.shirt, 0, 0.1, 0)); p.legs.forEach((l) => { l.u.visible = false; l.l.visible = false; }); },
   boa: (p, _h, _m, o) => { const c = std(o.boa ?? 0xff5fa8, 0.95); for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; p.body.add(ball(0.065, c, Math.sin(a) * 0.19, 0.6 - Math.cos(a) * 0.05, Math.cos(a) * 0.15)); } for (let i = 0; i < 5; i++) p.body.add(ball(0.055, c, -0.17, 0.5 - i * 0.085, 0.16)); },
-  collar: (p, _h, _m, o) => { const c = std(o.collar ?? 0xd8321e, 0.6); for (const s of [-1, 1]) { const q = box(0.13, 0.2, 0.02, c, s * 0.12, 0.6, 0.12); q.rotation.set(-0.35, s * 0.5, -s * 0.5); p.body.add(q); } },
+  collar: (p, _h, _m, o) => { const c = std(o.collar ?? 0xd8321e, 0.6); for (const s of [-1, 1]) { const q = solid(LAPEL, c, s * 0.035, 0.705, 0.085); q.scale.x = s; q.rotation.set(-0.42, s * 0.42, 0); p.body.add(q); } },
   ruff: (p) => { for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; p.body.add(ball(0.055, M.white, Math.sin(a) * 0.16, 0.67, Math.cos(a) * 0.15, 1, 0.55, 1)); } },
   beads: (p, _h, _m, _o, r) => { const cols = [M.red, M.brass, std(0x20b6c0, 0.4)] as const; for (let i = 0; i < 11; i++) { const a = (i / 10 - 0.5) * 2.4; p.body.add(ball(0.024, cols[i % 3]!, Math.sin(a) * 0.14, 0.62 - Math.cos(a) * 0.15, r * (0.72 + Math.cos(a) * 0.32))); } },
   tie: (p, _h, _m, o, r) => { const c = std(o.tie ?? 0xa3182c, 0.6); p.body.add(box(0.055, 0.3, 0.02, c, 0, 0.4, r + 0.005, false), box(0.05, 0.04, 0.03, c, 0, 0.565, r - 0.005, false)); },

@@ -44,7 +44,10 @@ function flatten(mesh: THREE.Mesh, toRoot: THREE.Matrix4, color: THREE.Color): T
   const colors = new Float32Array(count * 3);
   for (let i = 0; i < count; i++) color.toArray(colors, i * 3);
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  geo.setIndex(src.index ? [...src.index.array] : Array.from({ length: count }, (_, i) => i));
+  const index = src.index ? [...src.index.array] : Array.from({ length: count }, (_, i) => i);
+  // A mirrored part turns its triangles inside out, and only an unmerged mesh gets that put right for it.
+  if (toRoot.determinant() < 0) for (let i = 0; i + 2 < index.length; i += 3) [index[i], index[i + 2]] = [index[i + 2]!, index[i]!];
+  geo.setIndex(index);
   return geo.applyMatrix4(toRoot);
 }
 

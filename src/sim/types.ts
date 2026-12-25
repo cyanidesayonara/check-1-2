@@ -255,6 +255,21 @@ export function recomputeLoads(state: ShowState): void {
   });
 }
 
+/** The flight cases waiting in the wings, with their size and turn. */
+export const WING_CASES = [
+  { x: -9.9, z: -3.8, scale: 0.8, turn: 0.1 }, { x: -9.9, z: 2.0, scale: 0.7, turn: 0.3 },
+  { x: 9.95, z: 1.3, scale: 0.78, turn: 0.2 }, { x: 9.9, z: 0.3, scale: 0.62, turn: -0.1 },
+] as const;
+export const CATERING = { x: 9, z: -3.1 } as const;
+/** What the roadie walks around backstage, as circles. The table is long, so it is two. */
+export const WING_OBSTACLES: readonly { x: number; z: number; r: number }[] = [
+  ...WING_CASES.map((c) => ({ x: c.x, z: c.z, r: c.scale * 0.55 + 0.2 })),
+  ...[-0.45, 0.45].map((dx) => ({ x: CATERING.x + dx, z: CATERING.z, r: 0.68 })),
+];
+
+/** While `throwT` is above this the roadie is in the air. Below it, back in the wings and catching a breath. */
+export const THROW_LANDS_S = 1.5;
+
 /**
  * The plug worth pulling from a strip. When it is overloaded that is the least missed one that
  * brings it back under the limit on its own, so a single trip across the stage is enough.

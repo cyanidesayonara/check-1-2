@@ -353,7 +353,7 @@ export class ClubHud {
 
   private updateTip(state: ShowState): void {
     const tipEl = el('tip');
-    if (state.watch || state.tutorial || state.mode !== 'show') {
+    if (state.watch || state.tutorial || state.mode !== 'show' || state.throwT > 0) {
       tipEl.hidden = true;
       return;
     }

@@ -2,7 +2,8 @@
 
 import * as THREE from 'three';
 import { KINDS, PLAYERS, STRIP_CAPACITY, type Cast, type PlayerKind } from '../sim/roster.ts';
-import { trackHealth, type ShowState, type VenueId } from '../sim/show.ts';
+import { CAMERA_Z, followX, LOOK_SHARE, LOOK_Z } from './framing.ts';
+import { THROW_LANDS_S, trackHealth, type ShowState, type VenueId } from '../sim/show.ts';
 import { animateBand } from './animate.ts';
 import { StageEffects } from './effects.ts';
 import { applyIntroCamera, sampleIntroVisuals, type IntroState, type IntroVisuals } from './intro.ts';
@@ -139,7 +140,7 @@ export class ClubView {
     if (introVis) {
       this.roadieRig.sync(dt, state.t, introVis.roadiePose, !introVis.roadieVisible);
     } else {
-      this.roadieRig.sync(dt, state.t, state.roadie, state.watch || state.mode === 'title' || state.mode === 'review');
+      this.roadieRig.sync(dt, state.t, state.roadie, state.watch || state.mode === 'title' || state.mode === 'review', state.throwT > THROW_LANDS_S);
     }
     animateBand(this.bandRigs, state, dt, beat, this.windSpeed);
     if (introVis && !introVis.bandVisible) {
@@ -203,8 +204,7 @@ export class ClubView {
         this.endB.set(st.x - 0.4 + KINDS.indexOf(k) * 0.13, 0.24, st.z);
         cable.setEndpoints(this.endA, this.endB, false);
       } else if (state.roadie.carryingPlug === k) {
-        this.endB.set(state.roadie.x + Math.sin(state.roadie.yaw) * 0.4, 0.85, state.roadie.z + Math.cos(state.roadie.yaw) * 0.4);
-        cable.setEndpoints(this.endA, this.endB, true);
+        cable.setEndpoints(this.endA, this.roadieRig.grip(this.endB), true, state.roadie.yaw);
       } else {
         this.endB.set(g.px, 0.07, g.pz);
         cable.setEndpoints(this.endA, this.endB, false);
@@ -357,10 +357,9 @@ export class ClubView {
     } else {
       // Close club-pit camera: faces read clearly on stage, foreground crowd fills the bottom edge.
       this.camera.fov = clamp(2 * Math.atan(0.49 / Math.max(0.65, aspect)) * 57.2958, 37, 50);
-      const panLimit = Math.max(1.8, 7.6 - aspect * 1.9);
-      const followX = clamp(state.roadie.x * 0.74, -panLimit, panLimit);
-      this.targetPos.set(followX, 2.75, 9.75);
-      this.targetLook.set(followX * 0.82, wide ? 1.12 : 1.04, -0.8);
+      const x = followX(state.roadie.x, state.roadie.z, this.camera.fov, aspect);
+      this.targetPos.set(x, 2.75, CAMERA_Z);
+      this.targetLook.set(x * LOOK_SHARE, wide ? 1.12 : 1.04, LOOK_Z);
     }
 
     const blend = this.snapCamera ? 1 : 1 - Math.exp(-dt * 5.0);

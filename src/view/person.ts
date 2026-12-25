@@ -248,6 +248,11 @@ export class PersonRig {
   }
 }
 
+/** Off the floor while being thrown out: enough to see, low enough to stay in the picture. */
+const FLY_HEIGHT = 0.4;
+/** From the wrist to the middle of a plug held in the fist. */
+const PLUG_IN_HAND = new THREE.Vector3(0, 0, 0.13);
+
 export class RoadieRig extends PersonRig {
   readonly disguiseCase: THREE.Group;
   private casedBlend = 0;
@@ -287,7 +292,14 @@ export class RoadieRig extends PersonRig {
     scene.add(this.disguiseCase);
   }
 
-  sync(dt: number, t: number, s: RoadieState, hidden: boolean): void {
+  /** Where the hand that carries a plug is right now. */
+  grip(out: THREE.Vector3): THREE.Vector3 {
+    this.root.updateMatrix();
+    return out.copy(this.arms[1].at).add(PLUG_IN_HAND).applyMatrix4(this.root.matrix);
+  }
+
+  /** `flying` is true while the roadie is being thrown off the stage. */
+  sync(dt: number, t: number, s: RoadieState, hidden: boolean, flying = false): void {
     if (hidden) {
       this.root.visible = false;
       this.disguiseCase.visible = false;
@@ -309,13 +321,15 @@ export class RoadieRig extends PersonRig {
     const y = this.hip;
     this.arms.forEach((a, idx) => {
       const swing = Math.cos(this.phase + (idx ? 0 : Math.PI)) * 0.16;
-      if (s.holding) a.to.set(a.s * 0.12, y + 0.12 + Math.sin(t * 22 + idx * 2) * 0.05, 0.47);
+      if (flying) a.to.set(a.s * 0.5, y + 0.75 + Math.sin(t * 26 + idx * 2.4) * 0.16, 0.12);
+      else if (s.holding) a.to.set(a.s * 0.12, y + 0.12 + Math.sin(t * 22 + idx * 2) * 0.05, 0.47);
       else if (s.carryingPlug && idx === 1) a.to.set(0.24, y + 0.12, 0.34);
       else if (s.crouch) a.to.set(a.s * 0.26, y - 0.1, 0.3 + (moving ? swing : 0));
       else a.to.set(a.s * 0.34, y - 0.12, moving ? swing : 0.05);
     });
     this.mouth.scale.y = s.scared ? 3 : 1;
-    this.root.position.set(s.x, 0, s.z);
+    if (flying) this.lean = -0.35;
+    this.root.position.set(s.x, flying ? FLY_HEIGHT : 0, s.z);
     this.casedBlend += ((s.cased ? 1 : 0) - this.casedBlend) * Math.min(1, dt * 16);
     this.disguiseCase.visible = this.casedBlend > 0.05;
     this.root.visible = this.casedBlend < 0.7;

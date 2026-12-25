@@ -9,7 +9,7 @@ import { isTrackActive, nextMoment, sectionAt } from './song.ts';
 import { clearCheckedFine, stepDeskHints, stepTutorial } from './tutorial.ts';
 import {
   BOUNDS, clamp, CROUCH_SPEED, DISGUISE_STILL_S, END_GRACE_S,
-  SINGER_LOOK_S, SINGER_WARN_S, STAGE_EDGE_X, trackHealth, WALK_SPEED,
+  SINGER_LOOK_S, SINGER_WARN_S, STAGE_EDGE_X, THROW_LANDS_S, trackHealth, WALK_SPEED, WING_OBSTACLES,
   type LightPool, type RoadieState, type ShowState, type SimEvent, type SimInput,
 } from './types.ts';
 import { VENUES, type VenueSpec } from './venues.ts';
@@ -125,6 +125,7 @@ export function stepShow(state: ShowState, input: SimInput, dt: number): SimEven
       else r.x = 2.0 * (r.x < 0 ? -1 : 1);
     }
     for (const k of PLAYERS) { if (state.gear[k].has && state.mode !== 'setup') pushOut(r, state.band[k].x, state.band[k].z, 0.42); }
+    for (const o of WING_OBSTACLES) pushOut(r, o.x, o.z, o.r);
     r.x = clamp(r.x, BOUNDS.minX, BOUNDS.maxX);
     r.z = clamp(r.z, BOUNDS.minZ, BOUNDS.maxZ);
 
@@ -141,7 +142,7 @@ export function stepShow(state: ShowState, input: SimInput, dt: number): SimEven
   } else if (state.throwT > 0) {
     state.throwT = Math.max(0, state.throwT - dt);
     state.prompt = null;
-    if (state.throwT > 1.5) { r.x += ((r.x < 0 ? -9.3 : 9.3) - r.x) * Math.min(1, dt * 3.2); r.yaw += dt * 14; }
+    if (state.throwT > THROW_LANDS_S) { r.x += ((r.x < 0 ? -9.3 : 9.3) - r.x) * Math.min(1, dt * 3.2); r.yaw += dt * 14; }
     r.scared = true;
     r.cased = false;
     r.holding = false;
