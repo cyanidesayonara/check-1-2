@@ -10,6 +10,7 @@ import { ClubHud } from '../ui/hud.ts';
 import { ClubView } from '../view/club.ts';
 import { installDebug } from './debug.ts';
 import { loadFonts } from './fonts.ts';
+import { loadHeads } from '../view/heads.ts';
 import { ControllerInput } from './input.ts';
 import { IntroController } from './introFlow.ts';
 import { OtherCase } from './otherCase.ts';
@@ -35,6 +36,7 @@ const state = createShow(Date.now() & 0x7fffffff);
 let view: ClubView;
 await loadFonts();
 try {
+  await loadHeads();
   view = new ClubView(canvas, state);
 } catch (err) {
   loadEl.textContent = 'This browser could not start WebGL graphics.';

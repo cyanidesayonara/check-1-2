@@ -7,12 +7,13 @@ import { THROW_LANDS_S, trackHealth, type ShowState, type VenueId } from '../sim
 import { animateBand, looksHealthy } from './animate.ts';
 import { StageEffects } from './effects.ts';
 import { applyIntroCamera, sampleIntroVisuals, type IntroState, type IntroVisuals } from './intro.ts';
-import { RoadieRig, type PersonRig } from './person.ts';
 import { Quality } from './quality.ts';
+import type { PersonRig } from './rig.ts';
+import { RoadieRig } from './roadie.ts';
 import { buildClubStage, type BuiltStage } from './stage.ts';
 import { buildReflections, RIM } from './surface.ts';
 import { VENUE_LOOKS } from './venues.ts';
-import { mountBand } from './wardrobe.ts';
+import { mountPlayer } from './wardrobe.ts';
 
 const SECTION_LOOK: Record<string, readonly [number, number, number]> = {
   Intro: [0x7a3cff, 0xff2f6e, 0.72], Verse: [0xff2f6e, 0x3a4dff, 0.62], Build: [0xffffff, 0xff2f6e, 0.82],
@@ -67,11 +68,19 @@ export class ClubView {
     this.roadieRig = new RoadieRig(this.scene);
     this.effects = new StageEffects(this.scene);
     this.lastCastRef = initialState.cast;
-    this.bandRigs = mountBand(this.scene, {}, initialState.cast);
+    this.bandRigs = Object.fromEntries(PLAYERS.map((k) => [k, mountPlayer(this.scene, k, initialState.cast)])) as Record<PlayerKind, PersonRig>;
     this.stage.paintLogos(initialState.cast.band);
+    this.fitMic();
 
     this.resize();
     window.addEventListener('resize', () => this.resize());
+  }
+
+  private arriving: PlayerKind[] = [];
+
+  /** The mic sits a little under the singer's mouth, whoever sings: the crowd came to see a face. */
+  private fitMic(): void {
+    this.stage.gearRigs.vocals.setHeight?.(this.bandRigs.vocals.mouthHeight - 0.15);
   }
 
   resize(): void {
@@ -124,9 +133,17 @@ export class ClubView {
     }
     if (state.cast !== this.lastCastRef) {
       this.lastCastRef = state.cast;
-      this.bandRigs = mountBand(this.scene, this.bandRigs, state.cast);
       this.stage.paintLogos(state.cast.band);
       this.snapCamera = true;
+      this.arriving = PLAYERS.filter((k) => k !== 'other');
+    }
+    // A new band walks in one a frame, or the picture would stand still while they all dress. A show waits for nobody.
+    while (this.arriving.length) {
+      const k = this.arriving.shift()!;
+      this.bandRigs[k].dispose();
+      this.bandRigs[k] = mountPlayer(this.scene, k, state.cast);
+      if (k === 'vocals') this.fitMic();
+      if (state.mode !== 'show') break;
     }
 
     const activeIntro = intro && intro.phase !== 'done' && state.mode === 'title' ? intro : undefined;

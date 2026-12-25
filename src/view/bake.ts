@@ -94,5 +94,5 @@ export function bake<T extends THREE.Object3D>(root: T): T {
 
 /** Frees what a retired model holds on the graphics card. Shared materials stay. */
 export function freeGeometry(root: THREE.Object3D): void {
-  root.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
+  root.traverse((o) => { if (o instanceof THREE.Mesh && !o.geometry.userData.shared) o.geometry.dispose(); });
 }

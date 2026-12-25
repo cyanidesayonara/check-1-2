@@ -39,6 +39,15 @@ Used on the stage and in the menus. Each license file sits beside its font, as t
 | `fonts/new-rocker.woff2`, `fonts/new-rocker-license.txt` | New Rocker, Impallari Type, Fontsource 5.3.1 | SIL OFL 1.1 | None required in the game |
 | `fonts/permanent-marker.woff2`, `fonts/permanent-marker-license.txt` | Permanent Marker, Font Diner, Fontsource 5.3.1 | Apache 2.0 | None required in the game |
 
+## People
+
+Everybody on stage wears one head, bent into many. `people/heads.mjs` makes it from the head in Santtu's own game Glorious Intersection, which is cut from the ICT Face Model Light. Every face there is a random mix and portrays nobody. The skin was painted by code there, not from photographs, and `people/skin.py` makes it smaller and softer. The license file sits beside the head, and the build puts every license here into `licenses.txt` on the page.
+
+| File | From | License | Credit |
+|---|---|---|---|
+| `people/heads.bin`, `people/heads-license.txt` | ICT Face Model Light, USC Institute for Creative Technologies, by way of Glorious Intersection | MIT | None required in the game, license text shipped |
+| `people/skin.webp`, `people/skin-bumps.webp` | Glorious Intersection, `tools/assets/skin.py` | Made by Santtu | None required |
+
 ## The prototype's song
 
 `prototype/song/*.mp3` is an original song, arranged by `music/render.py` on recordings that `music/samples.py` fetches at fixed versions. The recordings themselves are not in this repo. All five libraries are CC0, so no credit is required.

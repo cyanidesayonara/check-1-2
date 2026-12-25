@@ -82,7 +82,13 @@ export type PartName =
   | 'shades' | 'glasses' | 'monocle' | 'patch' | 'lashes' | 'moustache' | 'handlebar' | 'beard' | 'longbeard'
   | 'cape' | 'belt' | 'gown' | 'boa' | 'collar' | 'ruff' | 'beads' | 'tie' | 'braces' | 'apron' | 'secondkid';
 
+/** What they came in. The view knows how to cut and print each one. */
+export type WearName =
+  | 'glam' | 'sequins' | 'leather' | 'tails' | 'knit' | 'robe' | 'bandtee' | 'vest' | 'turtleneck' | 'funky' | 'stripes' | 'armor' | 'tunic'
+  | 'office' | 'feathers' | 'cardigan' | 'trench' | 'disco' | 'wetsuit' | 'velvet' | 'chefcoat' | 'holes' | 'tuxedo' | 'crew';
+
 export interface CharacterLook {
+  wear: WearName;
   shirt: number;
   legs: number;
   skin: number;
@@ -131,38 +137,38 @@ export interface BandIdentity {
 }
 
 export const SINGERS: readonly SingerProfile[] = [
-  { name: 'Rex Vanity', short: 'Rex', says: HE, flies: 'hair', look: { shirt: 0xd9b98a, legs: 0xd0246a, skin: 0xe0a583, hair: 0xf0c04a, shiny: true, boots: 0xf4f0e6, scale: 1.14, parts: ['mane', 'cape', 'belt'], cape: 0x5a1fa0 } },
-  { name: 'Duchess Volume', short: 'Duchess', says: SHE, flies: 'gown', look: { shirt: 0xc9a227, legs: 0xc9a227, skin: 0x8a5438, hair: 0x7a2fd0, shiny: true, boots: 0xc9a227, scale: 1.12, parts: ['beehive', 'gown', 'boa', 'lashes'], boa: 0xff5fa8 } },
-  { name: 'Blaze Pemberton', short: 'Blaze', says: HE, flies: 'quiff', look: { shirt: 0x1a1a1f, legs: 0x1a1a1f, skin: 0xf0bfa0, hair: 0x15121a, shiny: true, boots: 0xe8e2d0, scale: 0.92, wide: 0.95, parts: ['pompadour', 'sideburns', 'shades', 'belt', 'collar'], collar: 0xd8321e } },
-  { name: 'Lord Sequin', short: 'Sequin', says: HE, flies: 'cape', look: { shirt: 0xc8ccd8, legs: 0xc8ccd8, skin: 0xf3d3bd, hair: 0xf4f2ee, shiny: true, boots: 0x2a2a33, scale: 1.18, wide: 0.88, parts: ['mane', 'crown', 'monocle', 'ruff', 'cape', 'handlebar'], cape: 0xa3182c } },
-  { name: 'Mystic Brenda', short: 'Brenda', says: SHE, flies: 'perm', look: { shirt: 0x2f9e8f, legs: 0x5b2a86, skin: 0xe9b492, hair: 0xe2571e, boots: 0x3a2418, scale: 1.0, wide: 1.12, parts: ['perm', 'headband', 'glasses', 'cape', 'beads'], cape: 0x8a4a1a, band: 0xf2ecdc } },
-  { name: 'The Great Zoltan\u2019t', short: 'Zoltan\u2019t', says: THEY, flies: 'beard', look: { shirt: 0x2b2f86, legs: 0x2b2f86, skin: 0xc99574, hair: 0xe4e2ea, boots: 0x3a2418, scale: 1.08, parts: ['wizard', 'longbeard', 'gown', 'cape', 'belt'], cape: 0x2b2f86, hat: 0x2b2f86 } },
+  { name: 'Rex Vanity', short: 'Rex', says: HE, flies: 'hair', look: { wear: 'glam', shirt: 0xd9951a, legs: 0xd0246a, skin: 0xe0a583, hair: 0xf0c04a, shiny: true, boots: 0xf4f0e6, scale: 1.14, parts: ['mane', 'cape', 'belt'], cape: 0x5a1fa0 } },
+  { name: 'Duchess Volume', short: 'Duchess', says: SHE, flies: 'gown', look: { wear: 'sequins', shirt: 0xc9a227, legs: 0xc9a227, skin: 0x8a5438, hair: 0x7a2fd0, shiny: true, boots: 0xc9a227, scale: 1.12, parts: ['beehive', 'gown', 'boa', 'lashes'], boa: 0xff5fa8 } },
+  { name: 'Blaze Pemberton', short: 'Blaze', says: HE, flies: 'quiff', look: { wear: 'leather', shirt: 0x1a1a1f, legs: 0x1a1a1f, skin: 0xf0bfa0, hair: 0x15121a, shiny: true, boots: 0xe8e2d0, scale: 0.92, wide: 0.95, parts: ['pompadour', 'sideburns', 'shades', 'belt', 'collar'], collar: 0xd8321e } },
+  { name: 'Lord Sequin', short: 'Sequin', says: HE, flies: 'cape', look: { wear: 'tails', shirt: 0xc8ccd8, legs: 0xc8ccd8, skin: 0xf3d3bd, hair: 0xf4f2ee, shiny: true, boots: 0x2a2a33, scale: 1.18, wide: 0.88, parts: ['mane', 'crown', 'monocle', 'ruff', 'cape', 'handlebar'], cape: 0xa3182c } },
+  { name: 'Mystic Brenda', short: 'Brenda', says: SHE, flies: 'perm', look: { wear: 'knit', shirt: 0x2f9e8f, legs: 0x5b2a86, skin: 0xe9b492, hair: 0xe2571e, boots: 0x3a2418, scale: 1.0, wide: 1.12, parts: ['perm', 'headband', 'glasses', 'cape', 'beads'], cape: 0x8a4a1a, band: 0xf2ecdc } },
+  { name: 'The Great Zoltan\u2019t', short: 'Zoltan\u2019t', says: THEY, flies: 'beard', look: { wear: 'robe', shirt: 0x2b2f86, legs: 0x2b2f86, skin: 0xc99574, hair: 0xe4e2ea, boots: 0x3a2418, scale: 1.08, parts: ['wizard', 'longbeard', 'gown', 'cape', 'belt'], cape: 0x2b2f86, hat: 0x2b2f86 } },
 ];
 
 export const PLAYERS_FOR_HIRE: readonly PlayerProfile[] = [
-  { name: 'Gristle McPhee', short: 'Gristle', who: 'once fell off a ferry on purpose', look: { shirt: 0x2f6f78, legs: 0x1b1a22, skin: 0x8a5a40, hair: 0x141217, sleeves: false, axe: 0xf0c21a, parts: ['spikes', 'patch'] } },
-  { name: 'Big Dennis', short: 'Dennis', who: 'also fits kitchens', look: { shirt: 0xe9e4d6, legs: 0x2c4a7a, skin: 0xf0b79a, hair: 0x5a3a22, sleeves: false, belly: true, wide: 1.36, scale: 1.08, axe: 0xb0201c, parts: ['bowler', 'moustache', 'braces'] } },
-  { name: 'Tall Colin', short: 'Colin', who: 'has not spoken since the second album', look: { shirt: 0x4b4954, legs: 0x26242c, skin: 0xe6bd9c, hair: 0x3a2a20, scale: 1.16, wide: 0.86, axe: 0x3366aa, parts: ['tophat', 'sideburns'] } },
-  { name: 'Auntie Voltage', short: 'Auntie', who: 'is nobody\u2019s actual aunt', look: { shirt: 0xb99a3a, legs: 0x3a2f2a, skin: 0x6e4530, hair: 0x1a1512, axe: 0xff7a2a, parts: ['afro', 'shades', 'beads'] } },
-  { name: 'Spoons Malone', short: 'Spoons', who: 'was promised sandwiches', look: { shirt: 0xc7c2b4, legs: 0x2a3552, skin: 0xf0c3a5, hair: 0xb04a1e, sleeves: false, wide: 1.1, axe: 0x2f9e55, parts: ['mop', 'headband'], band: 0xc92a24 } },
-  { name: 'Sir Reginald Clank', short: 'Reginald', who: 'insists on the armor', look: { shirt: 0x9aa0aa, legs: 0x8a909a, skin: 0x9aa0aa, hair: 0xc92a24, shiny: true, wide: 1.08, axe: 0xd8d8e0, parts: ['knight'] } },
-  { name: 'Olaf the Reasonable', short: 'Olaf', who: 'only pillages by appointment', look: { shirt: 0x6b4a2a, legs: 0x4a4038, skin: 0xf0bfa0, hair: 0xd9822b, sleeves: false, wide: 1.2, scale: 1.05, axe: 0x6b3a22, parts: ['viking', 'beard', 'braids'] } },
-  { name: 'Kevin from Accounts', short: 'Kevin', who: 'came for the receipts and never left', look: { shirt: 0xdfe6ee, legs: 0x4a4e58, skin: 0xf2cdb4, hair: 0x6a5138, wide: 0.92, axe: 0x8a8f98, parts: ['combover', 'glasses', 'tie'], tie: 0xa3182c } },
-  { name: 'Gerald, a Pigeon', short: 'Gerald', who: 'has never been seen without the head', look: { shirt: 0x8a8f9c, legs: 0xd9822b, skin: 0x8a8f9c, hair: 0x5f6472, belly: true, wide: 1.14, axe: 0xb9c4a0, parts: ['pigeon'] } },
-  { name: 'Granny Carnage', short: 'Granny', who: 'bakes between songs', look: { shirt: 0xe88fb0, legs: 0x6a5a7a, skin: 0xf0cdb8, hair: 0xd6d3da, scale: 0.86, wide: 1.1, axe: 0x15121a, parts: ['bun', 'glasses', 'gown', 'beads'] } },
-  { name: 'Mr. Normal Adult', short: 'Mr. Adult', who: 'is definitely one person', look: { shirt: 0xb59a6a, legs: 0xb59a6a, skin: 0xf0c3a5, hair: 0x2a1c14, scale: 1.17, wide: 0.95, axe: 0xe8d44a, parts: ['fedora', 'moustache', 'gown', 'belt', 'secondkid'], hat: 0x6a5232 } },
-  { name: 'Disco Lazarus', short: 'Lazarus', who: 'sleeps upright', look: { shirt: 0xf2f0ea, legs: 0xf2f0ea, skin: 0xb87a55, hair: 0x2a160c, shiny: true, axe: 0xff4fa0, parts: ['perm', 'shades', 'collar', 'beads', 'handlebar'], collar: 0xf2f0ea } },
-  { name: 'Wet Susan', short: 'Susan', who: 'came here straight from the sea', look: { shirt: 0x1d3f5a, legs: 0x1d3f5a, skin: 0xf0c3a5, hair: 0xf0c21a, shiny: true, boots: 0xf0c21a, axe: 0x20b6c0, parts: ['snorkel'] } },
-  { name: 'Baron von Hum', short: 'Baron', who: 'lost the castle in a card game', look: { shirt: 0x2a1420, legs: 0x17131a, skin: 0xdfe0d2, hair: 0x17131a, scale: 1.1, wide: 0.86, axe: 0x5a0f1c, parts: ['widow', 'monocle', 'handlebar', 'ruff'] } },
-  { name: 'Chef Inferno', short: 'Chef', who: 'has left something in the oven', look: { shirt: 0xf4f1e8, legs: 0x3d4654, skin: 0xe8a07a, hair: 0x2a1c14, belly: true, wide: 1.22, axe: 0xf07018, parts: ['chef', 'moustache', 'apron'] } },
-  { name: 'Moth', short: 'Moth', who: 'cannot see any of this', look: { shirt: 0x3a3440, legs: 0x201d26, skin: 0xe9e2dc, hair: 0x241c30, wide: 0.84, axe: 0x4a3a5a, parts: ['curtain'] } },
+  { name: 'Gristle McPhee', short: 'Gristle', who: 'once fell off a ferry on purpose', look: { wear: 'bandtee', shirt: 0x2f6f78, legs: 0x1b1a22, skin: 0x8a5a40, hair: 0x141217, sleeves: false, axe: 0xf0c21a, parts: ['spikes', 'patch'] } },
+  { name: 'Big Dennis', short: 'Dennis', who: 'also fits kitchens', look: { wear: 'vest', shirt: 0xe9e4d6, legs: 0x2c4a7a, skin: 0xf0b79a, hair: 0x5a3a22, sleeves: false, belly: true, wide: 1.36, scale: 1.08, axe: 0xb0201c, parts: ['bowler', 'moustache', 'braces'] } },
+  { name: 'Tall Colin', short: 'Colin', who: 'has not spoken since the second album', look: { wear: 'turtleneck', shirt: 0x4b4954, legs: 0x26242c, skin: 0xe6bd9c, hair: 0x3a2a20, scale: 1.16, wide: 0.86, axe: 0x3366aa, parts: ['tophat', 'sideburns'] } },
+  { name: 'Auntie Voltage', short: 'Auntie', who: 'is nobody\u2019s actual aunt', look: { wear: 'funky', shirt: 0xb99a3a, legs: 0x3a2f2a, skin: 0x6e4530, hair: 0x1a1512, axe: 0xff7a2a, parts: ['afro', 'shades', 'beads'] } },
+  { name: 'Spoons Malone', short: 'Spoons', who: 'was promised sandwiches', look: { wear: 'stripes', shirt: 0xc7c2b4, legs: 0x2a3552, skin: 0xf0c3a5, hair: 0xb04a1e, sleeves: false, wide: 1.1, axe: 0x2f9e55, parts: ['mop', 'headband'], band: 0xc92a24 } },
+  { name: 'Sir Reginald Clank', short: 'Reginald', who: 'insists on the armor', look: { wear: 'armor', shirt: 0x9aa0aa, legs: 0x8a909a, skin: 0x9aa0aa, hair: 0xc92a24, shiny: true, wide: 1.08, axe: 0xd8d8e0, parts: ['knight'] } },
+  { name: 'Olaf the Reasonable', short: 'Olaf', who: 'only pillages by appointment', look: { wear: 'tunic', shirt: 0x6b4a2a, legs: 0x4a4038, skin: 0xf0bfa0, hair: 0xd9822b, sleeves: false, wide: 1.2, scale: 1.05, axe: 0x6b3a22, parts: ['viking', 'beard', 'braids'] } },
+  { name: 'Kevin from Accounts', short: 'Kevin', who: 'came for the receipts and never left', look: { wear: 'office', shirt: 0xdfe6ee, legs: 0x4a4e58, skin: 0xf2cdb4, hair: 0x6a5138, wide: 0.92, axe: 0x8a8f98, parts: ['combover', 'glasses', 'tie'], tie: 0xa3182c } },
+  { name: 'Gerald, a Pigeon', short: 'Gerald', who: 'has never been seen without the head', look: { wear: 'feathers', shirt: 0x8a8f9c, legs: 0xd9822b, skin: 0x8a8f9c, hair: 0x5f6472, belly: true, wide: 1.14, axe: 0xb9c4a0, parts: ['pigeon'] } },
+  { name: 'Granny Carnage', short: 'Granny', who: 'bakes between songs', look: { wear: 'cardigan', shirt: 0xe88fb0, legs: 0x6a5a7a, skin: 0xf0cdb8, hair: 0xd6d3da, scale: 0.86, wide: 1.1, axe: 0x15121a, parts: ['bun', 'glasses', 'gown', 'beads'] } },
+  { name: 'Mr. Normal Adult', short: 'Mr. Adult', who: 'is definitely one person', look: { wear: 'trench', shirt: 0xb59a6a, legs: 0xb59a6a, skin: 0xf0c3a5, hair: 0x2a1c14, scale: 1.17, wide: 0.95, axe: 0xe8d44a, parts: ['fedora', 'moustache', 'gown', 'belt', 'secondkid'], hat: 0x6a5232 } },
+  { name: 'Disco Lazarus', short: 'Lazarus', who: 'sleeps upright', look: { wear: 'disco', shirt: 0xf2f0ea, legs: 0xf2f0ea, skin: 0xb87a55, hair: 0x2a160c, shiny: true, axe: 0xff4fa0, parts: ['perm', 'shades', 'collar', 'beads', 'handlebar'], collar: 0xf2f0ea } },
+  { name: 'Wet Susan', short: 'Susan', who: 'came here straight from the sea', look: { wear: 'wetsuit', shirt: 0x1d3f5a, legs: 0x1d3f5a, skin: 0xf0c3a5, hair: 0xf0c21a, shiny: true, boots: 0xf0c21a, axe: 0x20b6c0, parts: ['snorkel'] } },
+  { name: 'Baron von Hum', short: 'Baron', who: 'lost the castle in a card game', look: { wear: 'velvet', shirt: 0x2a1420, legs: 0x17131a, skin: 0xdfe0d2, hair: 0x17131a, scale: 1.1, wide: 0.86, axe: 0x5a0f1c, parts: ['widow', 'monocle', 'handlebar', 'ruff'] } },
+  { name: 'Chef Inferno', short: 'Chef', who: 'has left something in the oven', look: { wear: 'chefcoat', shirt: 0xf4f1e8, legs: 0x3d4654, skin: 0xe8a07a, hair: 0x2a1c14, belly: true, wide: 1.22, axe: 0xf07018, parts: ['chef', 'moustache', 'apron'] } },
+  { name: 'Moth', short: 'Moth', who: 'cannot see any of this', look: { wear: 'holes', shirt: 0x3a3440, legs: 0x201d26, skin: 0xe9e2dc, hair: 0x241c30, wide: 0.84, axe: 0x4a3a5a, parts: ['curtain'] } },
 ];
 
 export const OTHER_HIMSELF: PlayerProfile = {
   name: 'OTHER',
   short: 'OTHER',
   who: 'is OTHER',
-  look: { shirt: 0x16151a, legs: 0x16151a, skin: 0xe9d6c6, hair: 0x9a97a0, scale: 1.16, wide: 0.86, parts: [] },
+  look: { wear: 'tuxedo', shirt: 0x16151a, legs: 0x16151a, skin: 0xe9d6c6, hair: 0x9a97a0, scale: 1.16, wide: 0.86, parts: [] },
 };
 
 const RAW_BANDS: readonly (readonly [string, string, MarkName])[] = [
