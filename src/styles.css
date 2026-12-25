@@ -496,15 +496,40 @@ kbd {
   #extras button { min-height: 34px; font-size: 12.5px; padding: 5px 10px; }
   #how { padding-block: 5px; font-size: 12px; }
   #left { width: 164px; padding: 7px 8px 8px; gap: 6px; }
+  #setupBar { width: 172px; padding: 8px 10px 9px; font-size: 13px; gap: 4px; }
+  #setupBar b { font-size: 18px; }
   .label { font-size: 12.5px; margin-bottom: 4px; }
   .track { height: 11px; }
-  #caption { max-width: calc(100vw - 390px); padding: 6px 12px; }
+  /* Between the panel and Pause, which is not the middle of the screen. */
+  #caption { left: calc(var(--safe-l) + 182px); right: calc(var(--safe-r) + 88px); margin-inline: auto; transform: none; max-width: calc(100vw - var(--safe-l) - var(--safe-r) - 270px); padding: 6px 12px; }
   #tip, #tutorialBar { font-size: 13.5px; padding: 6px 12px; max-width: calc(100vw - 340px); }
   #tapMicBtn { font-size: 20px; padding: 12px 24px; }
   #pauseSheet > div { padding: 14px 18px; gap: 8px; width: min(520px, 100%); }
   #pauseSheet h2 { font-size: 28px; }
   .knobs { grid-template-columns: 1fr 1fr; column-gap: 16px; }
   .knobs button:nth-child(2) { border-top: 1px solid #c4b99f; }
+}
+
+/* Texts and the desk stay clear of the thumbs: between the stick and the buttons, or above both on an upright phone. */
+[data-desk] :is(#tip, #tutorialBar) { bottom: calc(var(--safe-b) + 74px); }
+[data-device="touch"] :is(#tip, #tutorialBar, #desk) {
+  --side-l: calc(var(--safe-l) + 108px);
+  --side-r: calc(var(--safe-r) + 176px);
+  left: var(--side-l);
+  right: var(--side-r);
+  margin-inline: auto;
+  transform: none;
+  max-width: calc(100vw - var(--side-l) - var(--side-r));
+}
+[data-device="touch"] #desk { display: grid; grid-template-columns: repeat(4, minmax(0, 72px)); gap: 4px; padding: 5px; }
+[data-device="touch"] #desk[hidden] { display: none; }
+[data-device="touch"] .ch { width: auto; padding: 5px 5px 4px; }
+[data-device="touch"] .ch b { font-size: 12px; }
+[data-device="touch"] .ch small { display: none; }
+[data-device="touch"] .ch i { width: 7px; height: 7px; right: 4px; top: 4px; }
+@media (orientation: portrait) {
+  [data-device="touch"] :is(#tip, #tutorialBar, #desk) { --side-l: 12px; --side-r: 12px; bottom: calc(var(--safe-b) + 122px); }
+  [data-device="touch"][data-desk] :is(#tip, #tutorialBar) { bottom: calc(var(--safe-b) + 190px); }
 }
 
 @media (prefers-reduced-motion: reduce) {

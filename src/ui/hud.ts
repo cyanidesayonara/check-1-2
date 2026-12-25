@@ -269,6 +269,7 @@ export class ClubHud {
 
     const showDesk = state.settings.desk && !state.watch;
     el('desk').hidden = !showDesk;
+    document.body.toggleAttribute('data-desk', showDesk);
     if (showDesk) {
       for (const k of KINDS) {
         const cell = this.deskCells[k];
@@ -347,8 +348,13 @@ export class ClubHud {
       : p.text;
     setText(promptEl.children[1] ?? null, label);
     const pos = projector.project(state.roadie.x, 2.22, state.roadie.z);
-    promptEl.style.left = `${clamp(pos.x, 125, window.innerWidth - 125)}px`;
-    promptEl.style.top = `${clamp(pos.y, 92, window.innerHeight - 135)}px`;
+    const y = clamp(pos.y, 104, window.innerHeight - 135);
+    // Never over the panel in the corner: at soundcheck that is a button.
+    const half = promptEl.offsetWidth / 2;
+    const panel = el(state.mode === 'setup' ? 'setupBar' : 'left').getBoundingClientRect();
+    const minX = y - promptEl.offsetHeight < panel.bottom ? panel.right + 8 + half : half + 8;
+    promptEl.style.left = `${Math.max(minX, Math.min(pos.x, window.innerWidth - half - 8))}px`;
+    promptEl.style.top = `${y}px`;
   }
 
   private updateTip(state: ShowState): void {

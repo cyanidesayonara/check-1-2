@@ -215,6 +215,50 @@ def check_own_song(g):
     g.expect(f'a broken file is named ("{note}")', 'a_drums.wav' in note, True)
 
 
+# Anything a thumb or an eye needs that has something else on top of it.
+OVERLAPS = """() => {
+  const ids = ['left', 'setupBar', 'openDoorsBtn', 'caption', 'pauseBtn', 'prompt', 'tip', 'tutorialBar', 'desk', 'knobBase'];
+  const seen = [...ids.map((id) => document.getElementById(id)), ...document.querySelectorAll('#acts button')]
+    .filter((e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden' && (e.id !== 'caption' || e.classList.contains('on')));
+  const found = [];
+  const name = (e) => e.id || e.textContent;
+  for (const [i, a] of seen.entries()) {
+    const p = a.getBoundingClientRect();
+    if (p.left < -1 || p.top < -1 || p.right > innerWidth + 1 || p.bottom > innerHeight + 1) found.push(name(a) + ' leaves the screen');
+    for (const b of seen.slice(i + 1)) {
+      if (a.contains(b) || b.contains(a)) continue;
+      const q = b.getBoundingClientRect();
+      if (Math.min(p.right, q.right) - Math.max(p.left, q.left) > 2 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 2) found.push(name(a) + ' and ' + name(b));
+    }
+  }
+  return found;
+}"""
+
+
+def check_phone(g):
+    """Every moment of a show, on small and large phones, both ways up, with the desk and without it."""
+    for width, height in ((568, 320), (667, 375), (844, 390), (390, 844)):
+        g.page.set_viewport_size({'width': width, 'height': height})
+        for desk in ('false', 'true'):
+            where = f'{width}x{height}{" with the desk" if desk == "true" else ""}'
+            g.title()
+            g.js(f"clubDebug.state.settings.desk = {desk}; clubDebug.launch('show')")
+            g.js('for (let i = 0; i < 30; i++) clubDebug.simStep(1 / 60);')
+            g.frames(2)
+            g.expect(f'{where}, soundcheck', g.js(OVERLAPS), [])
+            g.show()
+            for what, code in (('hiding', 's.lookActiveT = 5; s.roadie.x = -3; s.roadie.z = 1.6;'),
+                               ('carrying a plug', "s.lookActiveT = 0; s.gear.guitar.strip = null; s.gear.guitar.plug = 'hand'; s.roadie.carryingPlug = 'guitar';"),
+                               ('a broken amp', "s.roadie.carryingPlug = null; s.gear.guitar.strip = 0; s.gear.bass.fault = 'cut'; s.pastFaults = [{}]; s.badT = 2; s.roadie.x = s.gear.bass.x; s.roadie.z = s.gear.bass.z + 1;")):
+                g.js('(() => { const s = clubDebug.state; ' + code + ' })()')
+                g.frames(2)
+                g.expect(f'{where}, {what}', g.js(OVERLAPS), [])
+        g.title()
+        g.js("clubDebug.launch('tutorial')")
+        g.frames(2)
+        g.expect(f'{width}x{height}, tutorial', g.js(OVERLAPS), [])
+
+
 def ready(page):
     page.wait_for_function('Boolean(window.clubDebug && window.clubDebug.mixer.ready)', timeout=60000)
     page.evaluate('clubDebug.freeze(true); clubDebug.skipIntro(); clubDebug.step(1 / 60);')
@@ -240,7 +284,15 @@ def main():
                 found = len(g.problems)
                 check(g)
                 print(f'{check.__name__[6:]}: {"ok" if len(g.problems) == found else json.dumps(g.problems[found:], indent=2)}', flush=True)
-            problems += g.problems
+            phone = browser.new_context(viewport={'width': 667, 'height': 375}, has_touch=True, is_mobile=True).new_page()
+            phone.on('pageerror', lambda e: problems.append(f'pageerror: {e}'))
+            phone.goto(f'http://127.0.0.1:{port}/#debug')
+            ready(phone)
+            phone.touchscreen.tap(330, 4)
+            hand = Game(phone)
+            check_phone(hand)
+            print(f'phone: {"ok" if not hand.problems else json.dumps(hand.problems, indent=2)}', flush=True)
+            problems += g.problems + hand.problems
             browser.close()
     finally:
         httpd.shutdown()

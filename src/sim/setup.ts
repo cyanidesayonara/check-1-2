@@ -203,7 +203,7 @@ export function startGig(state: ShowState, kind: 'show' | 'watch', opts: { skipS
     return beginWalkOn(state);
   }
   applyPreShowLoads(state);
-  events.push({ type: 'caption', text: 'Soundcheck! Tape cables down and check strip loads before doors open.', secs: 4.0 });
+  events.push({ type: 'caption', text: 'Soundcheck! Tape the cables, balance the strips.', secs: 4.0 });
   return events;
 }
 
