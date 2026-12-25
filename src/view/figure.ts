@@ -2,11 +2,11 @@
 
 import * as THREE from 'three';
 import type { CharacterLook } from '../sim/roster.ts';
-import { SHEET } from './brushes.ts';
+import { ARMHOLE, SHEET } from './brushes.ts';
 import { SKIN } from './heads.ts';
 import { along, ARM, armAt, armRest, DOWN, FLOOR, hipOf, LEG, LEG_REST, OUT, sculptLayers, shoulderOf } from './layers.ts';
 import { outfitOf } from './outfits.ts';
-import { Clay, clamp01, egg, skinOf, smooth, toGeometry, weld, type Field, type Hide, type V3 } from './sculpt.ts';
+import { clamp01, Clay, cut, egg, type Field, type Hide, skinOf, smooth, toGeometry, type V3, weld } from './sculpt.ts';
 import { clayMaterial, FINE } from './surface.ts';
 import { tailor } from './tailor.ts';
 
@@ -45,10 +45,20 @@ function bones(look: CharacterLook, legs: boolean): Weigh {
   };
 }
 
+/** Farther than this from the middle of an arm it is somebody's side, in meters. */
+const SLEEVE_FAR = 0.115;
+
+/** Over 0 on a sleeve, under 0 on the chest and back, 0 along the armhole. */
+function sewn(look: CharacterLook, x: number, y: number, z: number): number {
+  const { t, off } = armAt(look, x, y, z);
+  return Math.min((t - ARMHOLE) * ARM, SLEEVE_FAR - off);
+}
+
 type Sheet = 'none' | 'torso' | 'legs' | 'skirt';
 
 /** Lays the cloth flat: where on the painted sheet each corner of each triangle is. Seams get their points twice. */
-function spread(h: Hide, sheet: Sheet, look: CharacterLook): { hide: Hide; uv: number[] } {
+function spread(whole: Hide, sheet: Sheet, look: CharacterLook): { hide: Hide; uv: number[] } {
+  const h = sheet === 'torso' ? cut(whole, (x, y, z) => sewn(look, x, y, z)) : whole;
   const out: Hide = { pos: [], normal: [], color: [], finish: [], index: [] };
   const uv: number[] = [];
   const made = new Map<number, number>();
@@ -74,8 +84,7 @@ function spread(h: Hide, sheet: Sheet, look: CharacterLook): { hide: Hide; uv: n
     const mid = [0, 1, 2].map((a) => tri.reduce((sum, v) => sum + P[v * 3 + a]!, 0) / 3) as [number, number, number];
     let region = 0;
     if (sheet === 'torso') {
-      const { t, off } = armAt(look, ...mid);
-      region = t > 0.18 && off < 0.115 ? 2 : mid[2] < 0 ? 1 : 0;
+      region = sewn(look, ...mid) > 0 ? 2 : mid[2] < 0 ? 1 : 0;
     } else if (sheet === 'skirt') region = mid[2] < 0 ? 1 : 0;
     for (const v of tri) {
       const key = v * 3 + region;

@@ -176,7 +176,8 @@ export const PRINTS: Record<WearName, (look: CharacterLook) => Print> = {
         word(g, '?', X(-0.09), Y(0.42), 30, '#c92a24');
       },
       back: s,
-      sleeve: s,
+      // As wide on the arm as on the chest, though the sheet is stretched differently there.
+      sleeve: (g) => bands(g, ['', '#2f6f58'], 39, 56),
       leg: (g) => {
         seam(g, LX(0.04), 0, LX(0.04), SQ);
         fill(g, '#8a3a2a', LX(0.45), 205, LX(0.75), 200, LX(0.77), 262, LX(0.46), 268);

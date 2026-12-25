@@ -9,6 +9,8 @@ export type G = CanvasRenderingContext2D;
 const TOP = 0.7;
 const TALL = 0.83;
 
+/** Sleeves are sewn on this far down the upper arm. 0 is the shoulder and 1 the elbow. */
+export const ARMHOLE = 0.18;
 /** Where things are on the sheet, from 0 to 1. */
 export const SHEET = {
   /** A white corner, for everything that is not cloth. */

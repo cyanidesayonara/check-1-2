@@ -269,3 +269,36 @@ export function toGeometry(h: Hide): THREE.BufferGeometry {
   g.setIndex(h.index);
   return g;
 }
+
+/** Splits every triangle that crosses the line where `side` is 0, so two pieces of cloth can meet along it. */
+export function cut(h: Hide, side: Field): Hide {
+  const out: Hide = { pos: [...h.pos], normal: [...h.normal], color: [...h.color], finish: [...h.finish], index: [] };
+  const val = Array.from({ length: h.finish.length }, (_, i) => side(h.pos[i * 3]!, h.pos[i * 3 + 1]!, h.pos[i * 3 + 2]!));
+  const between = new Map<string, number>();
+  const split = (a: number, b: number): number => {
+    const key = a < b ? `${a},${b}` : `${b},${a}`;
+    const known = between.get(key);
+    if (known !== undefined) return known;
+    const t = val[a]! / (val[a]! - val[b]!);
+    const at = out.finish.length;
+    for (const part of ['pos', 'normal', 'color'] as const) for (let k = 0; k < 3; k++) out[part].push(mix(h[part][a * 3 + k]!, h[part][b * 3 + k]!, t));
+    out.finish.push(mix(h.finish[a]!, h.finish[b]!, t));
+    between.set(key, at);
+    return at;
+  };
+  for (let i = 0; i < h.index.length; i += 3) {
+    const tri = [h.index[i]!, h.index[i + 1]!, h.index[i + 2]!] as const;
+    const over = tri.map((v) => val[v]! > 0);
+    const n = over.filter(Boolean).length;
+    if (n === 0 || n === 3) {
+      out.index.push(...tri);
+      continue;
+    }
+    // The corner that is alone on its side, then the other two in the same order.
+    const lone = over.indexOf(n === 1);
+    const [a, b, c] = [tri[lone]!, tri[(lone + 1) % 3]!, tri[(lone + 2) % 3]!];
+    const [p, q] = [split(a, b), split(a, c)];
+    out.index.push(a, p, q, p, b, c, p, c, q);
+  }
+  return out;
+}

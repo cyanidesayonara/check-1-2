@@ -2,7 +2,7 @@
 
 import * as THREE from 'three';
 import type { CharacterLook } from '../sim/roster.ts';
-import { type G, SQ, Y, hexCss, speck, line } from './brushes.ts';
+import { ARMHOLE, type G, hexCss, line, seam, speck, SQ, Y } from './brushes.ts';
 import { makeTexture } from './materials.ts';
 import type { Outfit } from './outfits.ts';
 import { PRINTS } from './prints.ts';
@@ -22,6 +22,9 @@ function grain(g: G, knit: boolean): void {
     line(g, i % 2 ? 'rgba(0,0,0,0.07)' : 'rgba(255,255,255,0.05)', 1.2, x, y, i % 4 < 2 ? x + l : x, i % 4 < 2 ? y : y + l);
   }
 }
+
+/** The seam lies a stitch below the armhole. Two lengths of arm fill the sheet from top to bottom. */
+const SEAM_AT = (ARMHOLE / 2) * SQ + 5;
 
 export function tailor(look: CharacterLook, wear: Outfit): THREE.CanvasTexture {
   const size = FINE ? 1024 : 512;
@@ -51,7 +54,12 @@ export function tailor(look: CharacterLook, wear: Outfit): THREE.CanvasTexture {
     part(0, 0, shirt, print.front, edge);
     part(1, 0, shirt, print.back, edge);
     part(0, 1, legs, print.leg, null);
-    part(1, 1, shirt, print.sleeve, look.sleeves === false ? 142 : 436);
+    // A sleeve starts at the armhole, with the seam that holds it on.
+    const sleeve = (q: G) => {
+      print.sleeve?.(q);
+      if (!wear.metal) seam(q, 0, SEAM_AT, SQ, SEAM_AT);
+    };
+    part(1, 1, shirt, sleeve, look.sleeves === false ? 142 : 436);
     g.fillStyle = '#ffffff';
     g.fillRect(size * 0.97, size * 0.96, size * 0.03, size * 0.04);
   });

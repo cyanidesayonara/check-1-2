@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Clay, egg, skinOf, tube, weld, type Hide } from '../src/view/sculpt.ts';
+import { Clay, cut, egg, skinOf, tube, weld, type Hide } from '../src/view/sculpt.ts';
 
 const paint = { color: () => {} };
 
@@ -63,5 +63,19 @@ describe('sculpting', () => {
     const two = weld(ball, ball);
     expect(two.index.length).toBe(ball.index.length * 2);
     expect(Math.max(...two.index)).toBe((ball.pos.length / 3) * 2 - 1);
+  });
+
+  it('cuts cloth along a line without opening a hole in it', () => {
+    const ball = skinOf(egg([0, 0, 0], 0.1), [-0.13, -0.13, -0.13], [0.13, 0.13, 0.13], 0.02, paint);
+    const side = (x: number, y: number) => x * 0.8 + y * 0.6 - 0.031;
+    const got = cut(ball, side);
+    expect(look(got).open).toBe(0);
+    expect(look(got).volume).toBeCloseTo(look(ball).volume, 6);
+    const at = (v: number) => side(got.pos[v * 3]!, got.pos[v * 3 + 1]!);
+    for (let i = 0; i < got.index.length; i += 3) {
+      const three = [0, 1, 2].map((k) => at(got.index[i + k]!));
+      // No triangle has one corner on each piece.
+      expect(Math.min(...three) < -1e-9 && Math.max(...three) > 1e-9).toBe(false);
+    }
   });
 });
