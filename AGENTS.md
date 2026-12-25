@@ -31,6 +31,7 @@ For now nothing merges without Santtu's word, and a feel, choice or look change 
 | `src/view/` | three.js: stage, light, haze, crowd, band |
 | `src/ui/` | What is drawn over the picture, as little as possible |
 | `src/app/` | Starts it all, reads the controller |
+| `people/` | Makes the head file in `assets/people/`. Run by hand, needs Glorious Intersection beside it |
 | `prototype/` | The sketch. Nothing in `src/` imports it |
 
 `src/sim` imports nothing. `audio`, `view` and `ui` may import `sim` and not each other. `app` may import all of them. Only `view` and `app` may import three. `tools/check.mjs` holds this.

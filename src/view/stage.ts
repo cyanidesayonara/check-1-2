@@ -12,7 +12,7 @@ import { buildKit } from './kit.ts';
 import {
   box, cyl, glowSprite, HAZE_TEX, labelMesh, M, makeTexture, paintBanner, paintDrumhead, SOFT_GLOW, std,
 } from './materials.ts';
-import { flightCaseMesh } from './person.ts';
+import { flightCaseMesh } from './roadie.ts';
 import { drawFolds, plankSurface } from './textures.ts';
 import { buildVenueShells, VENUE_LOOKS } from './venues.ts';
 

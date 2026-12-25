@@ -92,6 +92,8 @@ export interface GearRig {
   lid?: THREE.Group;
   blades?: THREE.Group;
   stand?: THREE.Group;
+  /** Slides the mic up or down its stand to a mouth at this height. */
+  setHeight?: (y: number) => void;
 }
 
 export interface StripRig {
@@ -208,6 +210,9 @@ function buildScarf(): THREE.Group {
   return g;
 }
 
+/** The middle of the mic on a stand nobody has touched. */
+const MIC_Y = 1.6;
+
 export function buildGearRig(kind: GearKind): GearRig {
   let group = new THREE.Group();
   let ledPos: [number, number, number] = [0, 1, 0];
@@ -215,6 +220,7 @@ export function buildGearRig(kind: GearKind): GearRig {
   let lid: THREE.Group | undefined;
   let blades: THREE.Group | undefined;
   let stand: THREE.Group | undefined;
+  let setHeight: GearRig['setHeight'];
 
   if (kind === 'guitar') {
     ({ group, ledPos, top } = buildAmpBox(1.15, 1.5, 0.55, 'Loudmouth', '#5c4a3a'));
@@ -255,7 +261,9 @@ export function buildGearRig(kind: GearKind): GearRig {
     group.add(cyl(0.19, 0.215, 0.035, M.black, 0, 0.022, 0, 32), cyl(0.05, 0.075, 0.04, M.chrome, 0, 0.055, 0), contactShadow(SOFT_GLOW, 0.8, 0.8, 0.7));
     stand = live(new THREE.Group());
     stand.position.set(0, 0.05, 0);
-    stand.add(cyl(0.018, 0.022, 0.86, M.chrome, 0, 0.42, 0, 14), cyl(0.013, 0.013, 0.66, M.chrome, 0, 1.12, 0, 12), cyl(0.03, 0.03, 0.09, M.black, 0, 0.86, 0, 14));
+    stand.add(cyl(0.018, 0.022, 0.86, M.chrome, 0, 0.42, 0, 14), cyl(0.03, 0.03, 0.09, M.black, 0, 0.86, 0, 14));
+    const mast = live(new THREE.Group());
+    mast.add(cyl(0.013, 0.013, 0.66, M.chrome, 0, 1.12, 0, 12));
     const holder = solid(taper(0.021, 0.034, 0.17), std(0x26242b, 0.42, { metalness: 0.4 }), 0, 1.478, -0.055);
     holder.rotation.x = -0.8;
     const micBall = new THREE.Mesh(new THREE.SphereGeometry(0.056, 24, 16), std(0x8d8d96, 0.42, { metalness: 0.85 }));
@@ -269,11 +277,13 @@ export function buildGearRig(kind: GearKind): GearRig {
       const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.0565, 0.0016, 4, 24), wire);
       hoop.position.copy(micBall.position);
       hoop.rotation.set(-0.8, (i / 7) * Math.PI, 0);
-      stand.add(hoop);
+      mast.add(hoop);
     }
     const scarf = buildScarf();
     scarf.position.set(0, 1.0, 0.012);
-    stand.add(holder, micBall, band, scarf);
+    mast.add(holder, micBall, band);
+    stand.add(mast, scarf);
+    setHeight = (y) => { mast.position.y = Math.max(-0.22, Math.min(0.24, y - MIC_Y)); };
     group.add(stand);
     ledPos = [0, 1.075, 0.022]; // Above the knot: lower down, the scarf blows over it.
     top = 1.62;
@@ -367,5 +377,5 @@ export function buildGearRig(kind: GearKind): GearRig {
   if (kind === 'vocals') led.scale.setScalar(0.45);
   halo.position.copy(led.position);
   (stand ?? group).add(led, halo);
-  return { group: bake(group), ledMat, halo, tape, top, lid, blades, stand };
+  return { group: bake(group), ledMat, halo, tape, top, lid, blades, stand, setHeight };
 }
