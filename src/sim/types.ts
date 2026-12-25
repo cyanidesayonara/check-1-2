@@ -25,8 +25,17 @@ export const WIGGLE_TAPS = 3;
 export const THUMP_HITS = 2;
 /** Seconds holding up a sagging vocal mic stand center stage while the singer keeps singing. */
 export const DROOP_HOLD_S = 1.45;
-/** Ego penalty for checking a healthy amp instead of listening carefully. */
-export const WRONG_CHECK_EGO = -2.5;
+/**
+ * Ego lost for each healthy thing checked in a row. One mistake is cheap and trying them all is not: with a flat price
+ * a player who only guessed kept two Cellar shows out of three, and with this one about one in seven (tests/skill.test.ts).
+ */
+const WRONG_CHECK_EGO = [-2.5, -5, -9, -14, -20] as const;
+/** From this many wrong in a row the player is told that the singer minds. */
+export const GUESSING_STREAK = 2;
+
+export function wrongCheckEgo(streak: number): number {
+  return WRONG_CHECK_EGO[Math.min(streak, WRONG_CHECK_EGO.length) - 1] ?? 0;
+}
 /** Ego boost when a broken track comes back to life. */
 export const REPAIR_EGO = 6;
 /** Seconds of broken audio before the sound desk offers a helpful ear hint, and later a direct whisper. */

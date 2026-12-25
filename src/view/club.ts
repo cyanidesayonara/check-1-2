@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { KINDS, PLAYERS, STRIP_CAPACITY, type Cast, type PlayerKind } from '../sim/roster.ts';
 import { CAMERA_Z, followX, LOOK_SHARE, LOOK_Z } from './framing.ts';
 import { THROW_LANDS_S, trackHealth, type ShowState, type VenueId } from '../sim/show.ts';
-import { animateBand } from './animate.ts';
+import { animateBand, looksHealthy } from './animate.ts';
 import { StageEffects } from './effects.ts';
 import { applyIntroCamera, sampleIntroVisuals, type IntroState, type IntroVisuals } from './intro.ts';
 import { RoadieRig, type PersonRig } from './person.ts';
@@ -219,7 +219,7 @@ export class ClubView {
       rig.halo.material.opacity = s.tripped || Boolean(introVis && !introVis.bandVisible) ? 0 : 0.6;
     });
 
-    const drumsOk = trackHealth(state, 'drums') !== 'cut';
+    const drumsOk = looksHealthy(state, 'drums');
     this.stage.cymbals.forEach((cym, idx) => {
       cym.rotation.z = state.mode === 'show' && drumsOk ? Math.sin(state.t * 19 + idx) * 0.09 * pulse : 0;
     });

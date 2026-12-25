@@ -5,6 +5,8 @@ import { applyPreShowLoads } from '../src/sim/prep.ts';
 import type { SongSpec } from '../src/sim/song.ts';
 import { createShow, setSong, STAGE_EDGE_X, startGig, stepShow, trackHealth, type ShowState, type VenueId } from '../src/sim/show.ts';
 
+const STEPS = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
+
 export function playSeededShow(seed: number, accuracy: number, listenSeconds: number, venue: VenueId = 'cellar', overload = false, song?: SongSpec): ShowState {
   const s = createShow(seed, undefined, venue);
   if (song) setSong(s, song);
@@ -30,12 +32,16 @@ export function playSeededShow(seed: number, accuracy: number, listenSeconds: nu
   let routeAge = 0;
 
   const plan = (tx: number, tz: number): [number, number][] => {
-    const wall = new Set<number>();
+    // Typed arrays, and only the cells near each thing: this runs thousands of times in a sample of shows.
+    const wall = new Uint8Array(W * H);
     const block = (cx: number, cz: number, rad: number) => {
-      for (let i = 0; i < W * H; i++) {
-        const px = (i % W) * Q - 10.25;
-        const pz = Math.floor(i / W) * Q - 4.2;
-        if (Math.hypot(px - cx, pz - cz) < rad) wall.add(i);
+      const lowZ = Math.max(0, Math.floor((cz - rad + 4.2) / Q)), highZ = Math.min(H - 1, Math.ceil((cz + rad + 4.2) / Q));
+      const lowX = Math.max(0, Math.floor((cx - rad + 10.25) / Q)), highX = Math.min(W - 1, Math.ceil((cx + rad + 10.25) / Q));
+      for (let iz = lowZ; iz <= highZ; iz++) {
+        for (let ix = lowX; ix <= highX; ix++) {
+          const dx = ix * Q - 10.25 - cx, dz = iz * Q - 4.2 - cz;
+          if (dx * dx + dz * dz < rad * rad) wall[iz * W + ix] = 1;
+        }
       }
     };
     for (const k of [...PLAYERS, 'wind'] as const) {
@@ -48,26 +54,27 @@ export function playSeededShow(seed: number, accuracy: number, listenSeconds: nu
 
     const from = cell(s.roadie.x, s.roadie.z);
     const to = cell(tx, tz);
-    const prev = new Map<number, number>([[from, -1]]);
+    const prev = new Int32Array(W * H).fill(-2);
+    prev[from] = -1;
     const queue = [from];
     let nearest = from;
     let bestD = 1e9;
     for (let h = 0; h < queue.length; h++) {
       const cur = queue[h]!;
-      const d = Math.hypot((cur % W) - (to % W), Math.floor(cur / W) - Math.floor(to / W));
+      const ex = (cur % W) - (to % W), ez = Math.floor(cur / W) - Math.floor(to / W), d = ex * ex + ez * ez;
       if (d < bestD) { bestD = d; nearest = cur; }
       if (cur === to) break;
-      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      for (const [dx, dz] of STEPS) {
         const ax = (cur % W) + dx;
         const az = Math.floor(cur / W) + dz;
         const next = ax + az * W;
-        if (ax < 0 || az < 0 || ax >= W || az >= H || wall.has(next) || prev.has(next)) continue;
-        prev.set(next, cur);
+        if (ax < 0 || az < 0 || ax >= W || az >= H || wall[next] || prev[next] !== -2) continue;
+        prev[next] = cur;
         queue.push(next);
       }
     }
     const path: [number, number][] = [];
-    for (let cur = nearest; cur !== -1; cur = prev.get(cur) ?? -1) {
+    for (let cur = nearest; cur !== -1; cur = prev[cur]!) {
       path.unshift([(cur % W) * Q - 10.25, Math.floor(cur / W) * Q - 4.2]);
     }
     return path.slice(1);

@@ -143,6 +143,9 @@ export const BLAME: Record<PlayerKind | 'power', readonly string[]> = {
   power: ['I meant to do that!', 'They can\u2019t handle my electricity.'],
 };
 
+/** With the pointing off the singer names nobody. Naming the broken one would give it away. */
+export const BLAME_NOBODY: readonly string[] = ['Sabotage. It\u2019s the only explanation.', 'I meant to do that!'];
+
 export const CREDIT: readonly string[] = [
   'I fixed it. With my voice.',
   'You\u2019re welcome.',
