@@ -6,6 +6,7 @@ import type { CharacterLook } from '../sim/roster.ts';
 import { eyeSpot, EYE, MOVE, ROOM, shapeHead, SKIN, skinMaterial, type HeadShape, type Traits } from './heads.ts';
 import { makeTexture } from './materials.ts';
 import { NOT_SKIN } from './nap-shader.ts';
+import { FACE_CELL, HAIR_CELL, merged, stand } from './plain.ts';
 import { smooth, toGeometry, weld, type Hide } from './sculpt.ts';
 import { hairy } from './strands.ts';
 import { hairMaterial } from './surface.ts';
@@ -259,7 +260,11 @@ export function buildHead(look: CharacterLook, t: Traits, hair: Hide[], bald = f
     return mesh;
   }
   const h = shapeHead(t);
-  const all = weld(paintHead(h, look, t), ...hair, ...(t.lashes ? [growLashes(h)] : []));
+  const skin = paintHead(h, look, t);
+  // Whatever moves by itself stays whole, or the lips would be sewn together.
+  skin.plain = merged(skin.index, stand(skin, FACE_CELL, (i) => h.kind[i] !== 0 || h.lips[i]! + h.lids[i]! > 0));
+  for (const x of hair) x.plain ??= merged(x.index, stand(x, HAIR_CELL));
+  const all = weld(skin, ...hair, ...(t.lashes ? [growLashes(h)] : []));
   for (let i = h.count * 3; i < all.color.length; i++) all.color[i]! /= ROOM;
   // Hair is sculpted on a rounder skull than this one: below the eyes there is a longer face to cover.
   for (let i = h.count * 3 + 1; i < all.pos.length; i += 3) if (all.pos[i]! < EYE.y) all.pos[i] = EYE.y + (all.pos[i]! - EYE.y) * BELOW_EYES;

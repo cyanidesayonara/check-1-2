@@ -3,7 +3,7 @@
 
 import * as THREE from 'three';
 import type { ShowState } from '../sim/types.ts';
-import { DRIFT, SMOKE } from './smoke.ts';
+import { DRIFT, SMOKE, SMOKE_UNIFORMS } from './smoke.ts';
 import { FINE } from './surface.ts';
 
 /** Where sheets of fog stand, all behind where people walk, and the last one rolls over the front edge. */
@@ -80,7 +80,7 @@ void main() {
 const sheet = (wide: number, tall: number, fragmentShader: string, extra: Record<string, THREE.IUniform>): THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial> => {
   const mesh = new THREE.Mesh(
     new THREE.PlaneGeometry(wide, tall).translate(0, tall / 2, 0),
-    new THREE.ShaderMaterial({ uniforms: { uDrift: DRIFT, uColor: { value: new THREE.Color() }, uPower: { value: 0 }, ...extra }, vertexShader: UV, fragmentShader, transparent: true, depthWrite: false }),
+    new THREE.ShaderMaterial({ uniforms: { ...SMOKE_UNIFORMS, uDrift: DRIFT, uColor: { value: new THREE.Color() }, uPower: { value: 0 }, ...extra }, vertexShader: UV, fragmentShader, transparent: true, depthWrite: false }),
   );
   return mesh;
 };

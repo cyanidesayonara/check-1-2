@@ -2,6 +2,7 @@
 
 import * as THREE from 'three';
 import { type Hide, type V3 } from './sculpt.ts';
+import { PLAIN } from './plain.ts';
 import { FINE } from './surface.ts';
 
 export interface Grow {
@@ -110,15 +111,16 @@ const here = new THREE.Vector3();
 /** Draws only as much hair as can be seen from where the camera is, and none at all in the shadow, which is the shape of the lump. */
 export function hairy(mesh: THREE.Mesh): THREE.Mesh {
   const g = mesh.geometry;
-  const { far, solid, near } = (g.userData.hairs ?? {}) as { far: number; solid: number; near: number };
-  if (!near) return mesh;
+  const { plain, far, solid, near } = (g.userData.hairs ?? {}) as { plain: number; far: number; solid: number; near: number };
+  if (!plain && !near) return mesh;
   mesh.onBeforeRender = (renderer, _scene, camera) => {
     const away = eye.setFromMatrixPosition(camera.matrixWorld).distanceTo(here.setFromMatrixPosition(mesh.matrixWorld));
     const dots = (renderer.domElement.height * camera.projectionMatrix.elements[5]!) / (2 * Math.max(0.1, away));
-    if (dots > CLOSE) g.setDrawRange(far, solid + near);
-    else g.setDrawRange(0, far + solid);
+    if (plain && dots < PLAIN) g.setDrawRange(0, plain + far);
+    else if (near && dots > CLOSE) g.setDrawRange(plain + far, solid + near);
+    else g.setDrawRange(plain, far + solid);
   };
-  mesh.onBeforeShadow = () => g.setDrawRange(far, solid);
+  mesh.onBeforeShadow = () => (plain ? g.setDrawRange(0, plain) : g.setDrawRange(plain + far, solid));
   return mesh;
 }
 

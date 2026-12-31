@@ -31,7 +31,6 @@ export class BeamRig {
       opacity: 0.22,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
-      side: THREE.DoubleSide,
       fog: false,
     }));
     this.cone = new THREE.Mesh(geom, this.mat);

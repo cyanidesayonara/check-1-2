@@ -6,7 +6,7 @@ import type { ShowState } from '../sim/show.ts';
 import { CAMERA_Z } from './framing.ts';
 import { glowSprite, HAND_FONT, makeTexture } from './materials.ts';
 import type { PersonRig } from './rig.ts';
-import { SMOKE } from './smoke.ts';
+import { SMOKE, SMOKE_UNIFORMS } from './smoke.ts';
 import { BOARDS, EYES_Y, farChanged, farOf, RAYS, REACH, reachOf, STARE, STARE_WHERE } from './stare.ts';
 
 /** Triangles in the beam through the air, which needs fewer than the light on the floor. */
@@ -71,7 +71,7 @@ const mark = (sign: string, back: string) => makeTexture(128, 128, (g) => {
 
 const TIME = { value: 0 };
 function glow(geometry: THREE.BufferGeometry, fragmentShader: string, order: number): THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> {
-  const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({ uniforms: { ...STARE, uTime: TIME }, vertexShader: VERTEX, fragmentShader, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+  const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({ uniforms: { ...STARE, ...SMOKE_UNIFORMS, uTime: TIME }, vertexShader: VERTEX, fragmentShader, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
   // Over the pools of the lamps, or a bright show washes it out.
   mesh.renderOrder = order;
   mesh.frustumCulled = false;
