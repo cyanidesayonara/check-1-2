@@ -1,7 +1,7 @@
 // Pre-show setup & soundcheck: tape down cables, balance bargain power strips, hear clips and survive backstage small talk.
 // Pure and deterministic from its seed: no browser, no clock (tools/check.mjs).
 
-import { fill, GEAR, KINDS, pickOne, PLAYERS, STRIP_CAPACITY } from './roster.ts';
+import { fill, GEAR, KINDS, pickOne, PLAYERS, plugOf, STRIP_CAPACITY } from './roster.ts';
 import type { ActionSpec } from './actions.ts';
 import { plugToMove, recomputeLoads, type ShowState, type SimEvent } from './types.ts';
 import type { VenueId } from './venues.ts';
@@ -153,7 +153,7 @@ export function setupAction(state: ShowState, events: SimEvent[]): ActionSpec | 
       if (reach < 1.45) {
         offer(reach - 0.25, {
           id: `cable:${k}`,
-          text: `Take the ${GEAR[k].short.toLowerCase()} plug`,
+          text: `Take ${plugOf(k)}`,
           hold: 0,
           run: () => { g.plug = 'hand'; r.carryingPlug = k; events.push({ type: 'sfx', name: 'plug', quiet: true }); },
         });
@@ -186,7 +186,7 @@ export function setupAction(state: ShowState, events: SimEvent[]): ActionSpec | 
         run: () => {
           events.push(
             { type: 'sfx', name: 'clip', track: k },
-            { type: 'toast', text: `Checking ${GEAR[k].short.toLowerCase()}\u2026` },
+            { type: 'toast', text: `Checking ${GEAR[k].the}\u2026` },
           );
         },
       });

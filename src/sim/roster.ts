@@ -58,9 +58,12 @@ export const GEAR: Record<GearKind, GearSpec> = {
   bass: { name: 'Big Nigel', short: 'Bass', the: 'the bass', load: 3, home: [-3.25, -2.6], stand: [-2.4, -1.1], weight: 0.65 },
   drums: { name: 'Thumpco drum mics', short: 'Drums', the: 'the drums', load: 2, home: [1.75, -1.72], stand: [0, -3.5], weight: 0.9 },
   piano: { name: 'Plinkmaster 61', short: 'Keys', the: 'the keys', load: 1, home: [-4.15, -0.05], stand: [-4.15, -0.85], weight: 0.5 },
-  other: { name: 'mystery case', short: 'Other', the: 'OTHER', load: 1, home: [4.35, 1.35], stand: [4.6, 0.15], weight: 0.5 },
+  other: { name: 'mystery case', short: 'OTHER', the: 'OTHER', load: 1, home: [4.35, 1.35], stand: [4.6, 0.15], weight: 0.5 },
   wind: { name: 'wind machine', short: 'Wind', the: 'the wind machine', load: 1, home: [1.9, 2.22], stand: [1.9, 2.22], weight: 0 },
 };
+
+/** Whose plug it is, in the middle of a sentence. "The other plug" would send anybody to the wrong one. */
+export const plugOf = (k: GearKind): string => (k === 'other' ? 'OTHER\u2019s plug' : `the ${GEAR[k].short.toLowerCase()} plug`);
 
 export interface Pronouns {
   he: string;

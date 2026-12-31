@@ -152,10 +152,7 @@ def run_check(browser, url, label, viewport, touch=False):
       for (let i = 0; i < 60 * 14; i++) clubDebug.simStep(1 / 60);
     }""")
     fault_matrix = page.evaluate("""() => {
-      const sounds = {
-        vocals: ['cut', 'crackle', 'droop', 'squeal'], guitar: ['cut', 'dull', 'crackle', 'wobble'], bass: ['cut', 'crackle', 'hum', 'wobble'],
-        drums: ['cut', 'dull', 'squeal'], piano: ['cut', 'crackle', 'hum'], other: ['cut', 'dull', 'crackle', 'hum'],
-      };
+      const sounds = clubDebug.faultSounds;
       const problems = [];
       for (const k of clubDebug.players) {
         for (const s of sounds[k]) {
@@ -168,10 +165,10 @@ def run_check(browser, url, label, viewport, touch=False):
           clubDebug.setFault(k, null);
         }
       }
-      return problems;
+      return [problems, Object.values(sounds).flat().length];
     }""")
-    assert not fault_matrix, f'Fault isolation breaches: {fault_matrix}'
-    print(f'[{label}] all 22 track faults isolated', flush=True)
+    assert not fault_matrix[0], f'Fault isolation breaches: {fault_matrix[0]}'
+    print(f'[{label}] all {fault_matrix[1]} track faults isolated', flush=True)
 
     # Measure 12 full rendered frames (SwiftShader software WebGL + draw call / triangle count).
     perf = page.evaluate("""() => {

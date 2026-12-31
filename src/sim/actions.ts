@@ -3,7 +3,7 @@
 import { FIX_LABEL, FOUND_LABEL, restSeconds, type FaultSound } from './ears.ts';
 import { freshLine } from './prep.ts';
 import { buildReview } from './review.ts';
-import { fill, GEAR, KINDS, PLAYERS, STRIP_CAPACITY, type GearKind, type PlayerKind } from './roster.ts';
+import { fill, GEAR, KINDS, PLAYERS, plugOf, STRIP_CAPACITY, type GearKind, type PlayerKind } from './roster.ts';
 import {
   BREAKER_HOLD_S, CHECK_HOLD_S, clamp, DROOP_HOLD_S, FUSE_BOX, FUSE_DARK_S, FUSE_HOLD_S, gearHealth, HUM_HOLD_S, NEEDLE_GOOD, needleAt, plugToMove,
   recomputeLoads, REPAIR_EGO, REPAIR_EGO_LATE, SQUEAL_HOLD_S, THUMP_HITS, TUNE_HITS, WIGGLE_TAPS, wrongCheckEgo, GUESSING_STREAK, type ShowState, type SimEvent,
@@ -175,7 +175,7 @@ export function currentAction(state: ShowState, events: SimEvent[]): ActionSpec 
       if (reach < 1.45) {
         offer(reach - 0.25, {
           id: `cable:${k}`,
-          text: `Take the ${GEAR[k].short.toLowerCase()} plug`,
+          text: `Take ${plugOf(k)}`,
           hold: 0,
           run: () => {
             g.plug = 'hand';

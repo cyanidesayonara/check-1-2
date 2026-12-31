@@ -5,7 +5,7 @@
 """
 import json, shutil, sys
 from playwright.sync_api import sync_playwright
-from play_show import check_boos, check_hiding, check_other, check_own_song, check_stage, check_tutorial, check_venues
+from play_show import check_boos, check_hiding, check_loading, check_other, check_own_song, check_stage, check_tutorial, check_venues
 from playkit import CHROME_ARGS, FAKE_PAD, Game, ready
 from verify import start_server
 
@@ -188,7 +188,7 @@ def main():
     try:
         with sync_playwright() as p:
             browser = p.chromium.launch(**options)
-            checks = {f.__name__[6:]: f for f in (check_keys, check_stage, check_tutorial, check_pad, check_own_song, check_other, check_settings, check_menus, check_hiding, check_venues, check_boos, check_offline, check_phone)}
+            checks = {f.__name__[6:]: f for f in (check_keys, check_stage, check_tutorial, check_pad, check_own_song, check_loading, check_other, check_settings, check_menus, check_hiding, check_venues, check_boos, check_offline, check_phone)}
             for name in sys.argv[1:] or checks:
                 thumbs = {'viewport': {'width': 667, 'height': 375}, 'has_touch': True, 'is_mobile': True}
                 page = browser.new_context(**(thumbs if name == 'phone' else {'viewport': {'width': 800, 'height': 450}})).new_page()

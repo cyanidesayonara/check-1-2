@@ -2,7 +2,7 @@
 // Imports only src/sim; no three.js, no Web Audio (tools/check.mjs).
 
 import { FIX_LABEL, FOUND_LABEL } from '../sim/ears.ts';
-import { GEAR, KINDS, type GearKind, type PlayerKind } from '../sim/roster.ts';
+import { GEAR, KINDS, STRIP_CAPACITY, type GearKind, type PlayerKind } from '../sim/roster.ts';
 import { STAGE_EDGE_X, trackHealth, tutorialBanner, type ShowState, type TourProgress, type VenueId } from '../sim/show.ts';
 import { syncGauges } from './gauges.ts';
 import { Menus, type MenuCallbacks } from './menus.ts';
@@ -317,6 +317,10 @@ export class ClubHud {
       tip = `Hold ${keys.use} to brace the stand until the clamp catches`;
     } else if (state.prompt?.id.startsWith('tune:')) {
       tip = `Press ${keys.use} when the needle is in the middle, twice`;
+    } else if (state.strips.some((q) => q.tripped)) {
+      tip = `A power strip is out. Hold ${keys.use} at the strip to reset it`;
+    } else if (state.trippedCount > 0 && state.strips.some((q) => q.load > STRIP_CAPACITY)) {
+      tip = 'That strip will trip again. Take a plug off it and run it to the other side';
     } else if (state.prompt?.id === 'fuse') {
       tip = 'Nobody sees you in the dark. Not for long, though';
     } else if (state.rain > 0.5 && state.songTime < state.song.len * 0.5) {

@@ -73,6 +73,46 @@ def check_own_song(g):
     g.expect(f'a broken file is named ("{note}")', 'a_drums.wav' in note, True)
 
 
+def check_loading(g):
+    """A venue's song that comes late, or never, spoils nothing but that venue."""
+    house = '[clubDebug.mixer.library.venue, clubDebug.state.venue, clubDebug.state.song.custom, clubDebug.mixer.custom]'
+    g.title()
+    g.js("clubDebug.setVenue('ballroom')")
+    g.page.wait_for_function('clubDebug.mixer.ready', timeout=30000)
+    g.js(f"async () => {{ const wav = {WAV}; await clubDebug.ownSong.read([wav('Tune_vocals.wav', 24, 440), wav('Tune_bass.wav', 24, 110)]); }}")
+    g.js("document.getElementById('tutorialBtn').click()")
+    g.page.wait_for_function('clubDebug.state.tutorial', timeout=30000)
+    g.expect('the lessons have the cellar song, whatever was on before', g.js(house), ['cellar', 'cellar', False, False])
+    g.js("document.getElementById('restartBtn').click()")
+    g.expect('starting the lessons over is not a show', g.js('[clubDebug.state.mode, clubDebug.state.tutorial]'), ['show', True])
+    g.js("clubDebug.returnToTitle(); document.getElementById('ownResetBtn').click(); document.getElementById('watchBtn').click(); document.getElementById('restartBtn').click()")
+    g.expect('nor is watching again', g.js('[clubDebug.state.mode, clubDebug.state.watch]'), ['show', True])
+
+    held, slow = [], [True]
+    g.page.route('**/*.mp3', lambda route: held.append(route) if slow else route.continue_())
+    g.js("clubDebug.returnToTitle(); clubDebug.setVenue('festival'); document.getElementById('startBtn').click(); document.getElementById('loadInBtn').click()")
+    g.js("document.querySelector('#posterSheet .backBtn').click()")
+    slow.clear()
+    for route in held:
+        route.continue_()
+    g.page.wait_for_function('clubDebug.mixer.ready', timeout=30000)
+    g.frames(3)
+    g.expect('whoever went back a page is not pulled into a show', g.mode, 'title')
+
+    g.page.route('**/*.mp3', lambda route: route.abort())
+    g.js("clubDebug.setVenue('ballroom')")
+    label = "document.getElementById('loadInBtn').textContent"
+    g.page.wait_for_function(f"{label}.includes('Reload')", timeout=30000)
+    g.page.unroute('**/*.mp3')
+    g.js("clubDebug.setVenue('cellar')")
+    g.page.wait_for_function('clubDebug.mixer.ready', timeout=30000)
+    g.frames(3)
+    g.expect('the next venue is as good as new', g.js(f"[{label}, document.getElementById('startBtn').textContent]"), ['Load in', 'Start the show'])
+    g.js("document.getElementById('startBtn').click(); document.getElementById('loadInBtn').click()")
+    g.frames(3)
+    g.expect('and its show starts', g.mode, 'setup')
+
+
 def check_other(g):
     sound = '[clubDebug.state.otherActive === clubDebug.mixer.library.other, Boolean(clubDebug.mixer.chains.other)]'
     g.title()

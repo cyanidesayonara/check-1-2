@@ -1,6 +1,7 @@
 // Hooks for the browser checks (tools/verify.py), only there when the page is opened with #debug.
 
 import type { ClubMixer } from '../audio/mixer.ts';
+import { FAULT_SOUNDS } from '../sim/ears.ts';
 import { PLAYERS, type PlayerKind } from '../sim/roster.ts';
 import {
   finishShow, skipSetup, stepShow, toggleWatchPlug, trackHealth,
@@ -58,5 +59,6 @@ export function installDebug(d: DebugDeps): void {
     trackHealth: (k: PlayerKind) => trackHealth(state, k),
     stats: () => d.view.stats(),
     players: PLAYERS,
+    faultSounds: FAULT_SOUNDS,
   };
 }
