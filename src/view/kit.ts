@@ -2,7 +2,8 @@
 
 import * as THREE from 'three';
 import { bake, live } from './bake.ts';
-import { cyl, M, std } from './materials.ts';
+import { box, cyl, M, makeTexture, std } from './materials.ts';
+import { reflects } from './surface.ts';
 
 const SHELL = std(0xa31834, 0.22, { metalness: 0.25 });
 const SKIN = std(0xe9e3d6, 0.7);
@@ -21,13 +22,36 @@ function drum(r: number, depth: number): THREE.Group {
   for (let i = 0; i < lugs; i++) {
     const a = (i / lugs) * Math.PI * 2 + 0.3;
     g.add(cyl(0.011, 0.011, depth * 0.82, M.chrome, Math.sin(a) * (r + 0.012), 0, Math.cos(a) * (r + 0.012), 6));
+    // The casing each rod screws into, and on a bass drum the claw that holds the hoop.
+    for (const s of r > 0.35 ? [-1, 0, 1] : [0]) {
+      const lug = box(0.026, s ? 0.045 : Math.min(0.09, depth * 0.4), 0.022, M.chrome, Math.sin(a) * (r + 0.016), s * (depth / 2 - 0.012), Math.cos(a) * (r + 0.016), false);
+      lug.rotation.y = a;
+      g.add(lug);
+    }
   }
   return g;
 }
 
+/** Brass that was hammered and then turned on a lathe: fine rings, a duller bell and an edge gone dark. */
+const TURNED = std(0xffffff, 0.3, { metalness: 0.85 });
+TURNED.map = makeTexture(4, 256, (q, w, h) => {
+  for (let y = 0; y < h; y++) {
+    const out = y / h, ring = Math.sin(y * 2.4) * 0.5 + Math.sin(y * 0.83 + 1) * 0.5;
+    const bell = out < 0.2 ? 0.82 : 1, edge = out > 0.94 ? 0.7 : 1;
+    const v = (0.86 + ring * 0.13) * bell * edge;
+    q.fillStyle = `rgb(${Math.round(222 * v)},${Math.round(170 * v)},${Math.round(66 * v)})`;
+    q.fillRect(0, y, w, 1);
+  }
+});
+reflects(TURNED);
+
 function cymbal(r: number): THREE.Mesh {
   const pts = [[0, 0.036], [r * 0.09, 0.034], [r * 0.17, 0.018], [r * 0.2, 0.01], [r * 0.6, 0], [r, -0.016], [r, -0.02], [r * 0.6, -0.005], [0, 0.008]];
-  const m = new THREE.Mesh(new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)).reverse(), 34), M.brass);
+  const geo = new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)).reverse(), 34);
+  // The picture runs from the middle to the edge, on both sides.
+  const { position: p, uv } = geo.attributes as { position: THREE.BufferAttribute; uv: THREE.BufferAttribute };
+  for (let i = 0; i < p.count; i++) uv.setXY(i, 0.5, 1 - Math.hypot(p.getX(i), p.getZ(i)) / r);
+  const m = new THREE.Mesh(geo, TURNED);
   m.castShadow = true;
   return m;
 }
@@ -78,6 +102,8 @@ export function buildKit(headTex: THREE.Texture): { group: THREE.Group; cymbals:
     const cym = live(cymbal(r));
     cym.position.set(x, y, z);
     cym.rotation.x = r < 0.3 ? 0 : 0.2;
+    // Felt and a wing nut keep it on its stand.
+    cym.add(cyl(0.022, 0.026, 0.016, M.red, 0, 0.045, 0, 12), cyl(0.007, 0.007, 0.06, M.chrome, 0, 0.07, 0, 6), box(0.05, 0.016, 0.006, M.chrome, 0, 0.072, 0, false));
     kit.add(cym, tripod(x, y, z));
     return cym;
   });

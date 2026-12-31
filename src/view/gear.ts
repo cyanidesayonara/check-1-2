@@ -2,9 +2,10 @@
 
 import * as THREE from 'three';
 import type { GearKind } from '../sim/roster.ts';
+import { buildAmpBox, buildManual } from './amps.ts';
 import { bake, live } from './bake.ts';
 import { contactShadow, soft, solid, taper } from './body.ts';
-import { BEAM_TEX, box, cyl, DISPLAY_FONT, glowSprite, labelMesh, M, makeTexture, SOFT_GLOW, std } from './materials.ts';
+import { BEAM_TEX, box, cyl, DISPLAY_FONT, glowSprite, labelMesh, M, SOFT_GLOW, std } from './materials.ts';
 import { smoky } from './smoke.ts';
 
 const DOWN = new THREE.Vector3(0, -1, 0);
@@ -143,51 +144,6 @@ export class CableRig {
   }
 }
 
-/** A head on a cabinet: chrome corners, piping round the grille, a handle and a proper control plate. */
-function buildAmpBox(w: number, h: number, d: number, title: string, clothHex: string): { group: THREE.Group; ledPos: [number, number, number]; top: number } {
-  const g = new THREE.Group();
-  const headH = h * 0.26;
-  const cabH = h - headH - 0.015;
-  const cabY = 0.05 + cabH / 2;
-  const headY = 0.05 + h - headH / 2;
-  const front = d / 2;
-  g.add(box(w, cabH, d, M.tolex, 0, cabY, 0), box(w * 0.96, headH, d * 0.82, M.tolex, 0, headY, d * 0.06));
-  const weave = makeTexture(128, 128, (q) => {
-    q.fillStyle = clothHex;
-    q.fillRect(0, 0, 128, 128);
-    for (let y = 0; y < 32; y++) {
-      for (let x = 0; x < 32; x++) {
-        q.fillStyle = (x + y) % 2 ? 'rgba(255,240,215,0.16)' : 'rgba(0,0,0,0.3)';
-        q.fillRect(x * 4, y * 4, 3, 3);
-      }
-    }
-  });
-  weave.wrapS = weave.wrapT = THREE.RepeatWrapping;
-  weave.repeat.set(3, 3);
-  const [gw, gh] = [w * 0.87, cabH * 0.84];
-  const grille = new THREE.Mesh(new THREE.PlaneGeometry(gw, gh), new THREE.MeshStandardMaterial({ map: weave, roughness: 1 }));
-  grille.position.set(0, cabY, front + 0.004);
-  g.add(grille);
-  const piping = std(0xd8c9a0, 0.5);
-  for (const s of [-1, 1]) {
-    g.add(box(gw + 0.03, 0.016, 0.018, piping, 0, cabY + (s * gh) / 2, front + 0.006, false), box(0.016, gh, 0.018, piping, (s * gw) / 2, cabY, front + 0.006, false));
-    for (const v of [-1, 1]) g.add(box(0.085, 0.085, 0.085, M.chrome, s * (w / 2 - 0.034), cabY + v * (cabH / 2 - 0.034), front - 0.034));
-    g.add(cyl(0.035, 0.035, 0.05, M.black, s * w * 0.38, 0.025, d * 0.3, 12), box(0.05, 0.03, 0.05, M.chrome, s * 0.13, headY + headH / 2 + 0.01, d * 0.06));
-  }
-  g.add(box(0.26, 0.025, 0.045, M.black, 0, headY + headH / 2 + 0.03, d * 0.06));
-  const face = d * 0.06 + d * 0.41;
-  g.add(box(w * 0.9, headH * 0.42, 0.02, std(0xc9a14e, 0.3, { metalness: 0.75 }), 0, headY - headH * 0.17, face + 0.006, false));
-  for (let i = 0; i < 6; i++) {
-    const knob = cyl(0.03, 0.036, 0.045, M.black, -w * 0.36 + i * w * 0.108, headY - headH * 0.17, face + 0.034, 16);
-    knob.rotation.x = Math.PI / 2;
-    g.add(knob, box(0.006, 0.026, 0.004, M.white, -w * 0.36 + i * w * 0.108, headY - headH * 0.17 + 0.012, face + 0.058, false));
-  }
-  const badge = labelMesh(title, w * 0.62, headH * 0.42, { bg: '', fg: '#f2ecdc', font: DISPLAY_FONT });
-  badge.position.set(0, headY + headH * 0.24, face + 0.008);
-  g.add(badge, contactShadow(SOFT_GLOW, w * 1.7, d * 2.4, 0.85));
-  return { group: g, ledPos: [w * 0.36, headY - headH * 0.17, face + 0.04], top: h + 0.05 };
-}
-
 /** The scarf on the mic stand: three narrow tails that swing out from a knot, not a curtain. */
 function buildScarf(): THREE.Group {
   const g = new THREE.Group();
@@ -240,22 +196,10 @@ export function buildGearRig(kind: GearKind): GearRig {
       group.add(foot);
     }
     for (let i = 0; i < 9; i++) group.add(cyl(0.016, 0.018, 0.025, i % 3 ? M.white : M.red, -0.6 + i * 0.1, 1.09, 0.13, 12));
-    const keysTex = makeTexture(1024, 160, (q) => {
-      q.scale(2, 2);
-      q.fillStyle = '#e6dfce';
-      q.fillRect(0, 0, 512, 80);
-      q.fillStyle = '#17161a';
-      for (let i = 0; i < 36; i++) {
-        q.fillRect(i * 14.2, 0, 1.5, 80);
-        if (i % 7 !== 2 && i % 7 !== 6) q.fillRect(i * 14.2 + 9, 0, 9, 50);
-      }
-    });
-    const manual = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.24), new THREE.MeshStandardMaterial({ map: keysTex, roughness: 0.4 }));
-    manual.rotation.set(-Math.PI / 2, 0, Math.PI);
-    manual.position.set(0, 1.064, -0.08);
+    group.add(buildManual(1.5, 0.24, 1.064, -0.08));
     const badge = labelMesh('Plinkmaster', 1.2, 0.15, { bg: '', fg: '#f2ecdc', font: DISPLAY_FONT });
     badge.position.set(0, 0.985, 0.236);
-    group.add(manual, badge);
+    group.add(badge);
     ledPos = [0.7, 1.095, 0.18];
   } else if (kind === 'vocals') {
     group.add(cyl(0.19, 0.215, 0.035, M.black, 0, 0.022, 0, 32), cyl(0.05, 0.075, 0.04, M.chrome, 0, 0.055, 0), contactShadow(SOFT_GLOW, 0.8, 0.8, 0.7));
