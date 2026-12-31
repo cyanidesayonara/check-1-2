@@ -106,6 +106,9 @@ def run_check(browser, url, label, viewport, touch=False):
     print(f'[{label}] intro ok', flush=True)
     page.screenshot(path=str(OUT / f'club_{label}_1title.png'))
     print(f'[{label}] title ok', flush=True)
+    page.evaluate("document.getElementById('startBtn').click(); clubDebug.step(1 / 60);")
+    page.screenshot(path=str(OUT / f'club_{label}_1poster.png'))
+    page.evaluate('clubDebug.returnToTitle(); clubDebug.step(1 / 60);')
 
     # Launch watch mode and check single-track plug isolation.
     page.evaluate('clubDebug.launch("watch"); clubDebug.simStep(0.4); clubDebug.step(1 / 60);')
@@ -150,8 +153,8 @@ def run_check(browser, url, label, viewport, touch=False):
     }""")
     fault_matrix = page.evaluate("""() => {
       const sounds = {
-        vocals: ['cut', 'crackle', 'droop'], guitar: ['cut', 'dull', 'crackle'], bass: ['cut', 'crackle'],
-        drums: ['cut', 'dull'], piano: ['cut', 'crackle'], other: ['cut', 'dull', 'crackle'],
+        vocals: ['cut', 'crackle', 'droop', 'squeal'], guitar: ['cut', 'dull', 'crackle', 'wobble'], bass: ['cut', 'crackle', 'hum', 'wobble'],
+        drums: ['cut', 'dull', 'squeal'], piano: ['cut', 'crackle', 'hum'], other: ['cut', 'dull', 'crackle', 'hum'],
       };
       const problems = [];
       for (const k of clubDebug.players) {
@@ -168,7 +171,7 @@ def run_check(browser, url, label, viewport, touch=False):
       return problems;
     }""")
     assert not fault_matrix, f'Fault isolation breaches: {fault_matrix}'
-    print(f'[{label}] all 15 track faults isolated', flush=True)
+    print(f'[{label}] all 22 track faults isolated', flush=True)
 
     # Measure 12 full rendered frames (SwiftShader software WebGL + draw call / triangle count).
     perf = page.evaluate("""() => {
@@ -193,9 +196,10 @@ def run_check(browser, url, label, viewport, touch=False):
 
     if label == 'desktop':
         for vid in ('ballroom', 'festival'):
-            page.evaluate(f"""() => {{
+            page.evaluate(f"""async () => {{
               clubDebug.returnToTitle();
               clubDebug.setVenue('{vid}');
+              await (async () => {{ while (!clubDebug.mixer.ready) await new Promise((r) => setTimeout(r, 50)); }})();
               clubDebug.launch('watch');
               clubDebug.simStep(0.4);
               clubDebug.step(1 / 60);

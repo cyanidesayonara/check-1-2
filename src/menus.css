@@ -180,6 +180,8 @@
 }
 #caseRank { font: 20px/1.2 var(--hand); color: var(--amber); margin: 6px 0 16px; }
 #caseTally { font-size: 15px; margin: 16px 0; }
+/* The way out stays in sight however long the lid is. */
+#caseSheet .go { position: sticky; bottom: 0; background: #26232b; padding: 8px 0; margin-bottom: -8px; }
 #stickers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
 #stickers section { display: grid; gap: 12px; align-content: start; }
 #stickers h3 { font: 650 14px/1.2 var(--body); margin: 0; color: var(--tape-dim); }

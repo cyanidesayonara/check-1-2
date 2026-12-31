@@ -137,6 +137,8 @@ export class ClubHud {
     setText(el('egoName'), state.cast.vocals.short);
     renderTourStrip(el('venues'), el('venueNote'), state.venue, tour, (id) => this.cb.onSelectVenue(id), lockedHint, state.reunion);
     renderTourBanner(el('tourBanner'), el<HTMLButtonElement>('nextVenueBtn'), state.venue, tour, unlockedNext);
+    // On the morning after, the way on is the next town when there is one.
+    if (state.mode === 'review' && !el('nextVenueBtn').hidden) el('nextVenueBtn').focus({ preventScroll: true });
     this.menus.syncTour(state, tour);
     this.menus.syncPoster(state, tour);
   }

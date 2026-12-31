@@ -140,6 +140,7 @@ function setPaused(next: boolean): void {
   mixer.setPaused(next);
   hud.setPaused(next);
   if (!next) {
+    if (hud.menus.laidOn) hud.menus.back();
     (document.activeElement as HTMLElement | null)?.blur?.();
     input.clear();
   }
@@ -288,7 +289,7 @@ function stepFrame(dt: number): void {
   if (state.mode !== mode) {
     // A menu button just changed the scene. What was pressed is spent.
     input.clear();
-  } else if (back && sheet && menus.page !== 'title' && menus.back()) {
+  } else if (back && (menus.laidOn || (mode === 'title' && menus.page === 'poster')) && menus.back()) {
     input.clear();
   } else if (menus.laidOn) {
     if (input.take('start') || (isPad && input.take('use'))) { menus.back(); input.clear(); }

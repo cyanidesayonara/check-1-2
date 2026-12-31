@@ -1,26 +1,27 @@
 // Lets the stick, the D-pad and the A button work every menu, so a controller never needs a mouse.
 
-/** How much a sideways miss counts against a button when looking for the next one along. */
+/** How much a miss in height counts against a button when looking sideways for the next one. */
 const OFF_AXIS = 2.5;
+/** Buttons whose middles are this close in height, in pixels, stand in one row. */
+const ROW_PX = 14;
 
 export type Dir = readonly [number, number];
 
 export interface Spot { x: number; y: number }
 
-/** The nearest spot in that direction, or -1. Pure, so a test can hold it. */
+/**
+ * The nearest spot in that direction, or -1. Pure, so a test can hold it.
+ * Sideways stays in its row. Up and down goes to the very next row, whatever stands in it, so no row is ever jumped over.
+ */
 export function nextSpot(from: Spot, spots: readonly Spot[], [dx, dy]: Dir): number {
-  let best = -1;
-  let bestCost = Infinity;
-  spots.forEach((s, i) => {
-    const along = (s.x - from.x) * dx + (s.y - from.y) * dy;
-    if (along <= 4) return;
-    const across = Math.abs((s.x - from.x) * dy) + Math.abs((s.y - from.y) * dx);
-    // Sideways stays in its row. Up and down may reach over, or the ends of a short row would be dead ends.
-    if (dx !== 0 && across > along) return;
-    const cost = along + across * OFF_AXIS;
-    if (cost < bestCost) { bestCost = cost; best = i; }
-  });
-  return best;
+  const ahead = spots.map((s, i) => ({
+    i,
+    along: (s.x - from.x) * dx + (s.y - from.y) * dy,
+    across: Math.abs((s.x - from.x) * dy) + Math.abs((s.y - from.y) * dx),
+  })).filter((s) => s.along > 4 && (dx === 0 || s.across <= s.along));
+  if (dx !== 0) return ahead.sort((a, b) => a.along + a.across * OFF_AXIS - (b.along + b.across * OFF_AXIS))[0]?.i ?? -1;
+  const row = Math.min(...ahead.map((s) => s.along)) + ROW_PX;
+  return ahead.filter((s) => s.along <= row).sort((a, b) => a.across - b.across)[0]?.i ?? -1;
 }
 
 const middle = (b: Element): Spot => {

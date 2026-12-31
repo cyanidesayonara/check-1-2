@@ -17,6 +17,12 @@ describe('menus with a controller', () => {
     expect(nextSpot(SPOTS[4]!, SPOTS, [-1, 0])).toBe(-1);
   });
 
+  it('never jumps over a row because the next one stands a little to the side', () => {
+    const rows = [{ x: 265, y: 150 }, { x: 110, y: 210 }, { x: 225, y: 210 }, { x: 340, y: 210 }, { x: 262, y: 290 }];
+    expect(nextSpot(rows[0]!, rows, [0, 1])).toBe(2);
+    expect(nextSpot(rows[4]!, rows, [0, -1])).toBe(2);
+  });
+
   it('can reach every button from any other', () => {
     for (let start = 0; start < SPOTS.length; start++) {
       const seen = new Set([start]);

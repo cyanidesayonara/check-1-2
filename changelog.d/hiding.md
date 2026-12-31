@@ -1,0 +1,1 @@
+You can see where the singer looks: a grunt, a turn, then a light on the floor that stops at anything solid. Hide behind the drums, an amp, a statue, a toilet, a wide bassist or inside your flight case.

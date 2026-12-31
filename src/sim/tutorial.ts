@@ -8,7 +8,7 @@ import { HINT, VAGUE_DEEP_HINT, VAGUE_HINT, WRONG } from './words.ts';
 
 /** Seconds of clean full-band groove before the tutorial cuts the drums so the dropout is unmistakable. */
 const TUTORIAL_GROOVE_S = 3.5;
-/** Seconds crouched still as a flight case to complete the stealth lesson. */
+/** Seconds of being looked at and not seen that complete the stealth lesson. */
 const TUTORIAL_CASE_HOLD_S = 0.55;
 
 /** Seconds to enjoy finishing before the real show starts by itself. */
@@ -57,7 +57,7 @@ export function tutorialBanner(state: ShowState, useKey: string, crouchKey: stri
     return `Tutorial 3/4: Pick up the loose drum plug (${useKey}) and plug it into BARGAIN VOLTS on the left.`;
   }
   if (state.tutorialStep === 3) {
-    return `Tutorial 4/4: ${singer} is glaring! Hold ${crouchKey} and stand still on stage to hide in a flight case.`;
+    return `Tutorial 4/4: The yellow light is where ${singer} looks. Get behind something solid, or hold ${crouchKey} and stand still to be a flight case.`;
   }
   return 'Tutorial complete! You\u2019re ready for The Damp Cellar.';
 }
@@ -108,7 +108,8 @@ export function stepTutorial(state: ShowState, dt: number, events: SimEvent[]): 
     // The singer looks straight at the lesson.
     state.gaze.a = Math.atan2(state.roadie.x - state.band.vocals.x, state.roadie.z - state.band.vocals.z);
     state.lookActiveT = Math.max(state.lookActiveT, 1.5);
-    if (state.roadie.cased) {
+    // The gaze follows, so whatever it fails to find is well hidden, by a case or by a bassist.
+    if (state.roadie.cased || state.gaze.fooled) {
       state.tutorialHoldT += dt;
       if (state.tutorialHoldT >= TUTORIAL_CASE_HOLD_S) {
         state.tutorialStep = 4;

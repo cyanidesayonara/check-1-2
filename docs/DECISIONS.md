@@ -26,12 +26,22 @@ What is settled, with the reason. To change one, propose it. Do not argue it aga
 
 9. **Keep "Sponge Doorknobs" in the band roster.** 2026-12-24, Santtu's call: keep it as a personal Easter egg in the random band pool.
 
+10. **The name is Check One Two.** 2026-12-31, Santtu: keep the name, spelled out instead of in numbers, so that it is easier to find. The repository, the address and what the browser has saved keep `check-1-2`, or every player would lose their tour.
+
+11. **Built out into a complete game, still small.** 2026-12-31, Santtu asked for more features, more fun and more of a challenge, "in a way that makes sense". What was added and why:
+    - One song per venue. Three venues with one song was one venue in three coats.
+    - Each venue adds faults and has one trick: a fuse box in the Damp Cellar, a follow-spot with a bored operator on the Ballroom, rain on Mudfest.
+    - Each singer has a habit that changes the sneaking, and the poster says which.
+    - Three crew passes. Being thrown out costs one, and without one the night is over.
+    - Three stickers a venue, something for the pocket, a reunion tour and an ending, for playing it again.
+
+12. **Hiding follows one rule: if something solid stands between you and the eyes, they do not see you.** 2026-12-31, Santtu: you have to know when the singer looks at you and when not, there should be many ways to hide, and it should be logical and challenging but not too hard.
+    - The singer always gives a sign first: a grunt, a turned head and a question mark. Then the body turns and a wedge of light on the floor shows exactly where the eyes are. It stops at whatever is in the way.
+    - Pillars, amps, drums, band members, the odd things on each stage and your own flight case all count. So does the dark. The crowd is the same: it sees only what is lit and not behind something.
+    - Good ears that never hide lose clearly more shows on the Ballroom and Mudfest than good ears that hide (`tests/stealth.test.ts`).
+
 ## Open
 
-- **The name.** Looked up on 2026-12-23 in the US trademark register and on the web. The EU register could not be reached, so check it before committing to any of these.
-  - *Check 1, 2*: no game found. US filings for the phrase are dead, apart from one live CHECK ONE, TWO for health education events. Very hard to search for, since every sound engineer on the internet says it.
-  - *Who Unplugged Gary?*: nothing found anywhere. The easiest to own and to search for. Somebody has to be Gary.
-  - *The Show Must Go Wrong*: taken by a card game on itch.io.
-  - *It Worked in Soundcheck*: nothing found.
+- **The name's papers.** The EU trademark register could not be reached, so check it before selling anything as Check One Two. In the US register the phrase is dead, apart from one live CHECK ONE, TWO for health education events (looked up on 2026-12-23). No game by the name was found on 2026-12-31, on a quick look.
 - **The songs.** Whether anybody records a part by hand. The recorded instruments may make that unnecessary.
 - **Where it is sold or given away**, if it is.
