@@ -107,6 +107,12 @@ describe('live 3D mic-check intro', () => {
     }
     expect(jumps).toHaveLength(3);
     expect(jumps[0]).toBeGreaterThan(INTRO_REVEAL_S);
+    // Less motion: one still picture of the stage instead.
+    for (const t of [3, 3.6, 4.6, 5.5]) {
+      intro.t = t;
+      applyIntroCamera(intro, t, true, pos, look, end, look.clone(), (k) => at[k]!, true);
+      expect(pos.distanceTo(end)).toBe(0);
+    }
   });
 
   it('supports skipping and resetting back to wait cleanly', () => {

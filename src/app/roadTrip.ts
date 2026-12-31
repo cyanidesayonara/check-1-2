@@ -8,14 +8,13 @@ import type { ClubView } from '../view/club.ts';
 
 /** The press that started the drive must not end it. */
 const GUARD_S = 0.4;
-/** How loud the tires are, on the scale of rain. */
-const TIRES = 0.22;
 
 export interface RoadTripDeps {
   state: ShowState;
   hud: () => ClubHud;
   view: ClubView;
-  tires: (share: number) => void;
+  /** The sound of the van: 1 on the road, 0 parked. */
+  engine: (share: number) => void;
   /** The van is there. */
   arrive: () => void;
 }
@@ -45,7 +44,7 @@ export class RoadTrip {
     this.talk = { ...ROAD[venue], ...(reunion ? REUNION_ROAD : {}) };
     this.t = 0;
     this.said = -1;
-    this.d.tires(TIRES);
+    this.d.engine(1);
     this.d.hud().showCaption(`${this.talk.sign}, ${this.talk.km} km`, 2.6, true);
     return true;
   }
@@ -67,7 +66,7 @@ export class RoadTrip {
     this.t += dt;
     if (this.t >= ROAD_S) {
       this.talk = null;
-      this.d.tires(0);
+      this.d.engine(0);
       hud().showCaption('', 0);
       this.d.arrive();
       return;

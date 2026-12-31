@@ -8,6 +8,7 @@ import { ACTIVITY_HZ } from '../sim/song.ts';
 import { CLEAR_HZ, panOf, TrackChain } from './chain.ts';
 import type { RecordedCue } from './files.ts';
 import { SongLibrary } from './library.ts';
+import { bufferOf, jetNoise, Loop, rainNoise, vanNoise } from './noises.ts';
 import { buildVenueImpulse, decodeStemmaSelection } from './tracks.ts';
 
 /** Master output gain when unmuted. */
@@ -21,6 +22,10 @@ const ECHO_AGAIN = 0.34;
 const ECHO_HZ = 1900;
 /** Rain on a canopy. Loud enough to notice and never loud enough to hide a player behind. */
 const RAIN_GAIN = 0.05;
+/** The van plays alone, under what people say in it. */
+const VAN_GAIN = 0.24;
+/** A jet of smoke lands on the first beat of a chorus. A breath beside the band, not a cover for a missing player. */
+const JET_GAIN = 0.16;
 
 export class ClubMixer {
   playing = false;
@@ -37,7 +42,9 @@ export class ClubMixer {
   private convolver: ConvolverNode | null = null;
   private wetGain: GainNode | null = null;
   private echoGain: GainNode | null = null;
-  private rain: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
+  private readonly rain = new Loop(rainNoise, RAIN_GAIN);
+  private readonly van = new Loop(vanNoise, VAN_GAIN);
+  private jet: AudioBuffer | null = null;
   private customBuffers: Partial<Record<PlayerKind, AudioBuffer>> = {};
   private sources: AudioBufferSourceNode[] = [];
   private chains: Partial<Record<PlayerKind, TrackChain>> = {};
@@ -177,34 +184,12 @@ export class ClubMixer {
 
   /** 0 is dry and 1 is why everybody at a festival owns the same boots. */
   setRain(share: number): void {
-    const c = this.ctx;
-    if (!c || !this.outGain) return;
-    if (share <= 0) {
-      if (!this.rain) return;
-      this.rain.gain.gain.setTargetAtTime(0, c.currentTime, 0.2);
-      this.rain.src.stop(c.currentTime + 1);
-      this.rain = null;
-      return;
-    }
-    if (!this.rain) {
-      const buf = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), data = buf.getChannelData(0);
-      let seed = 41, soft = 0;
-      for (let i = 0; i < data.length; i++) {
-        seed = (seed * 16807) % 2147483647;
-        const n = (seed / 2147483647) * 2 - 1;
-        soft += (n - soft) * 0.35;
-        // Hiss, with a heavy drop now and then.
-        data[i] = soft * 0.8 + (seed % 2100 === 0 ? n * 2.5 : 0);
-      }
-      const src = c.createBufferSource(), gain = c.createGain();
-      src.buffer = buf;
-      src.loop = true;
-      gain.gain.value = 0;
-      src.connect(gain).connect(this.outGain);
-      src.start();
-      this.rain = { src, gain };
-    }
-    this.rain.gain.gain.setTargetAtTime(RAIN_GAIN * share, c.currentTime, 0.3);
+    this.rain.set(this.ctx, this.outGain, share);
+  }
+
+  /** The van between two towns. 1 is on the road and 0 is parked. */
+  setVan(share: number): void {
+    this.van.set(this.ctx, this.outGain, share);
   }
 
   syncSpace(roadieX: number, roadieZ: number, onStage: boolean, inWings: boolean): void {
@@ -291,12 +276,12 @@ export class ClubMixer {
       src.start(now, startS, dur + 0.04);
       return;
     }
-    const buf = this.library.sfx[name as RecordedCue];
+    const buf = name === 'jet' ? (this.jet ??= bufferOf(c, jetNoise)) : this.library.sfx[name as RecordedCue];
     if (!buf) return;
     const src = c.createBufferSource();
     const g = c.createGain();
     src.buffer = buf;
-    g.gain.value = quiet ? 0.35 : name === 'squeak' ? 0.4 : name === 'roadieCheck' ? 0.96 : name === 'boo' || name === 'cheer' ? 0.62 : 0.78;
+    g.gain.value = name === 'jet' ? JET_GAIN : quiet ? 0.35 : name === 'squeak' ? 0.4 : name === 'roadieCheck' ? 0.96 : name === 'boo' || name === 'cheer' ? 0.62 : 0.78;
     src.connect(g);
     g.connect(name === 'roadieCheck' || name === 'tap' || name === 'squeak' ? (this.bandBus ?? out) : out);
     src.start();

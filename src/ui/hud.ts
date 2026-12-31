@@ -184,6 +184,7 @@ export class ClubHud {
     this.fadeCaption(dt);
     document.body.dataset.mode = 'play';
     document.body.toggleAttribute('data-film', true);
+    document.body.toggleAttribute('data-road', true);
     this.menus.sync('doors');
   }
 
@@ -195,6 +196,7 @@ export class ClubHud {
     document.body.toggleAttribute('data-watch', state.watch);
     document.body.toggleAttribute('data-setup', isSetup);
     document.body.toggleAttribute('data-film', projector.filming && !state.watch);
+    document.body.toggleAttribute('data-road', false);
     this.menus.sync(mode);
     el('reviewSheet').hidden = mode !== 'review';
     el('setupBar').hidden = !isSetup;
