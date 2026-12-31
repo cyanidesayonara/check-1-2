@@ -1,9 +1,11 @@
 // Pre-show setup & soundcheck: tape down cables, balance bargain power strips, hear clips and survive backstage small talk.
 // Pure and deterministic from its seed: no browser, no clock (tools/check.mjs).
 
-import { fill, GEAR, KINDS, pickOne, PLAYERS, STRIP_CAPACITY, type PlayerKind } from './roster.ts';
+import { fill, GEAR, KINDS, pickOne, PLAYERS, STRIP_CAPACITY } from './roster.ts';
+import type { ActionSpec } from './actions.ts';
 import { plugToMove, recomputeLoads, type ShowState, type SimEvent } from './types.ts';
 import type { VenueId } from './venues.ts';
+import { SMALL_TALK } from './words.ts';
 
 /** Seconds of pre-show stage prep before doors automatically open (players can also open doors early). */
 export const SETUP_DURATION_S = 22;
@@ -11,52 +13,11 @@ export const SETUP_DURATION_S = 22;
 export const TAPE_HOLD_S = 0.45;
 /** Seconds between painfully awkward backstage small-talk lines during setup. */
 export const SMALL_TALK_EVERY_S = 4.6;
-/** Limited strips of gaffer tape per venue so you must choose what to protect. */
+/** Limited strips of gaffer tape per venue so you must choose what to protect. A roll in the pocket is one more. */
 export const TAPE_ROLL: Record<VenueId, number> = {
-  cellar: 3,
-  ballroom: 3,
+  cellar: 2,
+  ballroom: 2,
   festival: 2,
-};
-
-export interface PrepAction {
-  id: string;
-  text: string;
-  hold: number;
-  warn?: boolean;
-  quiet?: boolean;
-  run: () => void;
-}
-
-const SMALL_TALK: Record<PlayerKind, readonly string[]> = {
-  vocals: [
-    'Do you have room-temperature water? Not cold. Not warm. Room.',
-    'Make sure the spotlight hits my good side. Both sides are good. Hit both.',
-    'Nobody make eye contact while I warm up my posture.',
-    'Tell the crowd I am running late on purpose.',
-  ],
-  drums: [
-    'Is it bad if I forgot my snare key? I brought a butter knife.',
-    'Can you tape my stool down? Last gig I slid into {bass}.',
-    'My cymbals sound a little shy tonight. Hit them for me?',
-  ],
-  bass: [
-    'Am I plugged in? I genuinely never check.',
-    'I brought one spare string. It\u2019s a guitar string.',
-    'Just point me at the crowd when it starts.',
-  ],
-  guitar: [
-    'Can you turn my amp up to eleven? Or twelve?',
-    'If anything squeals out there, just blame {keys}.',
-    'I tuned three of the strings. The rest have character.',
-  ],
-  piano: [
-    'The keyboard stand wobbles slightly left. I mention it for your peace of mind.',
-    'Is there a piano bench? No? I shall hover.',
-  ],
-  other: [
-    '\u2026',
-    '(nods once, very slowly)',
-  ],
 };
 
 /** On Ballroom and Mudfest, starts strip 0 overloaded so balancing power before doors open pays off. */
@@ -94,6 +55,15 @@ export function beginWalkOn(state: ShowState): SimEvent[] {
   return [{ type: 'caption', text: 'Doors open! Back to the wings!', secs: 2.2 }];
 }
 
+/** A line nobody has said tonight, or on the nights before, for as long as there are any. */
+export function freshLine(lines: readonly string[], state: ShowState): string {
+  let left = lines.filter((l) => !state.told.has(l));
+  if (left.length === 0) { for (const l of lines) state.told.delete(l); left = [...lines]; }
+  const line = pickOne(left, state.rng);
+  state.told.add(line);
+  return line;
+}
+
 export function stepSmallTalk(state: ShowState, dt: number, events: SimEvent[]): void {
   state.smallTalkT -= dt;
   if (state.smallTalkT > 0) return;
@@ -104,12 +74,12 @@ export function stepSmallTalk(state: ShowState, dt: number, events: SimEvent[]):
     ? 'vocals'
     : speakers[state.smallTalkIdx % speakers.length]!;
   state.smallTalkIdx++;
-  const line = fill(pickOne(SMALL_TALK[who], state.rng), state.cast);
+  const line = fill(freshLine(SMALL_TALK[who], state), state.cast);
   const label = who === 'other' ? 'OTHER' : state.cast[who].short;
   events.push({ type: 'caption', text: `${label}: \u201c${line}\u201d`, secs: 3.6, aid: true });
 }
 
-export function setupAction(state: ShowState, events: SimEvent[]): PrepAction | null {
+export function setupAction(state: ShowState, events: SimEvent[]): ActionSpec | null {
   const r = state.roadie;
   if (r.carryingPlug) {
     const k = r.carryingPlug;
@@ -146,9 +116,9 @@ export function setupAction(state: ShowState, events: SimEvent[]): PrepAction | 
     };
   }
 
-  let best: PrepAction | null = null;
+  let best: ActionSpec | null = null;
   let bestDist = 9;
-  const offer = (dist: number, spec: PrepAction) => { if (dist < bestDist) { bestDist = dist; best = spec; } };
+  const offer = (dist: number, spec: ActionSpec) => { if (dist < bestDist) { bestDist = dist; best = spec; } };
 
   state.strips.forEach((s, idx) => {
     const d = Math.hypot(r.x - s.x, r.z - s.z);

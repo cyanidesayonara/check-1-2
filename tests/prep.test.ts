@@ -10,7 +10,8 @@ describe('pre-show setup and gaffer tape', () => {
     const s = createShow(909, undefined, 'cellar');
     startGig(s, 'show');
     expect(s.mode).toBe('setup');
-    expect(s.tapeLeft).toBe(TAPE_ROLL.cellar);
+    // One roll is the venue's, one is in the roadie's pocket.
+    expect(s.tapeLeft).toBe(TAPE_ROLL.cellar + 1);
 
     const captions: string[] = [];
     for (let i = 0; i < 60 * 6; i++) {
@@ -35,7 +36,10 @@ describe('pre-show setup and gaffer tape', () => {
       for (const e of evs) if (e.type === 'sfx') events.push(`${e.name}:${e.track ?? ''}`);
     }
     expect(s.gear.guitar.taped).toBe(true);
-    expect(s.tapeLeft).toBe(TAPE_ROLL.cellar - 1);
+    expect(s.tapeLeft).toBe(TAPE_ROLL.cellar);
+    s.pocket = 'slippers';
+    startGig(s, 'show');
+    expect(s.tapeLeft).toBe(TAPE_ROLL.cellar);
     expect(events).toContain('clip:guitar');
   });
 

@@ -49,7 +49,9 @@ function poseSinger(p: PersonRig, state: ShowState, t: number, beat: number, pla
     return;
   }
   if (state.lookActiveT > 0) {
-    p.yaw = Math.PI * 0.94 * (state.roadie.x < state.band.vocals.x ? -1 : 1);
+    // The body follows the eyes, the long way round and never through the back of the neck.
+    p.yaw += Math.atan2(Math.sin(state.gaze.a - p.yaw), Math.cos(state.gaze.a - p.yaw)) * 0.3;
+    p.yaw = Math.atan2(Math.sin(p.yaw), Math.cos(p.yaw));
     spread(R, -0.3, 1.02, -0.02, [1, 0, 0.2], 'fist');
     spread(L, 0.3, 1.2, 0.46, [0, 1, 0.2]);
     p.feel({ down: 1, frown: 0.7, squint: 0.4 });
@@ -263,6 +265,8 @@ export function animateBand(
       poseOther(rig, state.otherActive, t, beat, live && playingNow, healthy);
     } else if (k === 'vocals') {
       poseSinger(rig, state, t, beat, playingNow, healthy);
+      // The first sign: the head goes round before the rest does.
+      if (live && state.warnedLook) rig.head.rotation.y = 0.95 * (state.gaze.heardSide || 1);
     } else if (live && !healthy) {
       rig.arms.forEach((a) => spread(a, a.s * 0.48, 1.0 + Math.sin(t * 5) * 0.05, 0.27, [0, 1, 0.2]));
       rig.head.rotation.set(0.1, Math.sin(t * 2.4) * 0.65, 0.12);

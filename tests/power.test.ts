@@ -50,7 +50,7 @@ describe('power strips', () => {
   it('leaves the show winnable for good ears that skipped the strips at soundcheck', { timeout: 30_000 }, () => {
     for (const venue of ['ballroom', 'festival'] as const) {
       for (const seed of [900, 901, 902]) {
-        const s = playSeededShow(seed, 0.92, 1.8, venue, true);
+        const s = playSeededShow(seed, 0.92, 1.8, venue, { overload: true });
         expect(s.stormedOff).toBe(false);
         expect(s.report!.stars).toBeGreaterThanOrEqual(3);
       }

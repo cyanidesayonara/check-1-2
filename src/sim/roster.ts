@@ -1,6 +1,8 @@
 // Seeded randomness, the fake brands, and the oddballs who might turn up tonight.
 // Pure: no browser, no clock, no unseeded RNG (tools/check.mjs).
 
+import type { HabitName } from './habits.ts';
+
 export type Rng = () => number;
 
 /** Mulberry32: fast 32-bit seeded generator so every show and bug report replays identically. */
@@ -28,9 +30,7 @@ export const OTHERS = ['accordion', 'harmonica', 'theremin', 'keytar'] as const;
 export type OtherInstrument = (typeof OTHERS)[number];
 
 export const NAMES = {
-  title: 'Check 1, 2',
-  song: 'I Did It All Myself',
-  venue: 'The Damp Cellar',
+  title: 'Check One Two',
   paper: 'Loud & Wrong',
 } as const;
 
@@ -56,7 +56,7 @@ export const GEAR: Record<GearKind, GearSpec> = {
   vocals: { name: 'Spitshield mic', short: 'Vocals', the: 'the mic', load: 1, home: [0, 1.72], stand: [0, 0.95], weight: 1.0 },
   guitar: { name: 'Loudmouth 100', short: 'Guitar', the: 'the guitar', load: 3, home: [3.45, -2.45], stand: [2.85, -0.7], weight: 0.9 },
   bass: { name: 'Big Nigel', short: 'Bass', the: 'the bass', load: 3, home: [-3.25, -2.6], stand: [-2.4, -1.1], weight: 0.65 },
-  drums: { name: 'Thumpco drum mics', short: 'Drums', the: 'the drums', load: 2, home: [1.75, -2.05], stand: [0, -3.95], weight: 0.9 },
+  drums: { name: 'Thumpco drum mics', short: 'Drums', the: 'the drums', load: 2, home: [1.75, -1.72], stand: [0, -3.5], weight: 0.9 },
   piano: { name: 'Plinkmaster 61', short: 'Keys', the: 'the keys', load: 1, home: [-4.15, -0.05], stand: [-4.15, -0.85], weight: 0.5 },
   other: { name: 'mystery case', short: 'Other', the: 'OTHER', load: 1, home: [4.35, 1.35], stand: [4.6, 0.15], weight: 0.5 },
   wind: { name: 'wind machine', short: 'Wind', the: 'the wind machine', load: 1, home: [1.9, 2.22], stand: [1.9, 2.22], weight: 0 },
@@ -70,11 +70,13 @@ export interface Pronouns {
   hes: string;
   has: string;
   is: string;
+  /** The s on a verb: he turns, they turn. */
+  s: string;
 }
 
-const HE: Pronouns = { he: 'he', his: 'his', him: 'him', himself: 'himself', hes: 'he\u2019s', has: 'has', is: 'is' };
-const SHE: Pronouns = { he: 'she', his: 'her', him: 'her', himself: 'herself', hes: 'she\u2019s', has: 'has', is: 'is' };
-const THEY: Pronouns = { he: 'they', his: 'their', him: 'them', himself: 'themself', hes: 'they\u2019re', has: 'have', is: 'are' };
+const HE: Pronouns = { he: 'he', his: 'his', him: 'him', himself: 'himself', hes: 'he\u2019s', has: 'has', is: 'is', s: 's' };
+const SHE: Pronouns = { he: 'she', his: 'her', him: 'her', himself: 'herself', hes: 'she\u2019s', has: 'has', is: 'is', s: 's' };
+const THEY: Pronouns = { he: 'they', his: 'their', him: 'them', himself: 'themself', hes: 'they\u2019re', has: 'have', is: 'are', s: '' };
 
 export type PartName =
   | 'mane' | 'beehive' | 'pompadour' | 'perm' | 'spikes' | 'afro' | 'mop' | 'bun' | 'combover' | 'curtain' | 'widow' | 'braids' | 'sideburns'
@@ -114,6 +116,8 @@ export interface SingerProfile {
   name: string;
   short: string;
   says: Pronouns;
+  /** What this singer does all evening (habits.ts). */
+  habit: HabitName;
   flies: string;
   look: CharacterLook;
 }
@@ -137,12 +141,12 @@ export interface BandIdentity {
 }
 
 export const SINGERS: readonly SingerProfile[] = [
-  { name: 'Rex Vanity', short: 'Rex', says: HE, flies: 'hair', look: { wear: 'glam', shirt: 0xd9951a, legs: 0xd0246a, skin: 0xe0a583, hair: 0xf0c04a, shiny: true, boots: 0xf4f0e6, scale: 1.14, parts: ['mane', 'cape', 'belt'], cape: 0x5a1fa0 } },
-  { name: 'Duchess Volume', short: 'Duchess', says: SHE, flies: 'gown', look: { wear: 'sequins', shirt: 0xc9a227, legs: 0xc9a227, skin: 0x8a5438, hair: 0x7a2fd0, shiny: true, boots: 0xc9a227, scale: 1.12, parts: ['beehive', 'gown', 'boa', 'lashes'], boa: 0xff5fa8 } },
-  { name: 'Blaze Pemberton', short: 'Blaze', says: HE, flies: 'quiff', look: { wear: 'leather', shirt: 0x1a1a1f, legs: 0x1a1a1f, skin: 0xf0bfa0, hair: 0x15121a, shiny: true, boots: 0xe8e2d0, scale: 0.92, wide: 0.95, parts: ['pompadour', 'sideburns', 'shades', 'belt', 'collar'], collar: 0xd8321e } },
-  { name: 'Lord Sequin', short: 'Sequin', says: HE, flies: 'cape', look: { wear: 'tails', shirt: 0xc8ccd8, legs: 0xc8ccd8, skin: 0xf3d3bd, hair: 0xf4f2ee, shiny: true, boots: 0x2a2a33, scale: 1.18, wide: 0.88, parts: ['mane', 'crown', 'monocle', 'ruff', 'cape', 'handlebar'], cape: 0xa3182c } },
-  { name: 'Mystic Brenda', short: 'Brenda', says: SHE, flies: 'perm', look: { wear: 'knit', shirt: 0x2f9e8f, legs: 0x5b2a86, skin: 0xe9b492, hair: 0xe2571e, boots: 0x3a2418, scale: 1.0, wide: 1.12, parts: ['perm', 'headband', 'glasses', 'cape', 'beads'], cape: 0x8a4a1a, band: 0xf2ecdc } },
-  { name: 'The Great Zoltan\u2019t', short: 'Zoltan\u2019t', says: THEY, flies: 'beard', look: { wear: 'robe', shirt: 0x2b2f86, legs: 0x2b2f86, skin: 0xc99574, hair: 0xe4e2ea, boots: 0x3a2418, scale: 1.08, parts: ['wizard', 'longbeard', 'gown', 'cape', 'belt'], cape: 0x2b2f86, hat: 0x2b2f86 } },
+  { name: 'Rex Vanity', short: 'Rex', says: HE, habit: 'vain', flies: 'hair', look: { wear: 'glam', shirt: 0xd9951a, legs: 0xd0246a, skin: 0xe0a583, hair: 0xf0c04a, shiny: true, boots: 0xf4f0e6, scale: 1.14, parts: ['mane', 'cape', 'belt'], cape: 0x5a1fa0 } },
+  { name: 'Duchess Volume', short: 'Duchess', says: SHE, habit: 'grand', flies: 'gown', look: { wear: 'sequins', shirt: 0xc9a227, legs: 0xc9a227, skin: 0x8a5438, hair: 0x7a2fd0, shiny: true, boots: 0xc9a227, scale: 1.12, parts: ['beehive', 'gown', 'boa', 'lashes'], boa: 0xff5fa8 } },
+  { name: 'Blaze Pemberton', short: 'Blaze', says: HE, habit: 'restless', flies: 'quiff', look: { wear: 'leather', shirt: 0x1a1a1f, legs: 0x1a1a1f, skin: 0xf0bfa0, hair: 0x15121a, shiny: true, boots: 0xe8e2d0, scale: 0.92, wide: 0.95, parts: ['pompadour', 'sideburns', 'shades', 'belt', 'collar'], collar: 0xd8321e } },
+  { name: 'Lord Sequin', short: 'Sequin', says: HE, habit: 'shiny', flies: 'cape', look: { wear: 'tails', shirt: 0xc8ccd8, legs: 0xc8ccd8, skin: 0xf3d3bd, hair: 0xf4f2ee, shiny: true, boots: 0x2a2a33, scale: 1.18, wide: 0.88, parts: ['mane', 'crown', 'monocle', 'ruff', 'cape', 'handlebar'], cape: 0xa3182c } },
+  { name: 'Mystic Brenda', short: 'Brenda', says: SHE, habit: 'psychic', flies: 'perm', look: { wear: 'knit', shirt: 0x2f9e8f, legs: 0x5b2a86, skin: 0xe9b492, hair: 0xe2571e, boots: 0x3a2418, scale: 1.0, wide: 1.12, parts: ['perm', 'headband', 'glasses', 'cape', 'beads'], cape: 0x8a4a1a, band: 0xf2ecdc } },
+  { name: 'The Great Zoltan\u2019t', short: 'Zoltan\u2019t', says: THEY, habit: 'magic', flies: 'beard', look: { wear: 'robe', shirt: 0x2b2f86, legs: 0x2b2f86, skin: 0xc99574, hair: 0xe4e2ea, boots: 0x3a2418, scale: 1.08, parts: ['wizard', 'longbeard', 'gown', 'cape', 'belt'], cape: 0x2b2f86, hat: 0x2b2f86 } },
 ];
 
 export const PLAYERS_FOR_HIRE: readonly PlayerProfile[] = [
@@ -232,7 +236,7 @@ export function fill(text: string, cast: Cast): string {
     if (token === 'guitar' || token === 'bass' || token === 'drums') return cast[token].short;
     const key = token.toLowerCase() as keyof Pronouns;
     const word = cast.vocals.says[key];
-    if (!word) return all;
+    if (word === undefined) return all;
     const first = token[0] ?? '';
     return first === first.toUpperCase() ? word.charAt(0).toUpperCase() + word.slice(1) : word;
   });

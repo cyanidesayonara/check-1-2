@@ -1,6 +1,6 @@
 """Listens to the rendered tracks, as far as a machine can.
 
-    python3 music/hear.py [folder of older tracks as .f32]
+    python3 music/hear.py [ballroom|festival] [folder of older tracks as .f32]
 
 1. What YAMNet, a model that names sounds, hears in each track alone.
 2. How often a track would be missed: taking it out drops the mix by 6 dB in at least two of 24 bands.
@@ -12,7 +12,7 @@ from scipy import signal
 from dsp import SR
 import soundfile as sf
 
-HERE = pathlib.Path(__file__).parent; WORK = HERE / 'cache/stems'; MODEL = HERE / 'cache/yamnet.tflite'
+HERE = pathlib.Path(__file__).parent; VENUE = next((a for a in sys.argv[1:] if a in ('ballroom', 'festival')), 'cellar'); WORK = HERE / 'cache/stems' / VENUE; MODEL = HERE / 'cache/yamnet.tflite'
 OTHERS = ('accordion', 'harmonica', 'theremin', 'keytar')
 
 
@@ -45,8 +45,8 @@ def missed(stems):
 
 if __name__ == '__main__':
     base = {k: mono(WORK / f'{k}.wav') for k in ('vocals', 'drums', 'bass', 'guitar', 'keys')}; case = {k: mono(WORK / f'other-{k}.wav') for k in OTHERS}; name = namer()
-    if len(sys.argv) > 1:
-        for f in sorted(pathlib.Path(sys.argv[1]).glob('*.f32')): print('old', f.stem, ', '.join(f'{a} {b:.2f}' for a, b in name(np.fromfile(f, np.float32).astype(float))))
+    if pathlib.Path(sys.argv[-1]).is_dir():
+        for f in sorted(pathlib.Path(sys.argv[-1]).glob('*.f32')): print('old', f.stem, ', '.join(f'{a} {b:.2f}' for a, b in name(np.fromfile(f, np.float32).astype(float))))
     for k, x in {**base, **{f'other {k}': x for k, x in case.items()}}.items(): print('now', k, ', '.join(f'{a} {b:.2f}' for a, b in name(x)))
     for k in OTHERS: r = missed({**base, 'other': case[k]}); print(f'missed with {k}:', ', '.join(f'{a} {b[0]:.0%} (phone {b[1]:.0%})' for a, b in r.items()))
     print('peak of the mix', *(f'{np.abs(sum(base.values()) + x[:len(base["bass"])]).max() * 0.72 * 0.8:.2f}' for x in case.values()))

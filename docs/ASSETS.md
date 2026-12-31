@@ -16,6 +16,24 @@ Allowed: made by Santtu, CC0, CC BY with the credit shown in the game, or bought
 | `song/other-harmonica.mp3` | Arranged by `music/render.py` on Versilian *VCSL* Hohner Super 64 | CC0 | None required |
 | `song/other-keytar.mp3` | Arranged by `music/render.py` on Versilian *VCSL* TX81Z Clavisynth | CC0 | None required |
 | `song/other-theremin.mp3` | Synthesized by `music/render.py` (original score) | Own / CC0 | None required |
+| `song/ballroom/drums.mp3` | Arranged by `music/render.py ballroom` on Karoryfer *Big Rusty Drums* and Versilian *VCSL* claps | CC0 | None required |
+| `song/ballroom/bass.mp3` | Arranged by `music/render.py ballroom` on Karoryfer *Growlybass* | CC0 | None required |
+| `song/ballroom/guitar.mp3` | Arranged by `music/render.py ballroom` on Karoryfer *Black and Green Guitars* | CC0 | None required |
+| `song/ballroom/keys.mp3` | Arranged by `music/render.py ballroom` on Versilian *VCSL* Steinway B | CC0 | None required |
+| `song/ballroom/vocals.mp3` | Arranged by `music/render.py ballroom` on Karoryfer *272 Merry Orks* | CC0 | None required |
+| `song/ballroom/other-accordion.mp3` | Arranged by `music/render.py ballroom` on Versilian *VCSL* Hohner Super 64 | CC0 | None required |
+| `song/ballroom/other-harmonica.mp3` | Arranged by `music/render.py ballroom` on Versilian *VCSL* Hohner Super 64 | CC0 | None required |
+| `song/ballroom/other-keytar.mp3` | Arranged by `music/render.py ballroom` on Versilian *VCSL* TX81Z Clavisynth | CC0 | None required |
+| `song/ballroom/other-theremin.mp3` | Synthesized by `music/render.py ballroom` (original score) | Own / CC0 | None required |
+| `song/festival/drums.mp3` | Arranged by `music/render.py festival` on Karoryfer *Big Rusty Drums* and Versilian *VCSL* claps | CC0 | None required |
+| `song/festival/bass.mp3` | Arranged by `music/render.py festival` on Karoryfer *Growlybass* | CC0 | None required |
+| `song/festival/guitar.mp3` | Arranged by `music/render.py festival` on Karoryfer *Black and Green Guitars* | CC0 | None required |
+| `song/festival/keys.mp3` | Arranged by `music/render.py festival` on Versilian *VCSL* Steinway B | CC0 | None required |
+| `song/festival/vocals.mp3` | Arranged by `music/render.py festival` on Karoryfer *272 Merry Orks* | CC0 | None required |
+| `song/festival/other-accordion.mp3` | Arranged by `music/render.py festival` on Versilian *VCSL* Hohner Super 64 | CC0 | None required |
+| `song/festival/other-harmonica.mp3` | Arranged by `music/render.py festival` on Versilian *VCSL* Hohner Super 64 | CC0 | None required |
+| `song/festival/other-keytar.mp3` | Arranged by `music/render.py festival` on Versilian *VCSL* TX81Z Clavisynth | CC0 | None required |
+| `song/festival/other-theremin.mp3` | Synthesized by `music/render.py festival` (original score) | Own / CC0 | None required |
 | `sfx/step.mp3` | Arranged by `music/sfx.py` on Karoryfer *Big Rusty Drums* | CC0 | None required |
 | `sfx/case.mp3` | Arranged by `music/sfx.py` on Karoryfer *Big Rusty Drums* | CC0 | None required |
 | `sfx/plug.mp3` | Arranged by `music/sfx.py` on Karoryfer *Big Rusty Drums* | CC0 | None required |
@@ -28,6 +46,8 @@ Allowed: made by Santtu, CC0, CC BY with the credit shown in the game, or bought
 | `sfx/cheer.mp3` | Arranged by `music/sfx.py` on Versilian *VCSL* claps and Karoryfer *272 Merry Orks* | CC0 | None required |
 | `sfx/roadie-check.mp3` | Arranged by `music/sfx.py` on Karoryfer *272 Merry Orks* (placeholder for recorded roadie voice) | CC0 | None required |
 | `sfx/squeak.mp3` | Synthesized by `music/sfx.py` (PA mic feedback ring) | Own / CC0 | None required |
+| `sfx/turn.mp3` | Arranged by `music/sfx.py` on Karoryfer *272 Merry Orks* and *Big Rusty Drums* | CC0 | None required |
+| `sfx/thunder.mp3` | Synthesized by `music/sfx.py` | Own / CC0 | None required |
 
 ## Fonts
 

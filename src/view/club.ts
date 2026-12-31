@@ -6,8 +6,10 @@ import { CAMERA_Z, followX, LOOK_SHARE, LOOK_Z } from './framing.ts';
 import { THROW_LANDS_S, trackHealth, type ShowState, type VenueId } from '../sim/show.ts';
 import { animateBand, looksHealthy } from './animate.ts';
 import { StageEffects } from './effects.ts';
+import { Gaze } from './gaze.ts';
 import { applyIntroCamera, sampleIntroVisuals, type IntroState, type IntroVisuals } from './intro.ts';
 import { Quality } from './quality.ts';
+import { Rain } from './rain.ts';
 import type { PersonRig } from './rig.ts';
 import { RoadieRig } from './roadie.ts';
 import { buildClubStage, type BuiltStage } from './stage.ts';
@@ -38,6 +40,8 @@ export class ClubView {
   private readonly stage: BuiltStage;
   private readonly roadieRig: RoadieRig;
   private readonly effects: StageEffects;
+  private readonly gaze: Gaze;
+  private readonly rain: Rain;
   private bandRigs: Record<PlayerKind, PersonRig>;
   private lastCastRef: Cast;
   private lastVenue: VenueId;
@@ -67,6 +71,8 @@ export class ClubView {
     this.stage.applyVenue(initialState.venue);
     this.roadieRig = new RoadieRig(this.scene);
     this.effects = new StageEffects(this.scene);
+    this.gaze = new Gaze(this.scene);
+    this.rain = new Rain(this.scene);
     this.lastCastRef = initialState.cast;
     this.bandRigs = Object.fromEntries(PLAYERS.map((k) => [k, mountPlayer(this.scene, k, initialState.cast)])) as Record<PlayerKind, PersonRig>;
     this.stage.paintLogos(initialState.cast.band);
@@ -123,7 +129,8 @@ export class ClubView {
   spawnPuff(x: number, y: number, z: number, color = 0xb8b4be, scale = 1): void { this.effects.spawnPuff(x, y, z, color, scale); }
 
   stats(): { calls: number; triangles: number } {
-    return { calls: this.renderer.info.render.calls, triangles: this.renderer.info.render.triangles };
+    const { calls, triangles } = this.renderer.info.render;
+    return { calls, triangles };
   }
 
   render(state: ShowState, dt: number, meterOf: (k: PlayerKind) => number, intro?: IntroState): void {
@@ -154,19 +161,16 @@ export class ClubView {
 
     this.syncGearAndCables(state, dt, pulse, introVis);
     this.syncLightsAndHaze(state, dt, pulse, beat, meterOf, introVis);
-    if (introVis) {
-      this.roadieRig.sync(dt, state.t, introVis.roadiePose, !introVis.roadieVisible);
-    } else {
-      this.roadieRig.sync(dt, state.t, state.roadie, state.watch || state.mode === 'title' || state.mode === 'review', state.throwT > THROW_LANDS_S);
-    }
+    if (introVis) this.roadieRig.sync(dt, state.t, introVis.roadiePose, !introVis.roadieVisible);
+    else this.roadieRig.sync(dt, state.t, state.roadie, state.watch || state.mode === 'title' || state.mode === 'review', state.throwT > THROW_LANDS_S);
     animateBand(this.bandRigs, state, dt, beat, this.windSpeed);
-    if (introVis && !introVis.bandVisible) {
-      for (const k of PLAYERS) this.bandRigs[k].root.visible = false;
-    }
+    if (introVis && !introVis.bandVisible) for (const k of PLAYERS) this.bandRigs[k].root.visible = false;
     this.syncCrowd(state, beat, introVis);
     this.effects.sync(state.tomatoes, dt);
     const showLive = state.mode === 'show' && !state.watch;
-    this.effects.syncAlert(state.band.vocals.x, state.band.vocals.z, state.t, showLive && state.warnedLook, showLive && state.lookActiveT > 0);
+    this.gaze.sync(state, dt, showLive, this.camera.position.x);
+    this.rain.sync(state.t, state.rain);
+    this.stage.fuses.sync(dt, state.darkT > 0, state.fuses);
     this.syncCamera(state, dt, activeIntro);
 
     this.renderer.render(this.scene, this.camera);

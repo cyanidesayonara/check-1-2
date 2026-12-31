@@ -94,7 +94,7 @@ kbd {
 }
 
 /* ---------- The mic check before the title ---------- */
-[data-intro] #titleSheet { display: none !important; }
+[data-intro] .over { display: none !important; }
 #introCurtain {
   position: fixed;
   inset: 0;
@@ -111,112 +111,6 @@ kbd {
 #introSub { margin: 0; min-height: 1.3em; font: clamp(22px, 3.2vw, 34px)/1.15 var(--hand); text-align: center; text-shadow: 0 2px 12px #000000; }
 #tapMicBtn { font: 24px/1 var(--hand); padding: 15px 30px 14px; }
 #introHint { font-size: 14px; color: var(--tape-dim); text-align: center; text-shadow: 0 1px 6px #000000; }
-
-/* ---------- Title ---------- */
-#titleSheet {
-  position: fixed;
-  inset: 0;
-  z-index: 2;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 16px;
-  padding: max(26px, env(safe-area-inset-top)) max(4vw, var(--safe-l)) 0;
-  overflow: auto;
-  touch-action: auto;
-  background: linear-gradient(90deg, rgb(9 7 12 / 0.93), rgb(9 7 12 / 0.74) 30%, transparent 58%);
-}
-#rack { max-width: 468px; display: grid; gap: 16px; }
-
-#titleSheet h1 {
-  display: flex;
-  align-items: flex-start;
-  margin: 0 0 2px -6px;
-  font: 400 clamp(50px, 6vw, 76px)/1 var(--hand);
-  color: var(--ink);
-}
-#titleSheet h1 span { background: var(--tape); padding: 0.1em 0.3em 0.07em; clip-path: var(--torn); rotate: -2deg; white-space: nowrap; }
-#titleSheet h1 span + span { background: var(--amber); rotate: 1.6deg; margin: 0.16em 0 0 -0.1em; }
-#titleSheet .lede { margin: 0; font-size: 16px; line-height: 1.45; text-wrap: pretty; }
-
-#tonight {
-  position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 8px 14px;
-  align-items: start;
-  padding: 14px 16px 15px;
-  background: linear-gradient(174deg, #f3b838, #e5a120);
-  color: var(--ink);
-  rotate: -0.5deg;
-}
-/* Two bits of tape hold the flyer up. */
-#tonight::before, #tonight::after { content: ""; position: absolute; top: -8px; width: 54px; height: 17px; background: rgb(242 236 220 / 0.82); clip-path: var(--torn); }
-#tonight::before { left: 14px; rotate: -5deg; }
-#tonight::after { right: 18px; rotate: 4deg; }
-#tonight > div > small { font: 650 13px/1 var(--body); }
-#tonightName { display: block; font: 400 34px/1.02 var(--rocker); margin: 3px 0 0; text-wrap: balance; }
-#tonightName.hand { font: 400 29px/1.08 var(--hand); }
-#tonightWho { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 14px; }
-#tonightWho i { font-style: normal; font-size: 13.5px; font-weight: 650; line-height: 1.28; }
-#tonightWho small { font-size: 12.5px; font-weight: 500; white-space: nowrap; }
-#tonight button { background: var(--ink); color: var(--tape); min-height: 36px; padding: 8px 12px; font-size: 14px; }
-#tonight button:hover { background: #332d3a; }
-
-#venues { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
-/* Ticket stubs: a bite out of each side, a perforation down the end. */
-.venueBtn {
-  position: relative;
-  display: grid;
-  gap: 3px;
-  align-content: center;
-  text-align: left;
-  min-height: 52px;
-  padding: 8px 22px 8px 14px;
-  background: #3a343f;
-  color: var(--tape);
-  box-shadow: none;
-  border-radius: 2px;
-  -webkit-mask: radial-gradient(circle 6px at 0 50%, transparent 96%, #000000) left / 51% 100% no-repeat, radial-gradient(circle 6px at 100% 50%, transparent 96%, #000000) right / 51% 100% no-repeat;
-  mask: radial-gradient(circle 6px at 0 50%, transparent 96%, #000000) left / 51% 100% no-repeat, radial-gradient(circle 6px at 100% 50%, transparent 96%, #000000) right / 51% 100% no-repeat;
-}
-.venueBtn::after { content: ""; position: absolute; right: 13px; top: 6px; bottom: 6px; border-right: 2px dotted currentColor; opacity: 0.4; }
-.venueBtn:hover { background: #4b4451; }
-.venueBtn:focus-visible, [data-device="pad"] .venueBtn:focus { outline-offset: -4px; outline-color: currentColor; }
-.venueBtn b { font: 700 15px/1.1 var(--body); }
-.venueBtn small { font: 600 12px/1.1 var(--body); color: var(--amber); white-space: nowrap; }
-.venueBtn.active { background: var(--tape); color: var(--ink); }
-.venueBtn.active small { color: #a12e0c; }
-.venueBtn.locked:not(.active) { background: #29252d; color: #aaa294; }
-.venueBtn.locked small { color: inherit; }
-#venueNote { font-size: 13.5px; margin: 8px 0 0; color: var(--tape-dim); }
-
-.go { display: flex; flex-wrap: wrap; gap: 8px; }
-#titleSheet .go { display: grid; grid-template-columns: 1.7fr 1fr 1fr; }
-#titleSheet .go button { min-height: 54px; padding: 8px 10px; }
-#titleSheet .go .main { font-size: 19px; font-weight: 750; }
-
-#extras { display: flex; flex-wrap: wrap; gap: 8px; }
-#extras button { min-height: 36px; padding: 7px 12px; font-size: 13.5px; }
-
-#ownBox { background: var(--paper); color: var(--ink); padding: 12px 14px; }
-#ownBox.over { background: var(--amber); }
-#ownBox .row { display: flex; flex-wrap: wrap; gap: 8px; }
-#ownBox button { background: var(--ink); color: var(--tape); min-height: 38px; font-size: 14px; }
-#ownBox button:hover { background: #332d3a; }
-#ownBox p { font-size: 13.5px; margin: 9px 0 0; }
-
-#how {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 20px;
-  align-items: center;
-  margin: 0 calc(max(4vw, var(--safe-l)) * -1);
-  padding: 10px max(4vw, var(--safe-l)) max(10px, env(safe-area-inset-bottom));
-  background: rgb(23 20 26 / 0.94);
-  font-size: 14px;
-}
-#padState { flex: 1 1 auto; color: var(--tape-dim); text-align: right; }
 
 .pad, .keys, .touch { display: none !important; }
 [data-device="pad"] .pad, [data-device="keys"] .keys, [data-device="touch"] .touch { display: inline !important; }
@@ -249,6 +143,31 @@ kbd {
 #seenBar { background: var(--amber); }
 #seenRow.hot #seenBar { background: #ff5230; }
 #seenRow.hot .label { background: var(--deep); color: #ffffff; }
+#seenRow.safe .label { background: #bfe3c6; }
+#seenRow .label { overflow: hidden; text-overflow: ellipsis; }
+
+/* What the singer's eyes are doing. The row turns with them. */
+#eyeRow { display: flex; align-items: center; gap: 8px; margin: 0 -10px; padding: 5px 10px; font-weight: 650; font-size: 14px; line-height: 1.1; }
+#eyeRow svg { width: 34px; height: 22px; flex: none; overflow: visible; }
+#eyeRow .lid { fill: none; stroke: currentColor; stroke-width: 3; }
+#eyeRow .iris { fill: currentColor; }
+#eyeRow .shut { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; }
+#eyeRow[data-eye="away"] :is(.lid, .iris), #eyeRow:not([data-eye="away"]) .shut { display: none; }
+#eyeRow[data-eye="turns"] { background: var(--amber); color: var(--ink); }
+#eyeRow[data-eye="turns"] .lid { transform: scaleY(0.6); transform-origin: 50% 50%; }
+#eyeRow[data-eye="looks"], #eyeRow[data-eye="sees"] { background: var(--deep); color: #ffffff; }
+#eyeRow[data-eye="sees"] .iris { r: 10px; }
+#eyeRow.calm:not([data-eye="away"]) { opacity: 0.7; }
+
+/* Crew passes on the string they came on, then the fuses and what is in the bag. */
+#passes { display: flex; align-items: center; gap: 5px; min-height: 22px; }
+#passes i { font: 11px/1 var(--hand); flex: none; }
+#passes .pass { background: var(--amber); color: var(--ink); padding: 7px 5px 4px; border-radius: 2px; box-shadow: inset 0 3px 0 rgb(23 20 26 / 0.75); }
+#passes .pass.gone { background: none; color: transparent; box-shadow: inset 0 0 0 1.5px rgb(242 236 220 / 0.25); }
+#passes .fuse { width: 9px; height: 20px; border-radius: 2px; background: linear-gradient(#cfd2da 0 5px, #f0e6b8 5px 15px, #cfd2da 15px); }
+#passes .pass:last-of-type { margin-right: 4px; }
+#passes .fuse.gone { background: linear-gradient(#5c5a63 0 5px, #2b2830 5px 15px, #5c5a63 15px); }
+#passes .sandwich { width: 24px; height: 16px; margin-left: auto; background: linear-gradient(#d9a860 0 5px, #79b34a 5px 7px, #d8573e 7px 9px, #f2dfa6 9px 11px, #d9a860 11px); border-radius: 6px 6px 2px 2px; }
 [data-setup] #left { display: none !important; }
 
 #setupBar {
@@ -376,6 +295,10 @@ kbd {
 #prompt kbd { background: var(--ink); color: var(--tape); margin: 0; flex: none; }
 #prompt.quiet { opacity: 0.82; }
 #prompt.warn { background: var(--amber); }
+/* A needle that swings. Dead center is in tune. */
+#prompt.needle { padding-bottom: 22px; }
+#prompt.needle::before { content: ""; position: absolute; left: 8px; right: 8px; bottom: 6px; height: 11px; border-radius: 2px; background: linear-gradient(90deg, var(--deep) 0 20%, #d8892a 20% 33%, var(--ok) 33% 67%, #d8892a 67% 80%, var(--deep) 80%); }
+#prompt.needle::after { left: calc(8px + var(--at, 0) * (100% - 20px)); bottom: 3px; width: 4px; height: 17px; background: var(--ink); }
 
 #floats { position: absolute; inset: 0; z-index: 5; }
 .toast {
@@ -419,97 +342,31 @@ kbd {
 #acts button:first-child { order: 2; background: var(--amber); margin-bottom: 26px; }
 [data-watch] #left, [data-watch] #zone, [data-watch] #knobBase, [data-watch] #acts { display: none !important; }
 
-/* ---------- Tea break ---------- */
-.sheet { position: fixed; inset: 0; z-index: 9; display: grid; place-items: safe center; overflow: auto; padding: 16px; background: rgb(9 7 12 / 0.78); touch-action: auto; }
-#pauseSheet > div { background: var(--paper); color: var(--ink); padding: 24px; display: grid; gap: 12px; width: min(360px, 100%); rotate: -0.4deg; box-shadow: 0 18px 50px rgb(0 0 0 / 0.6); }
-#pauseSheet h2 { font: 400 40px/1 var(--hand); margin: 0; }
-#pauseSheet .main { min-height: 50px; font-size: 18px; }
-.knobs { display: grid; }
-.knobs button { background: none; box-shadow: none; border-radius: 0; border-bottom: 1px solid #c4b99f; text-align: left; padding: 11px 4px; }
-.knobs button:first-child { border-top: 1px solid #c4b99f; }
-.knobs button:hover { background: #e2d8c0; }
-#pauseSheet #quitBtn, #reviewSheet .go button:not(.main) { background: #d6ceba; }
-#pauseSheet button:focus-visible, [data-device="pad"] #pauseSheet button:focus { outline-color: var(--ink); }
-
-/* ---------- The morning after ---------- */
-#reviewSheet article { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 22px; width: min(900px, 100%); color: var(--ink); align-items: start; }
-#news { background: linear-gradient(172deg, #f3ecdb, #e6dcc5); padding: clamp(16px, 2.6vw, 28px) clamp(16px, 3vw, 32px); rotate: -0.7deg; box-shadow: 0 14px 40px rgb(0 0 0 / 0.55); }
-#news header { text-align: center; }
-#news header b { font: 400 clamp(38px, 5.4vw, 58px)/1 var(--rocker); }
-#news #rSong { font-size: 13.5px; text-align: center; margin: 8px 0 0; padding: 5px 0; border: solid var(--ink); border-width: 3px 0 1px; }
-#news h2 { font: 850 clamp(28px, 4.1vw, 46px)/0.98 var(--body); font-stretch: 78%; letter-spacing: -0.005em; margin: 16px 0 12px; text-wrap: balance; }
-#news p { font-size: 16px; line-height: 1.45; margin: 0 0 10px; text-wrap: pretty; }
-#rStars { font-weight: 700; font-size: 17px; border-top: 1px solid var(--ink); padding-top: 10px; margin-top: 14px; }
-
-/* Torn off the roll at the bottom. */
-#pay {
-  background: #fbf3c4;
-  padding: 18px 18px 30px;
-  rotate: 1deg;
-  --roll: linear-gradient(#000000 0 0) top / 100% calc(100% - 7px) no-repeat, conic-gradient(from -45deg at bottom, #000000 90deg, transparent 0) bottom / 14px 7px repeat-x;
-  -webkit-mask: var(--roll);
-  mask: var(--roll);
-}
-#pay h3 { font: 23px/1.1 var(--hand); margin: 0 0 10px; }
-#slip { margin: 0; font-size: 14.5px; }
-#slip div { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-bottom: 1px dashed #b7a65c; }
-#slip dd { margin: 0; font-weight: 650; white-space: nowrap; font-variant-numeric: tabular-nums; }
-#slip .sum { border: 0; border-top: 3px double var(--ink); font-weight: 750; font-size: 17px; margin-top: 4px; padding-top: 9px; }
-#rNote { font-size: 14px; margin: 10px 0 0; text-wrap: pretty; }
-#tourBanner { grid-column: 1 / -1; background: var(--amber); color: var(--ink); font-weight: 650; padding: 11px 18px; font-size: 15.5px; clip-path: var(--torn-wide); }
-/* The paper can be longer than the screen. What to do next stays in sight. */
-#reviewSheet .go { grid-column: 1 / -1; position: sticky; bottom: -16px; z-index: 2; margin: 0 -16px; padding: 18px 16px 14px; background: linear-gradient(transparent, rgb(9 7 12 / 0.94) 34%); }
-#reviewSheet .go button { min-height: 48px; padding-inline: 20px; }
-
 /* ---------- Smaller rooms ---------- */
 @media (max-width: 820px) {
-  #titleSheet { background: linear-gradient(90deg, rgb(9 7 12 / 0.92), rgb(9 7 12 / 0.66) 55%, rgb(9 7 12 / 0.2)); }
   #caption { max-width: calc(100vw - 32px); font-size: 14px; }
-  #reviewSheet article { grid-template-columns: minmax(0, 1fr); }
-  #padState { text-align: left; }
 }
 
 @media (max-width: 820px) and (orientation: portrait) {
-  #titleSheet { background: linear-gradient(rgb(9 7 12 / 0.9), rgb(9 7 12 / 0.7)); }
-  #caption { top: calc(var(--safe-t) + 118px); }
+  #caption { top: calc(var(--safe-t) + 188px); }
   #left, #setupBar { width: min(214px, 56vw); }
 }
 
 @media (max-height: 560px) {
-  #reviewSheet .go button { min-height: 42px; padding-inline: 14px; }
-  #titleSheet { padding-top: max(10px, env(safe-area-inset-top)); gap: 8px; }
-  #rack { max-width: 440px; gap: 8px; }
-  #titleSheet h1 { font-size: 30px; margin-bottom: 0; }
-  #titleSheet .lede { font-size: 12.5px; line-height: 1.3; }
-  #tonight { padding: 7px 12px 8px; row-gap: 3px; }
-  #tonight::before, #tonight::after { display: none; }
-  #tonight > div > small { display: none; }
-  #tonightName { font-size: 22px; margin: 0; }
-  #tonightName.hand { font-size: 19px; }
-  #tonightWho { grid-template-columns: repeat(3, minmax(0, auto)); justify-content: start; gap: 0 18px; }
-  #tonightWho i { font-size: 12px; white-space: nowrap; }
-  #tonightWho small { display: none; }
-  #tonight button { min-height: 30px; padding: 5px 10px; font-size: 13px; }
-  .venueBtn { min-height: 36px; padding-block: 4px; }
-  .venueBtn b { font-size: 13.5px; }
-  #venueNote { display: none; }
-  #titleSheet .go button { min-height: 40px; font-size: 14px; }
-  #titleSheet .go .main { font-size: 17px; }
-  #extras button { min-height: 34px; font-size: 12.5px; padding: 5px 10px; }
-  #how { padding-block: 5px; font-size: 12px; }
   #left { width: 164px; padding: 7px 8px 8px; gap: 6px; }
   #setupBar { width: 172px; padding: 8px 10px 9px; font-size: 13px; gap: 4px; }
   #setupBar b { font-size: 18px; }
   .label { font-size: 12.5px; margin-bottom: 4px; }
   .track { height: 11px; }
+  #eyeRow { margin: 0 -8px; padding: 3px 8px; font-size: 12.5px; }
+  #eyeRow svg { width: 26px; height: 17px; }
+  #passes { min-height: 18px; gap: 4px; }
+  #passes .pass { font-size: 10px; padding: 6px 4px 3px; }
+  #passes .fuse { height: 17px; }
   /* Between the panel and Pause, which is not the middle of the screen. */
   #caption { left: calc(var(--safe-l) + 182px); right: calc(var(--safe-r) + 88px); margin-inline: auto; transform: none; max-width: calc(100vw - var(--safe-l) - var(--safe-r) - 270px); padding: 6px 12px; }
   #tip, #tutorialBar { font-size: 13.5px; padding: 6px 12px; max-width: calc(100vw - 340px); }
   #tapMicBtn { font-size: 20px; padding: 12px 24px; }
-  #pauseSheet > div { padding: 14px 18px; gap: 8px; width: min(520px, 100%); }
-  #pauseSheet h2 { font-size: 28px; }
-  .knobs { grid-template-columns: 1fr 1fr; column-gap: 16px; }
-  .knobs button:nth-child(2) { border-top: 1px solid #c4b99f; }
 }
 
 /* Texts and the desk stay clear of the thumbs: between the stick and the buttons, or above both on an upright phone. */

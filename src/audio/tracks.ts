@@ -1,8 +1,7 @@
-// Asset URLs, waveform activity envelopes and local Stemma file decoding helpers.
+// Waveform activity envelopes, room echoes and local Stemma file decoding helpers.
 
 import { fitTo, planFit } from './fit.ts';
-import type { OtherInstrument, PlayerKind } from '../sim/roster.ts';
-import type { SfxName } from '../sim/show.ts';
+import type { PlayerKind } from '../sim/roster.ts';
 import { ACTIVITY_HZ, type SongSection, type SongSpec } from '../sim/song.ts';
 import { band as detectBand, levels as stemLevels, songsIn, type Picked, type Track } from './stems.ts';
 
@@ -10,38 +9,6 @@ import { band as detectBand, levels as stemLevels, songsIn, type Picked, type Tr
 const MAX_CUSTOM_SONG_S = 240;
 /** Minimum song duration accepted from a custom folder, in seconds. */
 const MIN_CUSTOM_SONG_S = 20;
-
-export const SONG_URLS: Record<Exclude<PlayerKind, 'other'> | 'onetwo', string> = {
-  drums: new URL('../../assets/song/drums.mp3', import.meta.url).href,
-  bass: new URL('../../assets/song/bass.mp3', import.meta.url).href,
-  guitar: new URL('../../assets/song/guitar.mp3', import.meta.url).href,
-  piano: new URL('../../assets/song/keys.mp3', import.meta.url).href,
-  vocals: new URL('../../assets/song/vocals.mp3', import.meta.url).href,
-  onetwo: new URL('../../assets/song/one-two.mp3', import.meta.url).href,
-};
-
-export const OTHER_URLS: Record<OtherInstrument, string> = {
-  accordion: new URL('../../assets/song/other-accordion.mp3', import.meta.url).href,
-  harmonica: new URL('../../assets/song/other-harmonica.mp3', import.meta.url).href,
-  theremin: new URL('../../assets/song/other-theremin.mp3', import.meta.url).href,
-  keytar: new URL('../../assets/song/other-keytar.mp3', import.meta.url).href,
-};
-
-export type RecordedCue = Exclude<SfxName, 'onetwo' | 'clip'>;
-export const SFX_URLS: Record<RecordedCue, string> = {
-  step: new URL('../../assets/sfx/step.mp3', import.meta.url).href,
-  case: new URL('../../assets/sfx/case.mp3', import.meta.url).href,
-  plug: new URL('../../assets/sfx/plug.mp3', import.meta.url).href,
-  pop: new URL('../../assets/sfx/pop.mp3', import.meta.url).href,
-  thump: new URL('../../assets/sfx/thump.mp3', import.meta.url).href,
-  tap: new URL('../../assets/sfx/tap.mp3', import.meta.url).href,
-  sticks: new URL('../../assets/sfx/sticks.mp3', import.meta.url).href,
-  splat: new URL('../../assets/sfx/splat.mp3', import.meta.url).href,
-  boo: new URL('../../assets/sfx/boo.mp3', import.meta.url).href,
-  cheer: new URL('../../assets/sfx/cheer.mp3', import.meta.url).href,
-  roadieCheck: new URL('../../assets/sfx/roadie-check.mp3', import.meta.url).href,
-  squeak: new URL('../../assets/sfx/squeak.mp3', import.meta.url).href,
-};
 
 export function envelopeOf(buffer: AudioBuffer): Float32Array {
   const ch0 = buffer.getChannelData(0);

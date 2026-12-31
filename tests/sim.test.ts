@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { BLAME, BLAME_NOBODY, CREDIT, HINT, LOOKAHEAD_S, VAGUE_DEEP_HINT, VAGUE_HINT, WRONG } from '../src/sim/ears.ts';
+import { LOOKAHEAD_S } from '../src/sim/ears.ts';
+import { BLAME, BLAME_NOBODY, CREDIT, HINT, VAGUE_DEEP_HINT, VAGUE_HINT, WRONG } from '../src/sim/words.ts';
 import { createRng, fill, HIRED_SEATS, PLAYERS, rollCast, type Cast } from '../src/sim/roster.ts';
 import {
   createShow, rerollBand, startGig, stepShow, toggleWatchPlug, trackHealth,

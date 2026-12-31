@@ -1,16 +1,19 @@
-"""Plays "I Did It All Myself" on recorded instruments, one file per track.
+"""Plays the songs on recorded instruments, one file per track.
 
-    python3 music/samples.py && python3 music/render.py [track ...]
+    python3 music/samples.py && python3 music/render.py [cellar|ballroom|festival] [track ...]
 
-The notes come from prototype/js/song.js, so there is one copy of the song. The output is what the game loads.
+The notes come from the scores (scorekit.py), so there is one copy of each song. The output is what the game loads.
 """
-import json, pathlib, subprocess, sys
+import pathlib, subprocess, sys
 import numpy as np
 import soundfile as sf
 from dsp import *
+from scorekit import score
 
-HERE = pathlib.Path(__file__).parent; CACHE = HERE / 'cache'; OUT = HERE / '../prototype/song'; WORK = HERE / 'cache/stems'
-SONG = json.loads(subprocess.run(['node', '--input-type=module', '-e', "import {PARTS,SECTIONS,SONG_LEN,STEP} from './prototype/js/song.js';console.log(JSON.stringify({PARTS,SECTIONS,SONG_LEN,STEP}))"], cwd=HERE.parent, capture_output=True, text=True, check=True).stdout)
+HERE = pathlib.Path(__file__).parent; CACHE = HERE / 'cache'; VENUE = next((a for a in sys.argv[1:] if a in ('cellar', 'ballroom', 'festival')), 'cellar')
+# The first song keeps the place it has always had.
+OUT = HERE / '../assets/song' / ('' if VENUE == 'cellar' else VENUE); WORK = HERE / 'cache/stems' / VENUE
+SONG = score(VENUE)
 P, STEP, N = SONG['PARTS'], SONG['STEP'], int(SONG['SONG_LEN'] * SR)
 where = lambda t: next((s['name'] for s in reversed(SONG['SECTIONS']) if t >= s['t'] - 0.02), 'Intro')
 new = lambda stereo=False: np.zeros((N, 2) if stereo else N)
@@ -57,7 +60,7 @@ def bass():
 
 
 def strings(T, midi, secs, short=False, to=None):
-    base = midi if midi >= 40 else 40
+    base = max(40, min(midi, 59) if short else midi)  # short notes were only recorded in the low half
     if short: name = f"stac/staccato_{NOTE[base % 12]}{base // 12}_rr{T.pick(('s', base), range(1, 5))}.wav"
     else:
         top = 83; base = min(base, top); options = [r for r in range(1, 5) if (CACHE / f"guitar/Samples/green/ord/twang_{NOTE[base % 12]}{base // 12}_f_rr{r}.wav").exists()]
@@ -82,6 +85,10 @@ def guitar(gain=0.7):
         if n['len'] > 0.4: d = np.sin(2 * np.pi * 5.6 * t) * np.clip((t - 0.25) * 4, 0, 1) * 9; x = np.interp(np.clip(np.arange(len(x)) + d, 0, len(x) - 1), np.arange(len(x)), x)
         put(dry, gate(x, n['len'] * 1.02, 0.03), n['t'] + T.late(0.004), 0.8)
     lead = amp(dry, 9); echo = np.zeros(N); d = int(STEP * 3 * SR); echo[d:] += lead[:-d] * 0.25; echo[2 * d:] += lead[:-2 * d] * 0.1
+    T, dry = Takes(13), new()
+    for n in P.get('pick', ()):  # one string at a time, with the amp turned down
+        put(dry, gate(strings(T, n['midi'], n['len']), n['len'], 0.08), n['t'] + T.late(0.006), 0.6 * n['a'])
+    lead = lead + peak(amp(dry, 1.6), 520, -3, 0.7) * 2
     sides = [peak(x, 520, 5, 0.7) for x in sides]; return room(pan(sides[0], -0.7) + pan(sides[1], 0.7) + pan((peak(lead, 520, -5, 0.7) + band(echo, 'low', 2500)) * 1.25, 0), 0.4, 0.08)
 
 
@@ -103,11 +110,15 @@ def keys(up=0, hard=0.55):
 
 
 # ---------- The singer ----------
-CON = {'k': 'c_from_cat', 'th': 'th_from_that', 'TH': 'th_from_think', 's': 's_from_send', 'j': 'j_from_jump', 'ng': 'ng_from_ring', 'b': 'b_from_bit', 'd': 'd_from_door', 'f': 'f_from_fan', 'g': 'g_from_get', 'h': 'h_from_hat', 'l': 'l_from_leg', 'm': 'm_from_man', 'n': 'n_from_nice', 'p': 'p_from_pit', 'r': 'r_from_rat', 't': 't_from_time', 'v': 'v_from_van', 'w': 'w_from_wet', 'y': 'y_from_yet', 'z': 'z_from_zip'}
-VOW = {'ah': 'vowels/a_from_car', 'a': 'vowels/a_from_pat', 'e': 'vowels/e_from_pet', 'ee': 'vowels/ea_from_meat', 'er': 'vowels/i_from_girl', 'i': 'vowels/i_from_pit', 'uh': 'vowels/o_from_ago', 'o': 'vowels/o_from_pot', 'aw': 'vowels/oo_from_door', 'oo': 'vowels/oo_from_too', 'u': 'vowels/u_from_luck', 'ay': 'dipthongs/ay_from_day', 'air': 'dipthongs/ea_from_bear', 'eer': 'dipthongs/ee_from_beer', 'oh': 'dipthongs/o_from_go', 'eye': 'dipthongs/y_from_sky'}
+CON = {'k': 'c_from_cat', 'th': 'th_from_that', 'TH': 'th_from_think', 's': 's_from_send', 'j': 'j_from_jump', 'ng': 'ng_from_ring', 'b': 'b_from_bit', 'd': 'd_from_door', 'f': 'f_from_fan', 'g': 'g_from_get', 'h': 'h_from_hat', 'l': 'l_from_leg', 'm': 'm_from_man', 'n': 'n_from_nice', 'p': 'p_from_pit', 'r': 'r_from_rat', 't': 't_from_time', 'S': 'sh_from_shop', 'C': 'ch_from_chop', 'v': 'v_from_van', 'w': 'w_from_wet', 'y': 'y_from_yet', 'z': 'z_from_zip'}
+VOW = {'ah': 'vowels/a_from_car', 'a': 'vowels/a_from_pat', 'e': 'vowels/e_from_pet', 'ee': 'vowels/ea_from_meat', 'er': 'vowels/i_from_girl', 'i': 'vowels/i_from_pit', 'uh': 'vowels/o_from_ago', 'o': 'vowels/o_from_pot', 'aw': 'vowels/oo_from_door', 'oo': 'vowels/oo_from_too', 'u': 'vowels/u_from_luck', 'ay': 'dipthongs/ay_from_day', 'air': 'dipthongs/ea_from_bear', 'eer': 'dipthongs/ee_from_beer', 'oh': 'dipthongs/o_from_go', 'eye': 'dipthongs/y_from_sky', 'ow': 'dipthongs/ow_from_cow', 'oor': 'vowels/oo_from_good'}
 SAY = dict(x.split('=') for x in """I=/eye/ car=k/a/ ried=r/ee/d ev=/e/v ery=r/ee/ am=/a/m pli=p l/i/ fi=f/eye/ er=/er/ drove=d r/oh/v the=th/u/ van=v/a/n all=/aw/l night=n/eye/t rigged=r/i/g_d lights=l/eye/t_s with=w/i/TH just=j/u/s_t my=m/eye/ teeth=t/ee/TH
 got=g/o/t wi=w/eye/ ring=r/i/ng right=r/eye/t sol=s/o/ dered=d/er/d sin=s/i/ng gle=g/uh/l ca=k/ay/ ble=b/uh/l swept=s_w/e/p_t floor=f_l/aw/ a=/u/ lone=l/oh/n there's=th/air/z no=n/oh/ man=m/a/n dressed=d_r/e/s_t in=/i/n black=b_l/a/k be=b/ee/ hind=h/eye/n_d me=m/ee/ i'm=/eye/m up=/u/p here=h/eer/
 on=/o/n own=/oh/n if=/i/f you=y/oo/ see=s/ee/ some=s/u/m bo=b/o/ dy=d/ee/ craw=k_r/aw/ ling=l/i/ng that's=th/a/t_s ta=t/a/ lent=l/e/n_t pas=p/a/s sing=s/i/ng through=TH_r/oo/ who=h/oo/ did=d/i/d built=b/i/l_t lit=l/i/t it=/i/t who's=h/oo/z one=w/u/n self=s/e/l_f se-=s/e/ e-=/e/ elf=/e/l_f helped=h/e/l_p_t""".replace('p l/', 'p_l/').replace('d r/', 'd_r/').replace('\n', ' ').split(' '))
+SAY.update(x.split('=') for x in """and=/a/n_d bags=b/a/g_z came=k/ay/m cup=k/u/p down=d/ow/n drums=d_r/u/m_z gain=g/e/n hand=h/a/n_d held=h/e/l_d is=/i/z made=m/ay/d put=p/oor/t sand=s/a/n_d shape=S/ay/p shoes=S/oo/z stairs=s_t/air/z
+tea=t/ee/ there=th/air/ tied=t/eye/d town=t/ow/n walked=w/aw/k_t was=w/o/z waved=w/ay/v_d were=w/er/ when=w/e/n wich=w/i/C woke=w/oh/k are=/ah/ bet=b/e/ blow=b_l/oh/ brought=b_r/aw/t clouds=k_l/ow/d_z coat=k/oh/t come=k/u/m
+could=k/oor/d der=d/er/ dimmed=d/i/m_d do=d/oo/ else=/e/l_s for=f/aw/ ga=g/a/ gone=g/o/n ground=g_r/ow/n_d grow=g_r/oh/ it's=/i/t_s light=l/eye/t look=l/oor/k moon=m/oo/n mud=m/u/d ning=n/i/ng nips=n/i/p_s not=n/o/t pour=p/aw/ rain=r/ay/n
+round=r/ow/n_d shook=S/oor/k socks=s/o/k_s sun=s/u/n switched=s_w/i/C_t ter=t/er/ ther=th/er/ thing=TH/i/ng thun=TH/u/n to=t/oo/ told=t/oh/l_d tur=t/er/ wa=w/aw/ wea=w/e/ wel=w/e/l wet=w/e/t wind=w/i/n_d works=w/er/k_s you're=y/aw/ your=y/aw/""".split())
 SAY['i'] = SAY['I']
 
 
@@ -175,12 +186,13 @@ MAKE = {'drums': drums, 'bass': bass, 'guitar': guitar, 'keys': keys, 'vocals': 
 # Each one also has a place of its own: the guitar keeps 520 Hz and the others step back there.
 # How loud each track sits, by loudness(), tuned with music/hear.py so that every one of them can be missed.
 LEVEL = {'drums': -21, 'bass': -20.5, 'guitar': -17.7, 'keys': -18.9, 'vocals': -18.1, 'other-accordion': -22, 'other-harmonica': -22, 'other-theremin': -19.5, 'other-keytar': -20.5, 'one-two': -19}
+LEVEL.update({'ballroom': {'drums': -21.6, 'bass': -21.8, 'guitar': -16.8, 'keys': -19.7, 'vocals': -18.6}, 'festival': {'drums': -21.4, 'guitar': -16.9, 'vocals': -17.4, 'other-accordion': -21.2, 'other-harmonica': -21.2}}.get(VENUE, {}))
 # Two channels only where the width is worth the memory: a phone holds every track unpacked.
 WIDE = {'drums': '144k', 'guitar': '128k'}
 
 if __name__ == '__main__':
     WORK.mkdir(parents=True, exist_ok=True); OUT.mkdir(parents=True, exist_ok=True)
-    for name in sys.argv[1:] or MAKE:
+    for name in [a for a in sys.argv[1:] if a in MAKE] or [k for k in MAKE if k != 'one-two' or VENUE == 'cellar']:
         x = MAKE[name](); x = x *  db(LEVEL[name] - loudness(x)); top = np.abs(x).max()
         if top > 0.98: x = np.tanh(x / 0.98 * 1.0) * 0.98 if top < 1.6 else np.clip(squeeze(x, -6, 10, 0.001, 0.05), -0.98, 0.98)
         if name not in WIDE and x.ndim == 2: x = x.mean(1)

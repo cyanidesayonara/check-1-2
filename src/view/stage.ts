@@ -13,6 +13,7 @@ import {
   box, cyl, glowSprite, HAZE_TEX, labelMesh, M, makeTexture, paintBanner, paintDrumhead, SOFT_GLOW, std,
 } from './materials.ts';
 import { flightCaseMesh } from './roadie.ts';
+import type { FuseBox } from './props.ts';
 import { drawFolds, plankSurface } from './textures.ts';
 import { buildVenueShells, VENUE_LOOKS } from './venues.ts';
 
@@ -32,6 +33,7 @@ export interface BuiltStage {
   movers: { beam: BeamRig; light: THREE.SpotLight; x: number; z: number }[];
   pars: BeamRig[];
   haze: THREE.Sprite[];
+  fuses: FuseBox;
 }
 
 /** A floor monitor, facing the band. Low enough to see every foot behind it. */
@@ -68,7 +70,7 @@ export function buildClubStage(scene: THREE.Scene): BuiltStage {
   pit.position.set(0, -1.25, 10);
   scene.add(pit);
 
-  const venueShells = buildVenueShells(scene);
+  const { shells: venueShells, fuses } = buildVenueShells(scene);
 
   const bannerTex = makeTexture(1536, 630, () => {});
   const headTex = makeTexture(512, 512, () => {});
@@ -228,6 +230,6 @@ export function buildClubStage(scene: THREE.Scene): BuiltStage {
   return {
     applyVenue, paintLogos, backdropMat, cymbals, gearRigs, cables, stripRigs,
     crowd,
-    hemi, keyLight, wingLights, crowdRim, movers, pars, haze,
+    hemi, keyLight, wingLights, crowdRim, movers, pars, haze, fuses,
   };
 }

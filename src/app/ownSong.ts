@@ -3,7 +3,7 @@
 import type { ClubMixer } from '../audio/mixer.ts';
 import { GEAR, type PlayerKind } from '../sim/roster.ts';
 import { setSong, type ShowState } from '../sim/show.ts';
-import { createShippedSong } from '../sim/song.ts';
+import { houseSong } from '../sim/songs.ts';
 import type { ClubHud } from '../ui/hud.ts';
 
 const DEFAULT_NOTE = 'Drop or pick 2 to 6 stems from a Stemma export folder. Files stay on this device.';
@@ -15,7 +15,7 @@ export class OwnSong {
   /** Counts the picks, so a slow folder cannot replace the one picked after it. */
   private pick = 0;
 
-  constructor(private readonly mixer: ClubMixer, private readonly state: ShowState, private readonly hud: () => ClubHud) {}
+  constructor(private readonly mixer: ClubMixer, private readonly state: ShowState, private readonly hud: () => ClubHud, private readonly onChange: () => void) {}
 
   async read(files: readonly File[]): Promise<void> {
     const mine = ++this.pick;
@@ -46,7 +46,7 @@ export class OwnSong {
     const own = tutorial ? null : this.band;
     this.mixer.useStems(own?.buffers ?? null);
     if (own && this.state.song !== own.song) setSong(this.state, own.song);
-    else if (!own && this.state.song.custom) setSong(this.state, this.mixer.ready ? this.mixer.shippedSongSpec() : createShippedSong());
-    this.hud().syncBandCard(this.state);
+    else if (!own && this.state.song.custom) setSong(this.state, houseSong(this.state.venue));
+    this.onChange();
   }
 }

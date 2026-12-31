@@ -102,3 +102,18 @@ The band plays, nothing breaks, the camera comes closer, every player has a lamp
 ## Played by Santtu again, 2026-12-23
 
 Recorded instruments sound much better, difficulty feels fine now, and the random bands look good. It is primarily a game, and could also live as an Easter egg inside Stemma. Time to build it properly in `src/`.
+
+## The songs of the ballroom and the festival
+
+Measured on 2026-12-31 with `music/hear.py`, the same rough model as above. How often a track would be missed, with the accordion as OTHER:
+
+| Track | Ballroom | Festival |
+|---|---|---|
+| Vocals | 68% | 46% |
+| Drums | 37% | 48% |
+| Bass | 79% | 48% |
+| Guitar | 43% | 32% |
+| Keys | 49% | 28% |
+| OTHER | 60% | 33% |
+
+The theremin scores low again, 19% and 1%, for the reason above. On a phone's own speaker the bass almost disappears, 6% and 10%, so "headphones" stays the first thing the game says.

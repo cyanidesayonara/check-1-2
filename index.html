@@ -2,10 +2,12 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Check 1, 2</title>
+  <title>Check One Two</title>
+  <meta name="description" content="You are the roadie. Hear which player has broken down, fix it in the dark and hide when the singer turns around.">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%2317141a'/%3E%3Ccircle cx='16' cy='14' r='7' fill='%23f5b932'/%3E%3Crect x='14' y='20' width='4' height='9' fill='%23f2ecdc'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./src/styles.css">
+  <link rel="stylesheet" href="./src/menus.css">
 </head>
 <body data-mode="title" data-device="keys">
   <canvas id="view"></canvas>
@@ -17,51 +19,73 @@
     <small id="introHint">Put headphones on. Click, tap or press any key.</small>
   </div>
 
-  <section id="titleSheet">
-    <div id="rack">
-      <h1><span>Check</span><span>1, 2</span></h1>
-      <p class="lede"><b>Put headphones on.</b> Something in the band will break. Find it by ear, fix it and get off the stage before the singer sees you.</p>
-      <div id="tonight">
-        <div>
-          <small>Tonight</small>
-          <b id="tonightName"></b>
-        </div>
-        <button id="rerollBtn">Different band<span class="pad"> (B)</span></button>
-        <div id="tonightWho"></div>
+  <section id="titleSheet" class="over">
+    <div id="rack" class="rack">
+      <h1><span>Check</span><span>One Two</span></h1>
+      <p class="lede"><b>Put headphones on.</b> Something in the band will break. Find it by ear, fix it, and be a box when the singer turns around.</p>
+      <div class="go">
+        <button class="main" id="startBtn">Start the show</button>
+        <button id="tutorialBtn">How to play</button>
+        <button id="watchBtn">Just watch</button>
       </div>
       <div id="tourBox">
+        <div id="tourPick" hidden>
+          <button data-tour="first">The tour</button>
+          <button data-tour="reunion">The reunion tour</button>
+        </div>
         <div id="venues"></div>
         <p id="venueNote" role="status"></p>
       </div>
-      <div class="go">
-        <button class="main" id="startBtn">Start the show</button>
-        <button id="tutorialBtn">30s tutorial</button>
-        <button id="watchBtn">Just watch</button>
-      </div>
       <div id="extras">
+        <button class="quiet" id="caseBtn">Your case</button>
         <button class="quiet" id="ownToggle" aria-expanded="false" aria-controls="ownBox">Play your own song</button>
-        <button class="quiet" data-setting="desk">Desk: off (by ear)</button>
+        <button class="quiet" data-open="settings">Settings</button>
         <button class="quiet" id="replayIntroBtn">Replay intro</button>
       </div>
       <div id="ownBox" hidden>
         <div class="row">
           <button id="ownBtn">Pick your stems</button>
-          <button id="ownResetBtn" hidden>Back to house song</button>
-          <button id="otherBtn">OTHER plays: whatever is in the case</button>
+          <button id="ownResetBtn" hidden>Back to the house songs</button>
         </div>
         <p id="ownNote" role="status">Drop or pick 2 to 6 stems from a Stemma export folder. Files stay on this device.</p>
         <input id="filesInput" type="file" accept="audio/*,.wav,.mp3,.flac,.ogg,.m4a" multiple hidden>
       </div>
     </div>
-    <div id="how">
+    <div class="how">
       <span class="pad"><kbd>Left stick</kbd>walk</span>
-      <span class="pad"><kbd>A</kbd>check / plug</span>
-      <span class="pad"><kbd>B</kbd>crouch / hide</span>
+      <span class="pad"><kbd>A</kbd>check and fix</span>
+      <span class="pad"><kbd>B</kbd>crouch and hide</span>
       <span class="keys"><kbd>WASD</kbd>walk</span>
-      <span class="keys"><kbd>E</kbd>check / plug</span>
-      <span class="keys"><kbd>Shift</kbd>crouch / hide</span>
+      <span class="keys"><kbd>E</kbd>check and fix</span>
+      <span class="keys"><kbd>Shift</kbd>crouch and hide</span>
       <span class="touch">Drag left to walk, right buttons to check and hide</span>
       <div id="padState"></div>
+    </div>
+  </section>
+
+  <section id="posterSheet" class="over" hidden>
+    <div class="rack">
+      <div id="tonight">
+        <small id="tonightWhere"></small>
+        <b id="tonightName"></b>
+        <p id="tonightSong"></p>
+        <div id="tonightWho"></div>
+      </div>
+      <dl id="briefing">
+        <div><dt id="habitName"></dt><dd id="habitText"></dd></div>
+        <div><dt id="placeName"></dt><dd id="placeText"></dd></div>
+      </dl>
+      <div id="pocket">
+        <h3 id="pocketTitle">In your pocket</h3>
+        <div id="pocketRow" role="group" aria-labelledby="pocketTitle"></div>
+        <p id="pocketNote" role="status"></p>
+      </div>
+      <div class="go">
+        <button class="main" id="loadInBtn">Load in</button>
+        <button id="rerollBtn">Different band</button>
+        <button class="backBtn">Back<span class="pad"> (B)</span></button>
+      </div>
+      <button class="quiet" id="otherBtn">OTHER plays: whatever is in the case</button>
     </div>
   </section>
 
@@ -69,7 +93,12 @@
     <div id="zone"></div>
     <div id="left">
       <div><span class="label"><span id="egoName">Rex</span>’s ego</span><div class="track"><div id="egoBar"></div></div></div>
-      <div id="seenRow"><span class="label">You, spotted</span><div class="track"><div id="seenBar"></div></div></div>
+      <div id="eyeRow" data-eye="away">
+        <svg viewBox="0 0 48 30" aria-hidden="true"><path class="lid" d="M3 15Q24 -7 45 15Q24 37 3 15Z"/><circle class="iris" cx="24" cy="15" r="7.5"/><path class="shut" d="M4 13Q24 29 44 13M12 21l-4 6M24 24v6M36 21l4 6"/></svg>
+        <span id="eyeText"></span>
+      </div>
+      <div id="seenRow"><span class="label" id="seenLabel">You, spotted</span><div class="track"><div id="seenBar"></div></div></div>
+      <div id="passes" role="img" aria-label="Crew passes"></div>
     </div>
     <div id="setupBar" hidden>
       <b id="setupClock">Soundcheck: 22s</b>
@@ -98,16 +127,51 @@
     <div>
       <h2>Tea break</h2>
       <button class="main" id="resumeBtn">Back to work</button>
-      <div class="knobs">
-      <button id="muteBtn">Sound: on</button>
-      <button id="rumbleBtn">Rumble: on</button>
-      <button data-setting="desk">Desk: off (by ear)</button>
-      <button data-setting="captions">Captions: on</button>
-      <button data-setting="naming">Hints: vague</button>
-      <button data-setting="pointing">Pointing singer: on</button>
-      </div>
+      <button data-open="settings">Settings</button>
+      <button id="restartBtn">Start this show over</button>
       <button id="quitBtn">Title screen</button>
     </div>
+  </div>
+
+  <div id="settingsSheet" class="sheet" hidden>
+    <div>
+      <h2>Settings</h2>
+      <div class="knobs">
+        <button id="muteBtn">Sound: on</button>
+        <button id="rumbleBtn">Rumble: on</button>
+        <button data-setting="desk">Desk: off (by ear)</button>
+        <button data-setting="captions">Captions: on</button>
+        <button data-setting="naming">Hints: vague</button>
+        <button data-setting="pointing">Pointing singer: on</button>
+      </div>
+      <p>The desk shows by eye what is broken. Turn it on if you cannot hear it, or do not want to.</p>
+      <button class="main backBtn">Done</button>
+    </div>
+  </div>
+
+  <div id="caseSheet" class="sheet" hidden>
+    <div>
+      <h2>Your case</h2>
+      <p id="caseRank"></p>
+      <div id="stickers"></div>
+      <p id="caseTally"></p>
+      <div class="go">
+        <button class="main backBtn">Close the lid</button>
+        <button id="endingBtn" hidden>Read the memoirs</button>
+        <button id="wipeBtn">Start all over</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="endingSheet" class="sheet" hidden>
+    <article>
+      <small id="endWhat"></small>
+      <h2 id="endTitle"></h2>
+      <div id="endText"></div>
+      <p id="endCredits"></p>
+      <p id="endNews"></p>
+      <div class="go"><button class="main backBtn">Close the book</button></div>
+    </article>
   </div>
 
   <div id="reviewSheet" class="sheet" hidden>
@@ -125,11 +189,11 @@
         <dl id="slip"></dl>
         <p id="rNote"></p>
       </div>
+      <div id="rStickers" hidden></div>
       <div id="tourBanner" hidden></div>
       <div class="go">
         <button class="main" id="nextVenueBtn" hidden></button>
         <button class="main" id="againBtn">Another show<span class="pad"> (A)</span></button>
-        <button data-setting="desk">Desk: off (by ear)</button>
         <button id="toTitleBtn">Title screen</button>
       </div>
     </article>

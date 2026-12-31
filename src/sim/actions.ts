@@ -1,12 +1,20 @@
 // Roadie interactions with amps, plugs and bargain power strips, plus watch-mode plug pulling.
 
-import { buildReview, CREDIT, FIX_LABEL, FOUND_LABEL, restSeconds } from './ears.ts';
+import { FIX_LABEL, FOUND_LABEL, restSeconds, type FaultSound } from './ears.ts';
+import { freshLine } from './prep.ts';
+import { buildReview } from './review.ts';
 import { fill, GEAR, KINDS, PLAYERS, STRIP_CAPACITY, type GearKind, type PlayerKind } from './roster.ts';
 import {
-  BREAKER_HOLD_S, CHECK_HOLD_S, clamp, DROOP_HOLD_S, gearHealth, plugToMove, recomputeLoads, REPAIR_EGO,
-  THUMP_HITS, WIGGLE_TAPS, wrongCheckEgo, GUESSING_STREAK, type ShowState, type SimEvent,
+  BREAKER_HOLD_S, CHECK_HOLD_S, clamp, DROOP_HOLD_S, FUSE_BOX, FUSE_DARK_S, FUSE_HOLD_S, gearHealth, HUM_HOLD_S, NEEDLE_GOOD, needleAt, plugToMove,
+  recomputeLoads, REPAIR_EGO, REPAIR_EGO_LATE, SQUEAL_HOLD_S, THUMP_HITS, TUNE_HITS, WIGGLE_TAPS, wrongCheckEgo, GUESSING_STREAK, type ShowState, type SimEvent,
 } from './types.ts';
 import { VENUES } from './venues.ts';
+import { CREDIT, FUSE } from './words.ts';
+
+/** Share of the usual rest between faults on the reunion tour. */
+const REUNION_REST = 0.85;
+/** Holding to repair, by fault. The others are taps, hits and a needle. */
+const HOLD_FIX: Partial<Record<FaultSound, number>> = { droop: DROOP_HOLD_S, hum: HUM_HOLD_S, squeal: SQUEAL_HOLD_S };
 
 export interface ActionSpec {
   id: string;
@@ -14,6 +22,7 @@ export interface ActionSpec {
   hold: number;
   warn?: boolean;
   quiet?: boolean;
+  needle?: number;
   run: () => void;
 }
 
@@ -46,15 +55,16 @@ export function currentAction(state: ShowState, events: SimEvent[]): ActionSpec 
     events.push({ type: 'caption', text: `${state.cast.vocals.short}: \u201c${fill(tmpl, state.cast)}\u201d`, secs, aid: true });
   const repaired = (kind: GearKind | null, detail?: string) => {
     state.fixesTotal++;
-    state.ego = clamp(state.ego + REPAIR_EGO, 0, 100);
-    state.dueFaultT = state.songTime + restSeconds(state.pastFaults.length) * venue.restScale;
+    state.ego = clamp(state.ego + (state.wrongStreak === 0 ? REPAIR_EGO : REPAIR_EGO_LATE), 0, 100);
+    state.wrongStreak = 0;
+    state.dueFaultT = state.songTime + restSeconds(state.pastFaults.length) * venue.restScale * (state.reunion ? REUNION_REST : 1);
     for (const p of PLAYERS) state.gear[p].checkedFine = false;
     const msg = kind ? `${detail ? `${detail}. ` : ''}${GEAR[kind].short} back` : 'Power back';
     events.push({ type: 'toast', text: msg }, { type: 'sfx', name: 'cheer' });
     if (state.mode === 'show' && !state.stormedOff) {
       state.creditT = 2.6;
       state.bows++;
-      say(CREDIT[state.bows % CREDIT.length] ?? CREDIT[0]!, 2.8);
+      say(freshLine(CREDIT, state), 2.8);
     }
   };
 
@@ -140,6 +150,21 @@ export function currentAction(state: ShowState, events: SimEvent[]): ActionSpec 
     }
   });
 
+  const toBox = Math.hypot(r.x - FUSE_BOX.x, r.z - FUSE_BOX.z);
+  if (venue.fuses > 0 && state.mode === 'show' && toBox < 1.5) {
+    offer(toBox, state.fuses > 0 && state.darkT <= 0
+      ? {
+        id: 'fuse', text: `Pull the fuse (${state.fuses} left)`, hold: FUSE_HOLD_S,
+        run: () => {
+          state.fuses--;
+          state.darkT = FUSE_DARK_S;
+          events.push({ type: 'sfx', name: 'pop' }, { type: 'bump', strong: 0.8, weak: 0.5, ms: 180 }, { type: 'spark', x: FUSE_BOX.x, y: 1.5, z: FUSE_BOX.z });
+          say(freshLine(FUSE, state));
+        },
+      }
+      : { id: 'nofuse', text: state.darkT > 0 ? 'Go! It is dark' : 'No fuses left', hold: 0, quiet: true, run: () => {} });
+  }
+
   for (const k of KINDS) {
     const g = state.gear[k];
     if (!g.has) continue;
@@ -166,11 +191,15 @@ export function currentAction(state: ShowState, events: SimEvent[]): ActionSpec 
     const ill = gearHealth(state, k);
     const known = Boolean(ill && (g.diagnosed || state.settings.desk));
 
-    const markFound = () => {
-      if (g.diagnosed) return;
-      state.foundTotal++;
-      if (state.wrongStreak === 0) state.firstTryTotal++;
-      state.wrongStreak = 0;
+    const mend = (kind: PlayerKind, was: FaultSound) => {
+      if (!g.diagnosed) {
+        state.foundTotal++;
+        if (state.wrongStreak === 0) state.firstTryTotal++;
+      }
+      g.fault = null;
+      g.diagnosed = false;
+      g.fixHits = 0;
+      repaired(kind, FOUND_LABEL[was]);
     };
 
     // Distinct physical fixes once the fault on this amp is found (or revealed by the desk aid).
@@ -184,12 +213,8 @@ export function currentAction(state: ShowState, events: SimEvent[]): ActionSpec 
           g.fixHits++;
           events.push({ type: 'sfx', name: 'plug', quiet: true }, { type: 'spark', x: g.x, y: 0.9, z: g.z + 0.25 }, { type: 'bump', strong: 0.35, weak: 0.55, ms: 90 });
           if (g.fixHits >= WIGGLE_TAPS) {
-            markFound();
-            g.fault = null;
-            g.diagnosed = false;
-            g.fixHits = 0;
             events.push({ type: 'sfx', name: 'plug' }, { type: 'bump', strong: 0.85, weak: 0.45, ms: 160 });
-            repaired(k, FOUND_LABEL.crackle);
+            mend(k, 'crackle');
           }
         },
       });
@@ -206,31 +231,43 @@ export function currentAction(state: ShowState, events: SimEvent[]): ActionSpec 
           g.fixHits++;
           state.shake = Math.max(state.shake, 0.55);
           events.push({ type: 'sfx', name: 'thump' }, { type: 'puff', x: g.x, y: 1.0, z: g.z + 0.15 }, { type: 'bump', strong: 0.95, weak: 0.65, ms: 160 });
-          if (g.fixHits >= THUMP_HITS) {
-            markFound();
-            g.fault = null;
-            g.diagnosed = false;
-            g.fixHits = 0;
-            repaired(k, FOUND_LABEL.dull);
-          }
+          if (g.fixHits >= THUMP_HITS) mend(k, 'dull');
         },
       });
       continue;
     }
 
-    if (known && ill === 'droop') {
+    if (known && ill === 'wobble') {
+      const needle = needleAt(state.t);
       offer(d, {
-        id: `brace:${k}`,
-        text: FIX_LABEL.droop,
-        hold: DROOP_HOLD_S,
+        id: `tune:${k}`,
+        text: `Stop it in the middle (${g.fixHits}/${TUNE_HITS})`,
+        hold: 0,
+        warn: true,
+        needle,
+        run: () => {
+          if (Math.abs(needle - 0.5) > NEEDLE_GOOD) {
+            events.push({ type: 'sfx', name: 'step' }, { type: 'toast', text: needle < 0.5 ? 'Too flat' : 'Too sharp', bad: true });
+            return;
+          }
+          g.fixHits++;
+          events.push({ type: 'sfx', name: 'plug', quiet: true }, { type: 'bump', strong: 0.4, weak: 0.4, ms: 90 });
+          if (g.fixHits >= TUNE_HITS) mend(k, 'wobble');
+        },
+      });
+      continue;
+    }
+
+    const holdFix = known && ill ? HOLD_FIX[ill] : undefined;
+    if (ill && holdFix !== undefined) {
+      offer(d, {
+        id: `${ill === 'droop' ? 'brace' : ill}:${k}`,
+        text: FIX_LABEL[ill],
+        hold: holdFix,
         warn: true,
         run: () => {
-          markFound();
-          g.fault = null;
-          g.diagnosed = false;
-          g.fixHits = 0;
           events.push({ type: 'sfx', name: 'plug' }, { type: 'bump', strong: 0.75, weak: 0.35, ms: 150 });
-          repaired(k, FOUND_LABEL.droop);
+          mend(k, ill);
         },
       });
       continue;
@@ -263,7 +300,6 @@ export function currentAction(state: ShowState, events: SimEvent[]): ActionSpec 
         }
         state.foundTotal++;
         if (state.wrongStreak === 0) state.firstTryTotal++;
-        state.wrongStreak = 0;
         events.push({ type: 'bump', strong: 0.65, weak: 0.45, ms: 140 });
         if (how === 'cut') {
           g.fault = null;
@@ -292,10 +328,11 @@ export function finishShow(state: ShowState): void {
   state.prompt = null;
   state.report = buildReview({
     cast: state.cast,
-    venueName: venue.name,
-    feeEur: venue.feeEur,
-    extraDeduction: venue.extraDeduction,
-    customSong: state.song.custom,
+    venue,
+    told: state.told,
+    banned: state.banned,
+    fooled: state.fooledCount,
+    rained: venue.showers.length > 0,
     songTitle: state.song.title,
     present: state.song.present,
     deadSeconds: state.deadSeconds,

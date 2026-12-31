@@ -1,4 +1,4 @@
-# AGENTS.md: Check 1, 2
+# AGENTS.md: Check One Two
 
 Read this first. It stays under 120 lines, and `npm run rules` counts them. What does not fit belongs in `docs/`, a test or a check.
 
@@ -31,6 +31,7 @@ For now nothing merges without Santtu's word, and a feel, choice or look change 
 | `src/view/` | three.js: stage, light, haze, crowd, band |
 | `src/ui/` | What is drawn over the picture, as little as possible |
 | `src/app/` | Starts it all, reads the controller |
+| `music/` | Makes the songs in `assets/song/` and `src/sim/scores.ts`. Run by hand, see its README |
 | `people/` | Makes the head file in `assets/people/`. Run by hand, needs Glorious Intersection beside it |
 | `prototype/` | The sketch. Nothing in `src/` imports it |
 

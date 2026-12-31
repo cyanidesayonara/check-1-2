@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import type { VenueId } from '../sim/venues.ts';
 import { bake } from './bake.ts';
 import { box, cyl, glowSprite, M, makeTexture, std } from './materials.ts';
+import { buildProps, FuseBox } from './props.ts';
 import { brickSurface, posterTexture } from './textures.ts';
 
 export interface VenueLook {
@@ -179,7 +180,7 @@ function buildFestivalShell(): THREE.Group {
   return g;
 }
 
-export function buildVenueShells(scene: THREE.Scene): Record<VenueId, THREE.Group> {
+export function buildVenueShells(scene: THREE.Scene): { shells: Record<VenueId, THREE.Group>; fuses: FuseBox } {
   const shells: Record<VenueId, THREE.Group> = {
     cellar: buildCellarShell(),
     ballroom: buildBallroomShell(),
@@ -187,7 +188,11 @@ export function buildVenueShells(scene: THREE.Scene): Record<VenueId, THREE.Grou
   };
   for (const [id, group] of Object.entries(shells) as [VenueId, THREE.Group][]) {
     group.visible = id === 'cellar';
+    group.add(buildProps(id));
     scene.add(bake(group));
   }
-  return shells;
+  // It moves, so it stays out of the merge.
+  const fuses = new FuseBox();
+  shells.cellar.add(fuses.group);
+  return { shells, fuses };
 }

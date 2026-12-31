@@ -1,5 +1,7 @@
-// Three tour venues and pure tour-progression rules: each stage changes lighting, stealth, acoustics and pay.
+// Three tour venues: each changes the lights, the sneaking, the room, the pay, and has one trick of its own.
 // Pure module: no browser, no storage, no clock (tools/check.mjs).
+
+import type { FaultSound } from './ears.ts';
 
 export type VenueId = 'cellar' | 'ballroom' | 'festival';
 
@@ -14,6 +16,21 @@ export interface VenueSpec {
   readonly short: string;
   readonly blurb: string;
   readonly unlockHint: string;
+  /** The one thing only this place does, as the poster says it. */
+  readonly trick: string;
+  /** Times the roadie may pull the fuse for a few seconds of dark. */
+  readonly fuses: number;
+  /** The last beam is a follow-spot with a bored operator: it goes after whatever moves. */
+  readonly followSpot: boolean;
+  /** Showers as shares of the song, each with a length in seconds. Rain gets into everything that is not taped down. */
+  readonly showers: readonly { readonly from: number; readonly secs: number }[];
+  /** Two tall things on stage that have no business there, and are good to stand behind. */
+  readonly props: readonly { readonly x: number; readonly z: number; readonly r: number; readonly name: string }[];
+  /** What can go wrong here and nowhere before it. */
+  readonly newFaults: readonly FaultSound[];
+  /** How much walking up to an amp helps, and how loud the hall repeats everything. */
+  readonly nearScale: number;
+  readonly echo: number;
   /** Number of active moving spotlights sweeping the stage (3 to 5). */
   readonly moverCount: number;
   /** Radius in meters of each sweeping light pool. */
@@ -46,8 +63,16 @@ export const VENUES: Record<VenueId, VenueSpec> = {
     id: 'cellar',
     name: 'The Damp Cellar',
     short: 'Cellar',
-    blurb: 'Low brick room, three slow beams, tight sound.',
+    blurb: 'A low brick room under a laundry. The beams are slow and so is the audience.',
     unlockHint: 'First stop on the tour.',
+    trick: 'Old fuse box in the left wing. Pull it for a few seconds of dark, twice a night.',
+    fuses: 2,
+    followSpot: false,
+    showers: [],
+    props: [{ x: -1.62, z: -1.72, r: 0.44, name: 'the boiler' }, { x: 4.4, z: -1.1, r: 0.44, name: 'the beer crates' }],
+    newFaults: ['cut', 'crackle', 'dull', 'droop'],
+    nearScale: 1,
+    echo: 0,
     moverCount: 3,
     poolRadius: 1.35,
     poolSpeed: 1.0,
@@ -56,7 +81,7 @@ export const VENUES: Record<VenueId, VenueSpec> = {
     lookSpanS: 6,
     blackoutLeadS: 1.75,
     restScale: 1.0,
-    egoDrainScale: 0.78,
+    egoDrainScale: 0.7,
     reverbS: 0.85,
     reverbDecay: 7.6,
     reverbWet: 0.18,
@@ -68,8 +93,16 @@ export const VENUES: Record<VenueId, VenueSpec> = {
     id: 'ballroom',
     name: 'The Civic Ballroom',
     short: 'Ballroom',
-    blurb: 'Four wider beams, long hall echo, heavy oak wings.',
+    blurb: 'Chandeliers, oak and an echo that arrives late, like everybody here.',
     unlockHint: 'Finish The Damp Cellar with 3+ stars to unlock.',
+    trick: 'The follow-spot goes after anything that moves. Sneak the last steps, or stand still until it is bored.',
+    fuses: 0,
+    followSpot: true,
+    showers: [],
+    props: [{ x: -1.62, z: -1.72, r: 0.44, name: 'the statue' }, { x: 4.4, z: -1.1, r: 0.44, name: 'the potted palm' }],
+    newFaults: ['hum', 'wobble'],
+    nearScale: 0.72,
+    echo: 0.2,
     moverCount: 4,
     poolRadius: 1.46,
     poolSpeed: 1.2,
@@ -78,7 +111,7 @@ export const VENUES: Record<VenueId, VenueSpec> = {
     lookSpanS: 5.5,
     blackoutLeadS: 1.5,
     restScale: 0.92,
-    egoDrainScale: 0.86,
+    egoDrainScale: 0.8,
     reverbS: 1.55,
     reverbDecay: 4.1,
     reverbWet: 0.3,
@@ -90,8 +123,16 @@ export const VENUES: Record<VenueId, VenueSpec> = {
     id: 'festival',
     name: 'Mudfest Main Stage',
     short: 'Mudfest',
-    blurb: 'Five fast festival beams, open sky, crisp outdoor sound.',
+    blurb: 'A field, a big stage and a very confident cloud.',
     unlockHint: 'Finish The Civic Ballroom with 3+ stars to unlock.',
+    trick: 'It will rain, twice. Whatever is not taped starts to crackle, two at a time, but nobody sees well either.',
+    fuses: 0,
+    followSpot: false,
+    showers: [{ from: 0.24, secs: 19 }, { from: 0.62, secs: 23 }],
+    props: [{ x: -1.62, z: -1.72, r: 0.44, name: 'the toilet' }, { x: 4.4, z: -1.1, r: 0.44, name: 'the speakers' }],
+    newFaults: ['squeal'],
+    nearScale: 1,
+    echo: 0,
     moverCount: 5,
     poolRadius: 1.56,
     poolSpeed: 1.38,
@@ -99,8 +140,8 @@ export const VENUES: Record<VenueId, VenueSpec> = {
     lookMinS: 10.5,
     lookSpanS: 5,
     blackoutLeadS: 1.3,
-    restScale: 0.85,
-    egoDrainScale: 0.94,
+    restScale: 0.9,
+    egoDrainScale: 0.49,
     reverbS: 0.36,
     reverbDecay: 11.5,
     reverbWet: 0.1,
@@ -109,84 +150,3 @@ export const VENUES: Record<VenueId, VenueSpec> = {
     extraDeduction: ['Borrowed wellies', -60],
   },
 };
-
-export interface TourProgress {
-  unlocked: Record<VenueId, boolean>;
-  bestStars: Record<VenueId, number>;
-  gigsPlayed: number;
-  netEur: number;
-}
-
-export function createTourProgress(): TourProgress {
-  return {
-    unlocked: { cellar: true, ballroom: false, festival: false },
-    bestStars: { cellar: 0, ballroom: 0, festival: 0 },
-    gigsPlayed: 0,
-    netEur: 0,
-  };
-}
-
-export function isVenueId(value: unknown): value is VenueId {
-  return value === 'cellar' || value === 'ballroom' || value === 'festival';
-}
-
-export function nextVenueOf(id: VenueId): VenueId | null {
-  const idx = VENUE_ORDER.indexOf(id);
-  return idx >= 0 && idx + 1 < VENUE_ORDER.length ? VENUE_ORDER[idx + 1]! : null;
-}
-
-export function parseTourProgress(raw: unknown): TourProgress {
-  const base = createTourProgress();
-  if (!raw || typeof raw !== 'object') return base;
-  const obj = raw as Record<string, unknown>;
-  const u = obj.unlocked && typeof obj.unlocked === 'object' ? (obj.unlocked as Record<string, unknown>) : {};
-  const b = obj.bestStars && typeof obj.bestStars === 'object' ? (obj.bestStars as Record<string, unknown>) : {};
-  for (const id of VENUE_ORDER) {
-    if (id !== 'cellar' && typeof u[id] === 'boolean') base.unlocked[id] = u[id];
-    const stars = Number(b[id]);
-    if (Number.isFinite(stars)) base.bestStars[id] = Math.max(0, Math.min(5, Math.round(stars)));
-  }
-  if (Number.isFinite(Number(obj.gigsPlayed))) base.gigsPlayed = Math.max(0, Math.round(Number(obj.gigsPlayed)));
-  if (Number.isFinite(Number(obj.netEur))) base.netEur = Number(obj.netEur);
-  return base;
-}
-
-export function recordGigResult(
-  prev: TourProgress,
-  venueId: VenueId,
-  stars: number,
-  stormedOff: boolean,
-  netEur: number,
-): { tour: TourProgress; unlockedNext: VenueId | null } {
-  const tour: TourProgress = {
-    unlocked: { ...prev.unlocked, cellar: true },
-    bestStars: { ...prev.bestStars },
-    gigsPlayed: prev.gigsPlayed + 1,
-    netEur: Math.round((prev.netEur + netEur) * 100) / 100,
-  };
-  if (stars > tour.bestStars[venueId]) tour.bestStars[venueId] = stars;
-  const next = nextVenueOf(venueId);
-  let unlockedNext: VenueId | null = null;
-  if (next && !stormedOff && stars >= UNLOCK_STARS && !tour.unlocked[next]) {
-    tour.unlocked[next] = true;
-    unlockedNext = next;
-  }
-  return { tour, unlockedNext };
-}
-
-export function tourTotalStars(tour: TourProgress): number {
-  return VENUE_ORDER.reduce((sum, id) => sum + tour.bestStars[id], 0);
-}
-
-export function tourComplete(tour: TourProgress): boolean {
-  return VENUE_ORDER.every((id) => tour.bestStars[id] >= UNLOCK_STARS);
-}
-
-export function roadieRank(tour: TourProgress): string {
-  const stars = tourTotalStars(tour);
-  if (stars >= 13) return 'Legend of the Backstage Wings';
-  if (stars >= 9) return 'Ghost of the Mixing Desk';
-  if (stars >= 6) return 'Shadow Tech';
-  if (stars >= 3) return 'Duct-Tape Apprentice';
-  return 'Unpaid Intern';
-}
