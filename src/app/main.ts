@@ -195,7 +195,7 @@ const house = new HouseSong(mixer, state, {
   },
   failed: () => { pendingLaunch = null; introCtrl.onAudioFailed(); },
 });
-const road = new RoadTrip({ state, hud: () => hud, view, tires: (share) => mixer.setRain(share), arrive: () => launch('show') });
+const road = new RoadTrip({ state, hud: () => hud, view, engine: (share) => mixer.setVan(share), arrive: () => launch('show') });
 const ownSong = new OwnSong(mixer, state, () => hud, () => desk.sync());
 
 function reroll(): void {

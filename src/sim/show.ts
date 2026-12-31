@@ -64,7 +64,10 @@ export function stepShow(state: ShowState, input: SimInput, dt: number): SimEven
   state.shake = Math.max(0, state.shake - dt * 2);
   state.splatT = Math.max(0, state.splatT - dt);
   if (show) state.songTime = input.audioTime != null ? Math.max(state.songTime, input.audioTime) : state.songTime + dt;
+  const wasBig = show && state.bigSection;
   stepLights(state, dt);
+  // The jets of smoke go off on the first beat of a chorus.
+  if (show && state.bigSection && !wasBig) events.push({ type: 'sfx', name: 'jet' });
   if (!state.watch && !state.tutorial) stepRain(state, events);
   if (state.watch && show) stepWatchPick(state, input, dt, events);
   stepRoadie(state, input, dt, events);

@@ -42,7 +42,7 @@ export const SONG_URLS: Record<VenueId, Record<HouseTrack | OtherInstrument, str
 };
 
 export const ONE_TWO_URL = new URL('../../assets/song/one-two.mp3', import.meta.url).href;
-export type RecordedCue = Exclude<SfxName, 'onetwo' | 'clip'>;
+export type RecordedCue = Exclude<SfxName, 'onetwo' | 'clip' | 'jet'>;
 export const SFX_URLS: Record<RecordedCue, string> = {
   step: new URL('../../assets/sfx/step.mp3', import.meta.url).href,
   case: new URL('../../assets/sfx/case.mp3', import.meta.url).href,

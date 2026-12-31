@@ -77,7 +77,7 @@ export const FUSE_BOX = { x: -8.5, z: -3.55 } as const;
 export const END_GRACE_S = 10;
 
 export type ShowMode = 'title' | 'setup' | 'doors' | 'show' | 'review';
-export type SfxName = 'step' | 'case' | 'plug' | 'pop' | 'thump' | 'tap' | 'sticks' | 'splat' | 'boo' | 'cheer' | 'roadieCheck' | 'squeak' | 'turn' | 'thunder' | 'onetwo' | 'clip';
+export type SfxName = 'step' | 'case' | 'plug' | 'pop' | 'thump' | 'tap' | 'sticks' | 'splat' | 'boo' | 'cheer' | 'roadieCheck' | 'squeak' | 'turn' | 'thunder' | 'jet' | 'onetwo' | 'clip';
 
 export type SimEvent =
   | { type: 'sfx'; name: SfxName; track?: PlayerKind; quiet?: boolean }
