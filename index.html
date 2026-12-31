@@ -6,6 +6,25 @@
   <meta name="description" content="You are the roadie. Hear which player has broken down, fix it in the dark and hide when the singer turns around.">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%2317141a'/%3E%3Ccircle cx='16' cy='14' r='7' fill='%23f5b932'/%3E%3Crect x='14' y='20' width='4' height='9' fill='%23f2ecdc'/%3E%3C/svg%3E">
+  <script>
+    // Right after an update a browser may still hold the old page, whose files are gone. Fetch the page again, three times at most.
+    addEventListener('error', (e) => {
+      const lost = e.target;
+      if (!lost || (lost.tagName !== 'SCRIPT' && lost.tagName !== 'LINK') || window.fetchingAgain) return;
+      let tries = 3;
+      try {
+        tries = Number(sessionStorage.getItem('check12-again')) || 0;
+        sessionStorage.setItem('check12-again', tries + 1);
+      } catch { /* Nowhere to count, so do not start. */ }
+      window.fetchingAgain = true;
+      if (tries < 3 && navigator.onLine) return void setTimeout(() => location.reload(), 700 * (tries + 1));
+      const say = () => { document.getElementById('load').textContent = 'The van did not turn up. Reload the page in a minute.'; };
+      document.readyState === 'loading' ? addEventListener('DOMContentLoaded', say) : say();
+    }, true);
+    addEventListener('load', () => {
+      if (!window.fetchingAgain) try { sessionStorage.removeItem('check12-again'); } catch { /* It was never there. */ }
+    });
+  </script>
   <link rel="stylesheet" href="./src/styles.css">
   <link rel="stylesheet" href="./src/menus.css">
 </head>
