@@ -171,15 +171,24 @@ export class ClubHud {
     showToast(el('floats'), el('prompt'), text, projector.project(x, opts.boo ? 0.8 : 2.15, z), opts);
   }
 
-  update(state: ShowState, dt: number, projector: ScreenProjector): void {
-    if (this.captionT > 0) {
-      this.captionT -= dt;
-      if (this.captionT <= 0) {
-        el('caption').classList.remove('on');
-        this.captionLocked = false;
-      }
-    }
+  private fadeCaption(dt: number): void {
+    if (this.captionT <= 0) return;
+    this.captionT -= dt;
+    if (this.captionT > 0) return;
+    el('caption').classList.remove('on');
+    this.captionLocked = false;
+  }
 
+  /** Nothing over the picture but what is being said. */
+  film(dt: number): void {
+    this.fadeCaption(dt);
+    document.body.dataset.mode = 'play';
+    document.body.toggleAttribute('data-film', true);
+    this.menus.sync('doors');
+  }
+
+  update(state: ShowState, dt: number, projector: ScreenProjector): void {
+    this.fadeCaption(dt);
     const mode = state.mode;
     const isSetup = mode === 'setup';
     document.body.dataset.mode = isSetup || mode === 'doors' || mode === 'show' ? 'play' : mode;

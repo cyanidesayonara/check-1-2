@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { KINDS, PLAYERS, STRIP_CAPACITY, type Cast, type PlayerKind } from '../sim/roster.ts';
 import { CAMERA_Z, followX, LOOK_SHARE, LOOK_Z } from './framing.ts';
+import type { RoadTalk } from '../sim/road.ts';
 import { THROW_LANDS_S, trackHealth, type ShowState, type VenueId } from '../sim/show.ts';
 import { animateBand, looksHealthy } from './animate.ts';
 import { Air } from './air.ts';
@@ -14,6 +15,7 @@ import { applyIntroCamera, sampleIntroVisuals, type IntroState, type IntroVisual
 import { Lights } from './lights.ts';
 import { Quality } from './quality.ts';
 import { Rain } from './rain.ts';
+import { Van } from './van.ts';
 import type { PersonRig } from './rig.ts';
 import { RoadieRig } from './roadie.ts';
 import { buildClubStage, type BuiltStage } from './stage.ts';
@@ -54,6 +56,7 @@ export class ClubView {
   private readonly director = new Director();
   /** How far the show camera has leaned in, as a share of its lens. */
   private lean = 0;
+  private van: Van | null = null;
   private windSpeed = 0.7;
   private snapCamera = true;
   private readonly reducedMotion = window.matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -146,20 +149,7 @@ export class ClubView {
       this.lastVenue = state.venue;
       this.stage.applyVenue(state.venue);
     }
-    if (state.cast !== this.lastCastRef) {
-      this.lastCastRef = state.cast;
-      this.stage.paintLogos(state.cast.band);
-      this.snapCamera = true;
-      this.arriving = PLAYERS.filter((k) => k !== 'other');
-    }
-    // A new band walks in one a frame, or the picture would stand still while they all dress. A show waits for nobody.
-    while (this.arriving.length) {
-      const k = this.arriving.shift()!;
-      this.bandRigs[k].dispose();
-      this.bandRigs[k] = mountPlayer(this.scene, k, state.cast);
-      if (k === 'vocals') this.fitMic();
-      if (state.mode !== 'show') break;
-    }
+    this.syncCast(state, state.mode === 'show');
 
     const activeIntro = intro && intro.phase !== 'done' && state.mode === 'title' ? intro : undefined;
     const introVis = activeIntro ? sampleIntroVisuals(activeIntro, state.t) : undefined;
@@ -185,6 +175,32 @@ export class ClubView {
     this.syncCamera(state, beat, dt, activeIntro);
 
     this.renderer.render(this.scene, this.camera);
+  }
+
+  /** A new band walks in one a frame, or the picture would stand still while they all dress. A show waits for nobody. */
+  private syncCast(state: ShowState, all: boolean): void {
+    if (state.cast !== this.lastCastRef) {
+      this.lastCastRef = state.cast;
+      this.stage.paintLogos(state.cast.band);
+      this.snapCamera = true;
+      this.arriving = PLAYERS.filter((k) => k !== 'other');
+    }
+    while (this.arriving.length) {
+      const k = this.arriving.shift()!;
+      this.bandRigs[k].dispose();
+      this.bandRigs[k] = mountPlayer(this.scene, k, state.cast);
+      if (k === 'vocals') this.fitMic();
+      if (!all) break;
+    }
+  }
+
+  /** The drive between two towns, with the same band in the van. */
+  renderRoad(state: ShowState, talk: RoadTalk, t: number, dt: number): void {
+    this.van ??= new Van(this.scene);
+    this.camera.aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    this.syncCast(state, true);
+    this.van.render(this.renderer, this.camera, this.scene, this.bandRigs, this.roadieRig, state.cast.band, talk, t, dt);
+    this.snapCamera = true;
   }
 
   private syncGearAndCables(state: ShowState, dt: number, pulse: number, introVis?: IntroVisuals): void {
@@ -263,6 +279,11 @@ export class ClubView {
     this.stage.crowd.sync(!empty, state.t, beat, energy, state.booLevel);
   }
 
+  private readonly faces: Faces = (k) => {
+    const { x, y, z } = this.bandRigs[k].root.position;
+    return [x, y + this.bandRigs[k].mouthHeight, z];
+  };
+
   private syncCamera(state: ShowState, beat: number, dt: number, intro?: IntroState): void {
     const aspect = window.innerWidth / Math.max(1, window.innerHeight);
     const wide = aspect > 1.05;
@@ -271,7 +292,7 @@ export class ClubView {
     if (intro) {
       this.targetPos.set(wide ? -2.0 + drift * 0.45 : drift * 0.35, wide ? 2.15 : 2.25, wide ? 7.9 : 9.4);
       this.targetLook.set(wide ? -1.35 : 0, wide ? 1.38 : 2.1, -1.3);
-      this.camera.fov = applyIntroCamera(intro, state.t, wide, this.camPos, this.camLook, this.targetPos, this.targetLook);
+      this.camera.fov = applyIntroCamera(intro, state.t, wide, this.camPos, this.camLook, this.targetPos, this.targetLook, this.faces);
       this.camera.position.copy(this.camPos);
       this.camera.aspect = aspect;
       this.camera.updateProjectionMatrix();
@@ -279,12 +300,8 @@ export class ClubView {
       return;
     }
 
-    const faces: Faces = (k) => {
-      const { x, y, z } = this.bandRigs[k].root.position;
-      return [x, y + this.bandRigs[k].mouthHeight, z];
-    };
     // Whoever asked for less motion keeps the one steady picture.
-    const lens = this.reducedMotion ? null : this.director.sync(state, beat, dt, faces, wide, this.targetPos, this.targetLook);
+    const lens = this.reducedMotion ? null : this.director.sync(state, beat, dt, this.faces, wide, this.targetPos, this.targetLook);
     if (this.director.cut && !this.reducedMotion) this.snapCamera = true;
     if (lens !== null) {
       this.camera.fov = lens;

@@ -40,6 +40,8 @@ What is settled, with the reason. To change one, propose it. Do not argue it aga
     - Pillars, amps, drums, band members, the odd things on each stage and your own flight case all count. So does the dark. The crowd is the same: it sees only what is lit and not behind something.
     - Good ears that never hide lose clearly more shows on the Ballroom and Mudfest than good ears that hide (`tests/stealth.test.ts`).
 
+13. **The camera may cut, but never while the player has something to do.** 2026-12-31, Santtu asked for cutscenes, camera angles and zooms so that a show feels like a live event. Between the first note and the last there is only a slow lean in, for a chorus and for the look. Whoever asked their device for less motion gets no cuts and no drive.
+
 ## Open
 
 - **The name's papers.** The EU trademark register could not be reached, so check it before selling anything as Check One Two. In the US register the phrase is dead, apart from one live CHECK ONE, TWO for health education events (looked up on 2026-12-23). No game by the name was found on 2026-12-31, on a quick look.

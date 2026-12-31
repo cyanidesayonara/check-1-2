@@ -2,15 +2,18 @@
 
 import * as THREE from 'three';
 import type { TomatoArc } from '../sim/types.ts';
-import { glowSprite, std } from './materials.ts';
+import { glowSprite, SOFT_GLOW, std } from './materials.ts';
 
-interface PuffParticle { mesh: THREE.Mesh; life: number; vx: number; scale: number }
+/** Meters across a fresh cloud of dust, and how bright it is next to its own color. */
+const PUFF = 0.5;
+const PUFF_DIM = 0.45;
+
+interface PuffParticle { mesh: THREE.Sprite; life: number; vx: number; scale: number }
 interface SparkParticle { sprite: THREE.Sprite; life: number; vel: THREE.Vector3 }
 
 export class StageEffects {
   private readonly scene: THREE.Scene;
   private readonly puffs: PuffParticle[] = [];
-  private readonly puffGeom = new THREE.SphereGeometry(0.13, 8, 6);
   private readonly sparks: SparkParticle[];
   private readonly tomatoMeshes: THREE.Mesh[];
 
@@ -41,12 +44,11 @@ export class StageEffects {
   }
 
   spawnPuff(x: number, y: number, z: number, color = 0xb8b4be, scale = 1): void {
-    const mesh = new THREE.Mesh(
-      this.puffGeom,
-      new THREE.MeshLambertMaterial({ color, transparent: true, opacity: 0.6, depthWrite: false }),
-    );
+    // Unlit, so it is toned down, or dust would glow in a dark room.
+    const mesh = new THREE.Sprite(new THREE.SpriteMaterial({ map: SOFT_GLOW, color, transparent: true, opacity: 0.5, depthWrite: false, rotation: this.puffs.length }));
+    mesh.material.color.multiplyScalar(PUFF_DIM);
     mesh.position.set(x, y, z);
-    mesh.scale.setScalar(scale);
+    mesh.scale.setScalar(scale * PUFF);
     this.scene.add(mesh);
     this.puffs.push({ mesh, life: 1, vx: ((this.puffs.length % 5) - 2) * 0.14, scale });
   }
@@ -57,11 +59,11 @@ export class StageEffects {
       p.life -= dt * 0.72;
       p.mesh.position.y += dt * 0.9;
       p.mesh.position.x += p.vx * dt;
-      p.mesh.scale.setScalar((2.5 - p.life * 1.5) * p.scale);
-      (p.mesh.material as THREE.MeshLambertMaterial).opacity = Math.max(0, p.life * 0.5);
+      p.mesh.scale.setScalar((2.5 - p.life * 1.5) * p.scale * PUFF);
+      p.mesh.material.opacity = Math.max(0, p.life * 0.5);
       if (p.life <= 0) {
         this.scene.remove(p.mesh);
-        (p.mesh.material as THREE.Material).dispose();
+        p.mesh.material.dispose();
         this.puffs.splice(i, 1);
       }
     }

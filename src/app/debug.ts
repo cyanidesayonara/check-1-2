@@ -12,6 +12,7 @@ import type { ClubView } from '../view/club.ts';
 import type { ControllerInput } from './input.ts';
 import type { IntroController } from './introFlow.ts';
 import type { OwnSong } from './ownSong.ts';
+import type { RoadTrip } from './roadTrip.ts';
 
 export interface DebugDeps {
   state: ShowState;
@@ -21,6 +22,7 @@ export interface DebugDeps {
   input: ControllerInput;
   ownSong: OwnSong;
   intro: IntroController;
+  road: RoadTrip;
   launch: (kind: 'show' | 'watch' | 'tutorial') => void;
   returnToTitle: () => void;
   handleEvents: (events: readonly SimEvent[]) => void;
@@ -34,7 +36,7 @@ export interface DebugDeps {
 export function installDebug(d: DebugDeps): void {
   const { state, mixer } = d;
   (window as unknown as { clubDebug: unknown }).clubDebug = {
-    state, mixer, view: d.view, hud: d.hud, input: d.input, ownSong: d.ownSong,
+    state, mixer, view: d.view, hud: d.hud, input: d.input, ownSong: d.ownSong, road: d.road,
     launch: d.launch,
     returnToTitle: d.returnToTitle,
     startIntro: () => d.intro.debugWait(),

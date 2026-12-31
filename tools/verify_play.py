@@ -134,6 +134,25 @@ def check_menus(g):
         g.js("document.getElementById('resumeBtn').click()")
 
 
+def check_road(g):
+    """Between two towns there is a drive. Any press ends it, and the same band walks on with their guitars."""
+    g.title('ballroom')
+    g.js("clubDebug.road.enabled = true; document.getElementById('startBtn').click(); document.getElementById('loadInBtn').click()")
+    g.frames(3)
+    g.expect('the van is on the road', g.js("[clubDebug.road.active, document.body.hasAttribute('data-film'), document.getElementById('posterSheet').hidden]"), [True, True, True])
+    g.js("for (let i = 0; i < 60; i++) clubDebug.step(1 / 20)")
+    g.expect('the singer talks', g.js("document.getElementById('caption').textContent.startsWith(clubDebug.state.cast.vocals.short)"), True)
+    g.page.keyboard.press('Enter')
+    g.frames(3)
+    g.expect('a press ends the drive', g.js("[clubDebug.road.active, clubDebug.state.mode, document.body.hasAttribute('data-film')]"), [False, 'setup', False])
+    g.expect('everybody is back', g.js("['guitar', 'bass'].map((k) => clubDebug.view.bandRigs[k].axe.visible && clubDebug.view.bandRigs[k].root.parent === clubDebug.view.scene)"), [True, True])
+    g.title('ballroom')
+    g.js("document.getElementById('startBtn').click(); document.getElementById('loadInBtn').click()")
+    g.frames(2)
+    g.expect('nobody drives to where they are', g.js("[clubDebug.road.active, clubDebug.state.mode]"), [False, 'setup'])
+    g.js("clubDebug.road.enabled = false; clubDebug.returnToTitle()")
+
+
 def check_offline(g):
     """The sound never arrives. The player is told, and is not left tapping a microphone that never wakes."""
     g.page.route('**/*.mp3', lambda route: route.abort())
@@ -202,7 +221,7 @@ def main():
     try:
         with sync_playwright() as p:
             browser = p.chromium.launch(**options)
-            checks = {f.__name__[6:]: f for f in (check_keys, check_stage, check_tutorial, check_pad, check_own_song, check_loading, check_other, check_settings, check_menus, check_hiding, check_venues, check_boos, check_offline, check_phone)}
+            checks = {f.__name__[6:]: f for f in (check_keys, check_stage, check_tutorial, check_pad, check_own_song, check_loading, check_other, check_settings, check_menus, check_hiding, check_venues, check_boos, check_road, check_offline, check_phone)}
             for name in sys.argv[1:] or checks:
                 thumbs = {'viewport': {'width': 667, 'height': 375}, 'has_touch': True, 'is_mobile': True}
                 page = browser.new_context(**(thumbs if name == 'phone' else {'viewport': {'width': 800, 'height': 450}})).new_page()
