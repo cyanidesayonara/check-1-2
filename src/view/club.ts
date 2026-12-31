@@ -5,6 +5,7 @@ import { KINDS, PLAYERS, STRIP_CAPACITY, type Cast, type PlayerKind } from '../s
 import { CAMERA_Z, followX, LOOK_SHARE, LOOK_Z } from './framing.ts';
 import { THROW_LANDS_S, trackHealth, type ShowState, type VenueId } from '../sim/show.ts';
 import { animateBand, looksHealthy } from './animate.ts';
+import { Air } from './air.ts';
 import { Dread } from './dread.ts';
 import { StageEffects } from './effects.ts';
 import { Gaze } from './gaze.ts';
@@ -34,6 +35,7 @@ export class ClubView {
   private readonly gaze: Gaze;
   private readonly dread: Dread;
   private readonly lights: Lights;
+  private readonly air: Air;
   private readonly rain: Rain;
   private bandRigs: Record<PlayerKind, PersonRig>;
   private lastCastRef: Cast;
@@ -66,6 +68,7 @@ export class ClubView {
     this.gaze = new Gaze(this.scene);
     this.dread = new Dread(this.scene);
     this.lights = new Lights(this.stage);
+    this.air = new Air(this.scene, this.reducedMotion);
     this.rain = new Rain(this.scene);
     this.lastCastRef = initialState.cast;
     this.bandRigs = Object.fromEntries(PLAYERS.map((k) => [k, mountPlayer(this.scene, k, initialState.cast)])) as Record<PlayerKind, PersonRig>;
@@ -163,6 +166,7 @@ export class ClubView {
     if (introVis && !introVis.bandVisible) for (const k of PLAYERS) this.bandRigs[k].root.visible = false;
     this.syncCrowd(state, beat, introVis);
     this.effects.sync(state.tomatoes, dt);
+    this.air.sync(state, dt, this.lights.near, this.lights.other, this.lights.power);
     const showLive = state.mode === 'show' && !state.watch;
     this.gaze.sync(state, dt, showLive, this.camera.position.x, this.bandRigs.vocals);
     const watched = !showLive || state.blackout ? 0 : state.lookActiveT > 0 ? 1 : state.warnedLook ? DREAD_WARNS : 0;

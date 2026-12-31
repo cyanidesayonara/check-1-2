@@ -6,6 +6,7 @@ import type { ShowState } from '../sim/show.ts';
 import { CAMERA_Z } from './framing.ts';
 import { glowSprite, HAND_FONT, makeTexture } from './materials.ts';
 import type { PersonRig } from './rig.ts';
+import { SMOKE } from './smoke.ts';
 import { BOARDS, EYES_Y, farChanged, farOf, RAYS, REACH, reachOf, STARE, STARE_WHERE } from './stare.ts';
 
 /** Triangles in the beam through the air, which needs fewer than the light on the floor. */
@@ -15,17 +16,6 @@ const DARK_SHARE = 0.18;
 const SEARCHING = new THREE.Color(0xffc61a);
 const FOUND = new THREE.Color(0xff1e08);
 
-/** Smoke in the air, cheap: two sizes of smooth lumps that drift. */
-const SMOKE = `
-float lump(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  vec4 h = fract(sin(vec4(0.0, 1.0, 57.0, 58.0) + dot(i, vec2(1.0, 57.0))) * 43758.55);
-  return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y);
-}
-float smoke(vec2 p, float t) { return lump(p + t * 0.35) * 0.65 + lump(p * 2.7 - t * 0.5) * 0.35; }
-`;
 /** The camera is low, so this has to be bold. The edges are what a player steers by, and rings run out from the eyes to say which way they point. */
 const ON_THE_FLOOR = `${STARE_WHERE}${SMOKE}
 uniform float uTime;

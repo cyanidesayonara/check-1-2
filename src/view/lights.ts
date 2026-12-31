@@ -26,6 +26,10 @@ const HUSH = 0.42;
 const HUSH_ROOM = 0.55;
 
 export class Lights {
+  /** The two colors and the strength of the lamps right now, for whatever hangs in the air. */
+  readonly near = new THREE.Color();
+  readonly other = new THREE.Color();
+  power = 0;
   private readonly spot = new THREE.Vector3();
   private readonly stemGlow: Record<PlayerKind, number> = { vocals: 0, drums: 0, bass: 0, guitar: 0, piano: 0, other: 0 };
 
@@ -49,7 +53,10 @@ export class Lights {
     const dark = introVis ? introVis.darkFactor : state.blackout ? 0.03 : 1;
     const hush = 1 - dread * HUSH;
     const power = (isSetup ? 0.22 : state.mode === 'doors' ? 0.38 : 1) * dark * powerBase * hush;
+    this.near.setHex(c1);
+    this.other.setHex(c2);
     const introDark = Boolean(introVis && !introVis.bandVisible);
+    this.power = introDark ? 0 : power;
 
     const baseHemi = isSetup ? 1.25 : state.mode === 'doors' ? 0.95 : state.venue === 'festival' ? 0.62 : 0.52;
     this.stage.hemi.intensity = introVis ? 0.025 + introVis.revealProgress * (baseHemi - 0.025) : baseHemi * (1 - dread * HUSH_ROOM);

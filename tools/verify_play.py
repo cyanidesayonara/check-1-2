@@ -115,6 +115,15 @@ def check_menus(g):
             g.js(setup or '0')
             g.frames(2)
             seen = g.js('''(id) => {
+              // Some bands have long names and some venues a long story. Whichever is drawn, the way on stays in sight.
+              if (id === 'loadInBtn') {
+                clubDebug.setVenue('festival');
+                for (let i = 0; i < 60; i++) {
+                  document.getElementById('rerollBtn').click();
+                  if (document.getElementById(id).getBoundingClientRect().bottom > innerHeight) return false;
+                }
+                clubDebug.setVenue('cellar');
+              }
               const e = document.getElementById(id), r = e.getBoundingClientRect();
               return e.hidden || (r.width > 0 && r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth
                 && e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)));
