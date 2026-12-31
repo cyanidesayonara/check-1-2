@@ -142,7 +142,7 @@ function buildBody(kind: 'guitar' | 'bass', color: number): THREE.Object3D[] {
           (x, y, z) => Math.max(wood(x, y, z), z - 0.024 + smooth(0.02, 0.17, y - x * 0.35) * 0.016),
           [-0.3, -0.22, -0.04],
           [0.32, 0.22, 0.04],
-          FINE ? 0.0088 : 0.012,
+          FINE ? 0.0068 : 0.012,
           {
             color: (o, x, y) => {
               const d = edge(x, y);
@@ -164,7 +164,7 @@ function buildBody(kind: 'guitar' | 'bass', color: number): THREE.Object3D[] {
           slab((x, y) => inner(x, y), 0.0295, 0.016, 0.003),
           [-0.18, -0.15, 0.008],
           [0.2, 0.11, 0.036],
-          0.0085,
+          FINE ? 0.0052 : 0.0085,
           {
             color: (o, x, y) => {
               o.setHex(inner(x, y) > -0.006 ? 0x3a3530 : 0xc9c2b0);
@@ -189,9 +189,9 @@ function buildBody(kind: 'guitar' | 'bass', color: number): THREE.Object3D[] {
     const l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
     const s = edge(p.x + ((b.y - a.y) / l) * 0.01, p.y - ((b.x - a.x) / l) * 0.01) < 0 ? 0.004 : -0.004;
     const [x, y] = [p.x + ((b.y - a.y) / l) * s, p.y - ((b.x - a.x) / l) * s];
-    return new THREE.Vector3(x, y, 0.0125 - smooth(0.02, 0.17, y - x * 0.35) * 0.007);
+    return new THREE.Vector3(x, y, 0.0145 - smooth(0.02, 0.17, y - x * 0.35) * 0.007);
   });
-  const line = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(inset.slice(0, 120), true), FINE ? 150 : 90, 0.0036, FINE ? 6 : 4, true), std(0xc9bd98, 0.35));
+  const line = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(inset.slice(0, 120), true), FINE ? 150 : 90, 0.0042, FINE ? 6 : 4, true), std(0xc9bd98, 0.35));
   return [finish, guard, line];
 }
 

@@ -1,0 +1,1 @@
+- The band looks less like plastic: real hair, feathers and lashes, skin with pores, clothes with threads in them, and people who stand on their own legs and move their weight about.

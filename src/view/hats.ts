@@ -68,7 +68,7 @@ const HATS: Partial<Record<PartName, HatBuilder>> = {
       .add(brim(0.232, 0.265, 0.75, 0.35), 0.02)
       .rough((x, y, z) => Math.sin(y * 31 + Math.sin(x * 20 + z * 12) * 1.6) * 0.0035 * smooth(0.27, 0.4, y));
     felt(p, crown.at, 0x201e25, [-0.33, 0.17, -0.34], [0.33, 0.65, 0.34], 0.5);
-    felt(p, drum(0.166, 0.247, 0.305, 0.07, 0.006), 0xa3182c, [-0.2, 0.23, -0.2], [0.2, 0.32, 0.2], 0.6);
+    felt(p, drum(0.166, 0.247, 0.305, 0.07, 0.006), 0xa3182c, [-0.2, 0.23, -0.2], [0.2, 0.32, 0.2], 0.86);
     p.head.add(box(0.05, 0.07, 0.006, std(0xe9dfc4, 0.9), 0.135, 0.3, 0.13, false));
   },
   bowler: (p) => {
@@ -76,15 +76,15 @@ const HATS: Partial<Record<PartName, HatBuilder>> = {
       .blob([0, 0.265, -0.01], [0.152, 0.135, 0.158], 0.02)
       .slice([0, 0.258, 0], [0, -1, 0])
       .add(brim(0.262, 0.2, 0.9, -0.5), 0.02);
-    felt(p, c.at, 0x232026, [-0.26, 0.21, -0.27], [0.26, 0.43, 0.27], 0.72);
-    felt(p, drum(0.158, 0.272, 0.302, -0.05, 0.005), 0x5a1722, [-0.19, 0.25, -0.19], [0.19, 0.32, 0.19], 0.6);
+    felt(p, c.at, 0x232026, [-0.26, 0.21, -0.27], [0.26, 0.43, 0.27], 0.86);
+    felt(p, drum(0.158, 0.272, 0.302, -0.05, 0.005), 0x5a1722, [-0.19, 0.25, -0.19], [0.19, 0.32, 0.19], 0.86);
   },
   fedora: (p, o) => {
     const c = new Clay().add(drum(0.166, 0.225, 0.405, -0.16, 0.03)).carve(tube([0, 0.425, -0.14], [0, 0.405, 0.12], 0.035, 0.03), 0.04);
     for (const s of [-1, 1]) c.carve(egg([s * 0.118, 0.385, 0.13], [0.04, 0.055, 0.045]), 0.035);
     c.add(brim(0.232, 0.275, 0.5, 0.62), 0.025);
     felt(p, c.at, o.hat ?? 0x6a5232, [-0.32, 0.15, -0.33], [0.32, 0.43, 0.33]);
-    felt(p, drum(0.169, 0.245, 0.283, -0.16, 0.005), 0x2a1c14, [-0.2, 0.23, -0.2], [0.2, 0.3, 0.2], 0.5);
+    felt(p, drum(0.169, 0.245, 0.283, -0.16, 0.005), 0x2a1c14, [-0.2, 0.23, -0.2], [0.2, 0.3, 0.2], 0.86);
   },
   chef: (p) => {
     felt(p, drum(0.17, 0.21, 0.36, 0.02), 0xf0ebde, [-0.2, 0.19, -0.2], [0.2, 0.38, 0.2]);
@@ -115,7 +115,7 @@ const HATS: Partial<Record<PartName, HatBuilder>> = {
         color: (q, x, y, z) => {
           q.copy(spots.some(([a, b, d], i) => Math.hypot(x - a, y - b, z - d) < 0.017 + (i % 3) * 0.006) ? gold : main);
         },
-        finish: 0.75,
+        finish: 0.86,
         depth: 0.8,
       }),
     );
@@ -131,7 +131,7 @@ const HATS: Partial<Record<PartName, HatBuilder>> = {
       const a = (i / 10) * Math.PI * 2 + 0.3;
       trim.blob([Math.sin(a) * 0.186, 0.21, Math.cos(a) * 0.195], 0.013, 0.002);
     }
-    metal(p, trim.at, 0xc9993a, [-0.21, 0.11, -0.23], [0.21, 0.41, 0.23], 0.34, CELL * 0.8);
+    metal(p, trim.at, 0xc9993a, [-0.21, 0.11, -0.23], [0.21, 0.41, 0.23], 0.34, CELL * 0.55);
     const horns = new Clay();
     for (const s of [-1, 1]) {
       const pts: V3[] = [
@@ -224,7 +224,7 @@ const HATS: Partial<Record<PartName, HatBuilder>> = {
       .blob([0, 0.158, -0.018], [0.171, 0.178, 0.178], 0.03)
       .tube([0, 0.05, -0.03], [0, -0.09, -0.03], 0.135, 0.09, 0.06)
       .carve(egg([0, 0.085, 0.17], [0.112, 0.155, 0.12]), 0.02);
-    felt(p, hood.at, 0xd9ae18, [-0.2, -0.17, -0.22], [0.2, 0.36, 0.18], 0.42);
+    felt(p, hood.at, 0xd9ae18, [-0.2, -0.17, -0.22], [0.2, 0.36, 0.18], 0.36);
     // The mask is pushed up on the forehead, so there is a face to read under it.
     const frame: Field = (x, y, z) => {
       const [u, v] = [Math.abs(x) / 0.135, (y - 0.275) / 0.056];

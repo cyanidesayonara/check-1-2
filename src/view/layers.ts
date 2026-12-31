@@ -51,7 +51,7 @@ const SEAT = {
   size: (w: number, room: number): V3 => [0.08 * mix(1, w, 0.7) + room, 0.095 + room, 0.085 + room],
 };
 /** Where the hem of a skirt or a robe hangs, measured from the hips. */
-export const FLOOR = -0.8;
+export const FLOOR = -0.88;
 
 export function sculptLayers(look: CharacterLook, wear: Outfit): Layers {
   const w = look.wide ?? 1;

@@ -26,3 +26,4 @@ Decided by Santtu on 2026-12-25: the sound desk's hints are vague for everybody,
 13. **A recorded roadie voice** for the mic check, in place of the placeholder.
 14. **The EU trademark register**, before the name is on anything that is sold.
 15. **Where it goes.** Decided after the test run.
+16. **Less plastic.** On `claude/elegant-dirac-f9mbql`, after Santtu called the characters plasticky, shiny and puppet-like and pointed at Glorious Intersection. Taken from that game: light that creeps under skin, dull skin with pores, cloth with a weave, hair made of hairs and muted color. New here: weight on one leg, springs in necks and hips, and legs that no longer squat (`tests/posture.test.ts`). A phone gets the hair and the light but not the weaves. A look for Santtu to judge.

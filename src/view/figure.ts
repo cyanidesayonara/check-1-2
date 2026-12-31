@@ -2,7 +2,7 @@
 
 import * as THREE from 'three';
 import type { CharacterLook } from '../sim/roster.ts';
-import { ARMHOLE, SHEET } from './brushes.ts';
+import { ARMHOLE, SHEET } from './pattern.ts';
 import { SKIN } from './heads.ts';
 import { along, ARM, armAt, armRest, DOWN, FLOOR, hipOf, LEG, LEG_REST, OUT, sculptLayers, shoulderOf } from './layers.ts';
 import { outfitOf } from './outfits.ts';
@@ -152,13 +152,13 @@ export function buildFigure(look: CharacterLook, rig: { body: THREE.Bone; limbs:
     });
   add(shirt.at, [-reach, -0.12, -0.27 * w], [reach, 0.7, 0.29 * w], gloss, 'torso');
   // The skin comes in pieces, so its grid does not have to cover the empty air between them.
-  add(skin.at, [-0.24 * w, 0.3, -0.16], [0.24 * w, 0.74, 0.18], 0.55, 'none', wear.open ? cell : bare);
+  add(skin.at, [-0.24 * w, 0.3, -0.16], [0.24 * w, 0.74, 0.18], 0.7, 'none', wear.open ? cell : bare);
   for (const s of [-1, 1]) {
     const [near_, far] = [0.24 * w, reach];
-    add(skin.at, [s < 0 ? -far : near_, 0.02, -0.09], [s < 0 ? -near_ : far, 0.5, 0.09], 0.55, 'none', bare);
+    add(skin.at, [s < 0 ? -far : near_, 0.02, -0.09], [s < 0 ? -near_ : far, 0.5, 0.09], 0.7, 'none', bare);
   }
   if (legs) add(legs.at, [-0.3 * w, -0.97, -0.22], [0.3 * w, 0.06, 0.22], wear.gloss ?? (look.shiny ? 0.4 : 0.9), 'legs');
-  if (look.shorts) add(skin.at, [-0.2, -0.95, -0.12], [0.2, -0.3, 0.12], 0.55, 'none', bare);
+  if (look.shorts) add(skin.at, [-0.2, -0.95, -0.12], [0.2, -0.3, 0.12], 0.7, 'none', bare);
   if (skirt) add(skirt.at, [-0.48 * w, FLOOR - 0.03, -0.48 * w], [0.48 * w, 0.09, 0.48 * w], gloss, 'skirt', cell * 1.15, true);
 
   const all = weld(...made.map((m) => m.hide));
@@ -192,7 +192,7 @@ export function buildFigure(look: CharacterLook, rig: { body: THREE.Bone; limbs:
   geo.setAttribute('skinIndex', new THREE.BufferAttribute(idx, 4));
   geo.setAttribute('skinWeight', new THREE.BufferAttribute(share, 4));
 
-  const mesh = new THREE.SkinnedMesh(geo, clayMaterial(tailor(look, wear), wear.metal ?? 0));
+  const mesh = new THREE.SkinnedMesh(geo, clayMaterial(tailor(look, wear), wear.metal ?? 0, { of: 'body', ...wear.made, glitter: wear.glitter ?? 0 }));
   const joints: V3[] = [[0, 0, 0]];
   for (const s of [-1, 1]) {
     const S = shoulderOf(look, s);
