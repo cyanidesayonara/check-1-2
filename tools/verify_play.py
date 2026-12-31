@@ -129,6 +129,8 @@ def check_menus(g):
                 && e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)));
             }''', button)
             g.expect(f'{button} in sight at {width}x{height}', seen, True)
+            # Another venue has another song, and a show waits for it.
+            g.page.wait_for_function('clubDebug.mixer.ready', timeout=30000)
         g.js("document.getElementById('resumeBtn').click()")
 
 
