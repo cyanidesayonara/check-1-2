@@ -4,15 +4,15 @@ import * as THREE from 'three';
 import { GEAR, type Cast, type CharacterLook, type PartName, type PlayerKind } from '../sim/roster.ts';
 import { guitarMesh, strapFor } from './axes.ts';
 import { live } from './bake.ts';
-import { soft } from './body.ts';
 import { buildBrows, buildHair, buildHatHair, lockHide } from './hair.ts';
 import { buildHat, covers, hatted } from './hats.ts';
 import { cyl, M } from './materials.ts';
 import { buildOtherInstruments } from './others.ts';
-import { ribbon, sheet } from './ribbon.ts';
+import { pleats, ribbon, sheet } from './ribbon.ts';
 import { PersonRig } from './rig.ts';
+import { bristle, COMB, hairy } from './strands.ts';
 import { Clay, egg, skinOf, smooth, toGeometry, type Field, type V3 } from './sculpt.ts';
-import { clayMaterial, FINE } from './surface.ts';
+import { FINE, hairMaterial, velvetMaterial } from './surface.ts';
 
 type Dresser = (p: PersonRig, look: CharacterLook) => void;
 const CELL = FINE ? 0.014 : 0.019;
@@ -46,17 +46,28 @@ const chain = (c: Clay, pts: V3[], r: number, k = 0.01): Clay => {
 };
 
 /** Gathered at the shoulders and wide at the hem, with folds that deepen on the way down. */
-function capeGeometry(): THREE.PlaneGeometry {
+function capeGeometry(color: number): THREE.PlaneGeometry {
   const g = new THREE.PlaneGeometry(0.8, 1.12, 34, 14);
   const p = g.attributes.position!;
+  const c = new THREE.Color(color);
+  const [colors, finish]: [number[], number[]] = [[], []];
   for (let i = 0; i < p.count; i++) {
     const across = p.getX(i) / 0.4;
+    // Deep in a fold it is darker, and nothing but the points can say so.
+    const k = 0.72 + 0.28 * Math.sin(across * 11);
+    colors.push(c.r * k, c.g * k, c.b * k);
+    finish.push(0.6);
     const low = 0.5 - p.getY(i) / 1.12;
     p.setXYZ(i, p.getX(i) * (0.56 + low * 0.72), p.getY(i), Math.sin(across * 11) * 0.034 * smooth(0, 0.5, low) + across * across * 0.09 * (1 - low));
   }
   g.computeVertexNormals();
+  g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  g.setAttribute('finish', new THREE.Float32BufferAttribute(finish, 1));
   return g;
 }
+
+/** Loops in a starched ruff. */
+const RUFF_LOOPS = 19;
 
 const PARTS: Partial<Record<PartName, Dresser>> = {
   mane: (p, o) => {
@@ -64,7 +75,7 @@ const PARTS: Partial<Record<PartName, Dresser>> = {
       const a = ((i / 6) * 2 - 1) * 2.05;
       const g = live(new THREE.Group());
       g.position.set(Math.sin(a) * 0.125, 0.235, -Math.cos(a) * 0.11 - 0.015);
-      const lock = new THREE.Mesh(toGeometry(lockHide(o.hair, i * 1.7)), clayMaterial());
+      const lock = hairy(new THREE.Mesh(toGeometry(lockHide(o.hair, i * 1.7)), hairMaterial()));
       lock.rotation.y = Math.PI - a;
       lock.castShadow = true;
       g.add(live(lock));
@@ -72,35 +83,32 @@ const PARTS: Partial<Record<PartName, Dresser>> = {
       p.hairs.push({ group: g, a });
     }
   },
-  lashes: (p) => {
-    const lash = new THREE.Color(0x17100f);
-    const c = new Clay();
-    for (const s of [-1, 1])
-      for (let i = 0; i < 4; i++) {
-        const x = 0.03 + i * 0.021;
-        c.tube([s * x, 0.183, 0.153 - i * 0.008], [s * (x + 0.006 + i * 0.004), 0.198, 0.17 - i * 0.01], 0.0032, 0.0012, 0.002);
-      }
-    p.locks.push(
-      skinOf(c.at, [-0.13, 0.17, 0.1], [0.13, 0.21, 0.19], 0.006, {
-        color: (o) => {
-          o.copy(lash);
-        },
-        finish: 0.7,
-      }),
-    );
-  },
   cape: (p, o) => {
-    const c = new THREE.Mesh(capeGeometry(), soft(o.cape ?? 0x5a1fa0, 0.45, { side: THREE.DoubleSide }));
+    const c = new THREE.Mesh(capeGeometry(o.cape ?? 0x5a1fa0), velvetMaterial());
     c.position.set(0, 0.02, -0.175);
     c.castShadow = true;
     p.body.add(live(c));
     p.cape = c;
     p.capeRest = new Float32Array(c.geometry.attributes.position!.array);
-    const knot = new Clay();
-    for (const s of [-1, 1])
-      knot.tube([s * 0.2, 0.55, -0.11], [s * 0.115, 0.605, 0.01], 0.024, 0.022, 0.02).tube([s * 0.115, 0.605, 0.01], [s * 0.05, 0.565, 0.105], 0.022, 0.012, 0.02);
-    wear(p, knot.at, o.cape ?? 0x5a1fa0, [-0.25, 0.5, -0.16], [0.25, 0.66, 0.15], 0.5);
-    wear(p, egg([0, 0.553, 0.12], [0.02, 0.02, 0.012]), 0xe0ab38, [-0.04, 0.51, 0.1], [0.04, 0.59, 0.15], 0.3, 0.007);
+    // Rolled over the shoulders and drawn together under the clasp.
+    for (const s of [-1, 1]) {
+      const knot = new Clay();
+      chain(
+        knot,
+        [
+          [s * 0.17, 0.545, -0.12],
+          [s * 0.135, 0.6, -0.04],
+          [s * 0.105, 0.6, 0.035],
+          [s * 0.06, 0.578, p.front(s * 0.06, 0.55) + 0.012],
+          [s * 0.008, 0.55, p.front(0, 0.55) + 0.016],
+        ],
+        0.019,
+        0.02,
+      );
+      wear(p, knot.at, o.cape ?? 0x5a1fa0, [-0.22, 0.5, -0.16], [0.22, 0.66, 0.18], 0.9);
+    }
+    const clasp = p.front(0, 0.55) + 0.036;
+    wear(p, egg([0, 0.55, clasp], [0.02, 0.02, 0.012]), 0xe0ab38, [-0.04, 0.51, clasp - 0.03], [0.04, 0.59, clasp + 0.03], 0.3, 0.006);
   },
   belt: (p, o) => {
     const w = o.wide ?? 1;
@@ -123,11 +131,13 @@ const PARTS: Partial<Record<PartName, Dresser>> = {
       const a = -2.75 + (i / 12) * 5.5;
       pts.push([Math.sin(a) * 0.185, 0.6 - Math.max(0, Math.cos(a)) * 0.03, Math.cos(a) * 0.13 + 0.01]);
     }
-    chain(c, pts, 0.052, 0.03);
-    chain(c, [[-0.075, 0.55, 0.14], ...down(p, (t) => -0.075 - t * 0.075, 0.47, 0.02, 0.035, 4)], 0.05, 0.03);
-    chain(c, [[0.075, 0.55, 0.14], ...down(p, (t) => 0.08 + t * 0.06, 0.47, 0.2, 0.035, 3)], 0.05, 0.03);
-    c.rough((x, y, z) => (Math.sin(x * 130 + Math.sin(y * 90) * 1.5) * Math.sin(y * 120 + z * 60) + Math.sin(z * 140 + x * 50)) * 0.012);
-    wear(p, c.at, o.boa ?? 0xff5fa8, [-0.28, -0.06, -0.2], [0.28, 0.7, 0.27], 0.97, CELL * 0.85);
+    chain(c, pts, 0.04, 0.03);
+    chain(c, [[-0.075, 0.55, 0.14], ...down(p, (t) => -0.075 - t * 0.075, 0.47, 0.02, 0.035, 4)], 0.036, 0.03);
+    chain(c, [[0.075, 0.55, 0.14], ...down(p, (t) => 0.08 + t * 0.06, 0.47, 0.2, 0.035, 3)], 0.036, 0.03);
+    // Down over a soft core, every feather its own way.
+    const color = new THREE.Color(o.boa ?? 0xff5fa8).multiplyScalar(0.7);
+    const core = skinOf(c.at, [-0.28, -0.06, -0.2], [0.28, 0.7, 0.27], CELL, { color: (q) => q.copy(color), finish: 0.97, depth: 0.8 });
+    p.worn.push(bristle(core, { way: COMB.swirl, thick: 6, long: 0.036, wide: 0.006, lift: 0.7, wild: 0.6, curl: 0.3, middle: [0, 0.35, 0] }));
   },
   collar: (p, o) => {
     // Two long wings lying on the shoulders, and a stand at the neck.
@@ -143,26 +153,13 @@ const PARTS: Partial<Record<PartName, Dresser>> = {
     wear(p, c.at, o.collar ?? 0xd8321e, [-0.21, 0.43, -0.12], [0.21, 0.67, 0.2], 0.55, CELL * 0.8);
   },
   ruff: (p) => {
-    // Starched and folded into figures of eight, in two layers.
-    for (const [up, wide] of [
-      [0.622, 0.185],
-      [0.65, 0.165],
-    ] as const) {
-      p.worn.push(
-        sheet(
-          136,
-          3,
-          (u, v) => {
-            const a = u * Math.PI * 2;
-            const r = 0.066 + v * (wide - 0.066);
-            return [Math.sin(a) * r, up + Math.sin(a * 17) * 0.02 * smooth(0.05, 0.7, v) - v * 0.012, Math.cos(a) * r * 0.95];
-          },
-          (_u, v) => (v > 0.9 ? 0xb9b2a2 : 0xcfc8b8),
-          0.92,
-          (u, v) => 0.55 + 0.45 * smooth(0, 1, v) - Math.sin(u * Math.PI * 34) * 0.1,
-        ),
-      );
-    }
+    // In three layers that never line up. Dull enough to take felt and not twill.
+    for (const [i, up, wide] of [
+      [0, 0.602, 0.196],
+      [1, 0.632, 0.186],
+      [2, 0.66, 0.168],
+    ] as const)
+      p.worn.push(pleats(RUFF_LOOPS, up, 0.062, wide, 0.017, i * 1.9, 0xb9b09f, 0.9));
   },
   beads: (p) => {
     const c = new Clay();

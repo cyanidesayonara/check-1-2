@@ -69,20 +69,14 @@ export async function loadHeads(): Promise<void> {
     picture(new URL('../../assets/people/skin.webp', import.meta.url).href, true),
     picture(new URL('../../assets/people/skin-bumps.webp', import.meta.url).href, false),
   ]);
-  const skin = clayMaterial(map);
+  const lids: [number, number, number, number] = [0, 0, 0, 0];
+  const skin = clayMaterial(map, 0, { of: 'head', lids });
   skin.normalMap = bumps;
   skin.normalScale.setScalar(BUMPS);
   readHeads(buf, skin);
-}
-
-/** Only the lashes that fall in a blink. The lower ones sink into eyes this big and come out as smudges. */
-function upperLashes(index: Uint16Array, blink: Float32Array): number[] {
-  const out: number[] = [];
-  for (let i = 0; i < index.length; i += 3) {
-    const corners = [index[i]!, index[i + 1]!, index[i + 2]!];
-    if (corners.every((v) => blink[v * 3 + 1]! < -LID_FALLS / 2)) out.push(...corners);
-  }
-  return out;
+  // Only the file knows where the eyes are.
+  const { x, y, z, r } = eyeSpot();
+  [x, y, z, r * LID].forEach((v, i) => (lids[i] = v));
 }
 
 /** Unpacks the file. A phone takes the first points only, which make a head of their own. */
@@ -94,7 +88,8 @@ export function readHeads(buf: ArrayBuffer, skin: THREE.MeshStandardMaterial, fi
   const open = (p: Packed, Kind: Int8ArrayConstructor | Int16ArrayConstructor) => Float32Array.from(new Kind(buf, at + p.at, count * 3), (v) => v * p.scale);
   const bytes = (o: number) => new Uint8Array(buf, at + o, count);
   const part = (k: keyof Header['index']) => new Uint16Array(buf, at + h.index[k].at, h.index[k].count);
-  const blink = open(h.moves.blink, Int8Array);
+  // The lashes in the file are a flat strip that hangs in front of eyes this big. skull.ts grows better ones.
+  const shown = [fine ? ('fine' as const) : ('coarse' as const), 'mouth' as const, 'teeth' as const].flatMap((k) => [...part(k)]);
   store = {
     count,
     base: open(h.base, Int16Array),
@@ -106,9 +101,7 @@ export function readHeads(buf: ArrayBuffer, skin: THREE.MeshStandardMaterial, fi
     lids: bytes(h.lids),
     light: bytes(h.light),
     beard: bytes(h.beard),
-    index: Uint16Array.from(
-      [fine ? ('fine' as const) : ('coarse' as const), 'mouth' as const, 'teeth' as const].flatMap((k) => [...part(k)]).concat(upperLashes(part('lashes'), blink)),
-    ),
+    index: Uint16Array.from(shown),
     eye: h.eye,
     skin,
   };
@@ -128,9 +121,9 @@ export interface Traits {
 }
 
 /** Where the eyes are, for whatever is worn over them. */
-export const EYE = { x: 0.066, y: 0.155, z: 0.106, r: 0.046 } as const;
+export const EYE = { x: 0.066, y: 0.155, z: 0.106, r: 0.04 } as const;
 /** Skin is painted this much darker than its color says, or a spotlight bleaches it. */
-export const SKIN = 0.74;
+export const SKIN = 0.62;
 
 export function traitsOf(look: CharacterLook): Traits {
   const seed = (look.skin ^ (look.shirt * 7) ^ (look.hair * 3)) >>> 0;
@@ -157,7 +150,7 @@ const [ACROSS, UP, OUT] = [0.02, 0.0172, 0.018];
 const EYE_Y = 0.155;
 const EYE_Z = 0.106;
 /** Eyes this much over life size, fading out over this many eyeballs. */
-const BIG_EYES = 0.5;
+const BIG_EYES = 0.36;
 /** How far a face goes from the average one toward its own. Over 1 is a caricature. */
 const CARICATURE = 1.2;
 
@@ -195,7 +188,7 @@ function bendFor(t: Traits, eye: [number, number, number], r: number): Bend {
     // Eyeballs are round however short the head is.
     [px, py, pz] = [s * eye[0] * ACROSS + ex * near, EYE_Y + ey * mix(1, OUT / UP, clamp01(near - 1)) * near, EYE_Z + ez * near];
     // Hats and hair are fitted to an egg. The skull stays inside it, apart from the ears.
-    const ear = smooth(6.6, 7.2, Math.abs(x)) * smooth(-4.5, -3, y) * smooth(7.5, 6, y) * smooth(4, 3, z);
+    const ear = smooth(6.6, 7.2, Math.abs(x)) * smooth(-4.5, -3, y) * smooth(7.5, 6, y) * smooth(4, 3, z) * smooth(-4.2, -2.8, z);
     const [ux, uy, uz] = [px / SKULL[0], (py - 0.158) / SKULL[1], (pz + 0.018) / SKULL[2]];
     const over = Math.hypot(ux, uy, uz);
     const tuck = over > 1 ? (1 - 1 / over) * Math.max(smooth(0.208, 0.235, py), smooth(0.03, -0.03, pz) * smooth(0.0, 0.06, py)) * (1 - ear) : 0;
@@ -314,7 +307,6 @@ export function shapeHead(t: Traits): HeadShape {
       out[i] = x;
       out[i + 1] = y;
       out[i + 2] = z;
-      if (kind[i / 3] === 3) lengthen(out, i, t.lashes ? 0.5 : 0.14);
     }
     return out;
   };
@@ -336,11 +328,11 @@ export function shapeHead(t: Traits): HeadShape {
 /** Where the eyeballs go and how big they are. */
 export function eyeSpot(): { x: number; y: number; z: number; r: number } {
   const e = store!.eye;
-  return { x: e.at[0] * ACROSS, y: EYE_Y, z: EYE_Z, r: e.r * OUT * (1 + BIG_EYES) * 0.985 };
+  return { x: e.at[0] * ACROSS, y: EYE_Y, z: EYE_Z, r: e.r * OUT * (1 + BIG_EYES) * 0.965 };
 }
 
 /** Lids are this much bigger round than the ball under them. */
-const LID = 1.05;
+const LID = 1.075;
 /** A lid goes round the ball, not through it. */
 function slide(p: Float32Array, i: number): void {
   const e = eyeSpot();
@@ -349,17 +341,6 @@ function slide(p: Float32Array, i: number): void {
   const k = (e.r * LID) / Math.hypot(x, y, z);
   if (k <= 1 || z < 0) return;
   p[i] = s * e.x + x * k;
-  p[i + 1] = e.y + y * k;
-  p[i + 2] = e.z + z * k;
-}
-
-/** Lashes grow away from the eyeball. */
-function lengthen(p: Float32Array, i: number, by: number): void {
-  const e = eyeSpot();
-  const [x, y, z] = [p[i]! - Math.sign(p[i]!) * e.x, p[i + 1]! - e.y, p[i + 2]! - e.z];
-  const d = Math.hypot(x, y, z);
-  const k = d > e.r ? (e.r + (d - e.r) * by) / d : 1;
-  p[i] = Math.sign(p[i]!) * e.x + x * k;
   p[i + 1] = e.y + y * k;
   p[i + 2] = e.z + z * k;
 }

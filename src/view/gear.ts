@@ -5,6 +5,7 @@ import type { GearKind } from '../sim/roster.ts';
 import { bake, live } from './bake.ts';
 import { contactShadow, soft, solid, taper } from './body.ts';
 import { BEAM_TEX, box, cyl, DISPLAY_FONT, glowSprite, labelMesh, M, makeTexture, SOFT_GLOW, std } from './materials.ts';
+import { smoky } from './smoke.ts';
 
 const DOWN = new THREE.Vector3(0, -1, 0);
 
@@ -23,7 +24,7 @@ export class BeamRig {
     this.from = new THREE.Vector3(x, y, z);
     const geom = new THREE.CylinderGeometry(0.11, radius, 1, 22, 1, true);
     geom.translate(0, -0.5, 0);
-    this.mat = new THREE.MeshBasicMaterial({
+    this.mat = smoky(new THREE.MeshBasicMaterial({
       map: BEAM_TEX,
       color,
       transparent: true,
@@ -32,7 +33,7 @@ export class BeamRig {
       depthWrite: false,
       side: THREE.DoubleSide,
       fog: false,
-    });
+    }));
     this.cone = new THREE.Mesh(geom, this.mat);
     this.cone.position.copy(this.from);
     this.lamp = glowSprite(color, 1.05);

@@ -4,25 +4,57 @@ import * as THREE from 'three';
 import { covers, GAZE_HALF } from '../sim/stealth.ts';
 import type { ShowState } from '../sim/show.ts';
 import { CAMERA_Z } from './framing.ts';
-import { HAND_FONT, makeTexture } from './materials.ts';
+import { glowSprite, HAND_FONT, makeTexture } from './materials.ts';
+import type { PersonRig } from './rig.ts';
+import { SMOKE } from './smoke.ts';
+import { BOARDS, EYES_Y, farChanged, farOf, RAYS, REACH, reachOf, STARE, STARE_WHERE } from './stare.ts';
 
-/** Rays across the wedge, and how far each goes over the boards. */
-const RAYS = 40;
-const REACH = 9.5;
-/** How solid the wedge is along each ray, from the singer's feet to where it ends. The camera is low, so it has to be bold. */
-const FADE = [0.95, 0.8, 0.45] as const;
-/** The middle is thinner than the two edges. The edges are what a player steers by. */
-const MIDDLE = 0.5;
-const EDGE_RAYS = 2;
-/** The beam through the air, from the eyes to the end of the wedge. */
-const EYES_Y = 1.62;
-const BEAM = [0.5, 0.05] as const;
+/** Triangles in the beam through the air, which needs fewer than the light on the floor. */
+const SLICES = 40;
 /** In the dark the eyes see nothing, and the wedge says so. */
 const DARK_SHARE = 0.18;
 const SEARCHING = new THREE.Color(0xffc61a);
 const FOUND = new THREE.Color(0xff1e08);
+
+/** The camera is low, so this has to be bold. The edges are what a player steers by, and rings run out from the eyes to say which way they point. */
+const ON_THE_FLOOR = `${STARE_WHERE}${SMOKE}
+uniform float uTime;
+varying vec3 vAt;
+void main() {
+  vec3 s = stareAt(vAt.xz);
+  float side = abs(s.x);
+  float inside = (1.0 - smoothstep(0.985, 1.0, side)) * (1.0 - smoothstep(s.z - 0.04, s.z, s.y)) * smoothstep(0.3, 0.7, s.y);
+  if (inside < 0.01) discard;
+  float edge = smoothstep(0.9, 0.96, side);
+  float stopped = smoothstep(s.z - 0.28, s.z - 0.02, s.y) * step(s.z, ${(REACH - 0.1).toFixed(1)});
+  float ring = pow(fract(s.y * 0.42 - uTime * 0.9), 7.0) * (1.0 - side * side * 0.6);
+  float fill = 0.36 + 0.3 * smoke(vAt.xz * 1.1, uTime) + ring * 0.4;
+  float a = max(max(fill, edge * 0.95), stopped * 0.8) * mix(1.0, 0.55, smoothstep(2.0, ${REACH.toFixed(1)}, s.y));
+  gl_FragColor = vec4(uStareColor * (0.85 + ring * 0.5 + edge * 0.25), a * inside * min(1.0, uStare.w));
+  #include <colorspace_fragment>
+}`;
+const IN_THE_AIR = `${SMOKE}
+uniform float uTime;
+uniform vec3 uStareColor;
+uniform vec4 uStare;
+varying vec3 vAt;
+varying vec2 vRay;
+void main() {
+  float thick = 0.45 + 0.75 * smoke(vec2(vRay.x * 3.0 + vAt.y, vRay.y * 5.0 - uTime * 0.6), uTime);
+  float a = mix(0.55, 0.03, pow(vRay.y, 0.6)) * thick * (0.55 + 0.45 * smoothstep(0.75, 1.0, abs(vRay.x)));
+  gl_FragColor = vec4(uStareColor * (1.0 + 0.6 * (1.0 - vRay.y)), a * min(1.0, uStare.w));
+  #include <colorspace_fragment>
+}`;
+const VERTEX = `attribute vec2 ray;
+varying vec3 vAt;
+varying vec2 vRay;
+void main() {
+  vRay = ray;
+  vAt = (modelMatrix * vec4(position, 1.0)).xyz;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}`;
 /** The mark over the singer's head, in meters above the floor. */
-const MARK_Y = 2.55;
+const MARK_Y = 2.72;
 
 /** "You are here", for when something big stands between the player and the roadie. */
 const HERE_Y = 2.4;
@@ -37,41 +69,49 @@ const mark = (sign: string, back: string) => makeTexture(128, 128, (g) => {
   g.fillText(sign, 64, 62);
 });
 
-/** A see-through sheet whose points move every frame. */
-function sheet(colors: number[], index: number[]): THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> {
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array((colors.length / 4) * 3), 3).setUsage(THREE.DynamicDrawUsage));
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 4));
-  geo.setIndex(index);
-  const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, toneMapped: false }));
+const TIME = { value: 0 };
+function glow(geometry: THREE.BufferGeometry, fragmentShader: string, order: number): THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> {
+  const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({ uniforms: { ...STARE, uTime: TIME }, vertexShader: VERTEX, fragmentShader, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+  // Over the pools of the lamps, or a bright show washes it out.
+  mesh.renderOrder = order;
   mesh.frustumCulled = false;
-  mesh.visible = false;
   return mesh;
 }
 
+/** A fan of triangles from the eyes down to where each ray ends. */
+function fan(): THREE.BufferGeometry {
+  const [ray, index]: [number[], number[]] = [[], []];
+  for (let i = 0; i < SLICES; i++) {
+    const side = (i / (SLICES - 1)) * 2 - 1;
+    ray.push(side, 0, side, 1);
+    if (i + 1 < SLICES) index.push(i * 2, i * 2 + 1, i * 2 + 3);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(SLICES * 6), 3).setUsage(THREE.DynamicDrawUsage));
+  geo.setAttribute('ray', new THREE.Float32BufferAttribute(ray, 2));
+  geo.setIndex(index);
+  return geo;
+}
+
 export class Gaze {
-  private readonly wedge: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
-  private readonly beam: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  private readonly wedge: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  private readonly beam: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  private readonly eyes: [THREE.Sprite, THREE.Sprite];
   private readonly sign: THREE.Sprite;
   private readonly signs: { ask: THREE.Texture; look: THREE.Texture };
   private readonly here: THREE.Sprite;
   private shown = 0;
+  private warm = false;
 
   constructor(scene: THREE.Scene) {
-    const flat = { floor: [] as number[], air: [] as number[] }, index = { floor: [] as number[], air: [] as number[] };
-    for (let i = 0; i < RAYS; i++) {
-      const share = Math.min(i, RAYS - 1 - i) < EDGE_RAYS ? 1 : MIDDLE;
-      for (const f of FADE) flat.floor.push(1, 1, 1, f * share);
-      for (const f of BEAM) flat.air.push(1, 1, 1, f);
-      if (i + 1 === RAYS) continue;
-      for (const j of [0, 1]) { const a = i * 3 + j, b = a + 3; index.floor.push(a, b, a + 1, b, b + 1, a + 1); }
-      index.air.push(i * 2, i * 2 + 1, i * 2 + 3);
+    const boards = new THREE.PlaneGeometry(BOARDS.x, BOARDS.front - BOARDS.back).rotateX(-Math.PI / 2).translate(0, 0.035, (BOARDS.front + BOARDS.back) / 2);
+    this.wedge = glow(boards, ON_THE_FLOOR, 3);
+    this.beam = glow(fan(), IN_THE_AIR, 4);
+    this.eyes = [glowSprite(0xffffff, 0.34, 0), glowSprite(0xffffff, 0.34, 0)];
+    for (const e of this.eyes) {
+      e.renderOrder = 5;
+      scene.add(e);
     }
-    this.wedge = sheet(flat.floor, index.floor);
-    this.beam = sheet(flat.air, index.air);
-    // Over the pools of the lamps, or a bright show washes it out.
-    this.wedge.renderOrder = 3;
-    this.beam.renderOrder = 4;
     this.signs = { ask: mark('?', '#f0b02c'), look: mark('!', '#ff5a38') };
     this.sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.signs.ask, depthTest: false, fog: false }));
     this.sign.scale.setScalar(0.62);
@@ -90,7 +130,7 @@ export class Gaze {
     scene.add(this.wedge, this.beam, this.sign, this.here);
   }
 
-  sync(state: ShowState, dt: number, live: boolean, cameraX: number): void {
+  sync(state: ShowState, dt: number, live: boolean, cameraX: number, singer: PersonRig): void {
     this.here.visible = live && !state.watch && this.lost(state, cameraX);
     this.here.position.set(state.roadie.x, HERE_Y + Math.sin(state.t * 6) * 0.05, state.roadie.z);
     const looking = live && state.lookActiveT > 0, v = state.band.vocals;
@@ -100,13 +140,25 @@ export class Gaze {
       this.sign.position.set(v.x, MARK_Y + Math.abs(Math.sin(state.t * (looking ? 5 : 9))) * 0.09, v.z);
     }
     this.shown += ((looking ? 1 : 0) - this.shown) * Math.min(1, dt * 12);
-    this.wedge.visible = this.beam.visible = this.shown > 0.03;
-    if (!this.wedge.visible) return;
-    for (const m of [this.wedge.material, this.beam.material]) {
-      m.color.copy(state.gaze.sees ? FOUND : SEARCHING);
-      m.opacity = this.shown * (state.blackout ? DARK_SHARE : 0.85);
-    }
-    this.draw(state);
+    const on = this.shown > 0.03;
+    // Shown once at the very start with no strength, so the first look does not wait for its shaders.
+    this.wedge.visible = this.beam.visible = on || !this.warm;
+    this.warm = true;
+    const power = on ? this.shown * (state.blackout ? DARK_SHARE : 1) : 0;
+    TIME.value = state.t;
+    STARE.uStare.value.set(v.x, v.z, state.gaze.a, power);
+    STARE.uStareColor.value.copy(state.gaze.sees ? FOUND : SEARCHING);
+    this.eyes.forEach((e, i) => {
+      e.visible = on;
+      if (!on) return;
+      singer.face.eyes[i]!.getWorldPosition(e.position);
+      // In front of the face, not inside it.
+      e.position.x += Math.sin(singer.yaw) * 0.09;
+      e.position.z += Math.cos(singer.yaw) * 0.09;
+      e.material.color.copy(STARE.uStareColor.value);
+      e.material.opacity = power * 0.9;
+    });
+    if (on) this.draw(state);
   }
 
   /** True when something solid stands between the camera and the roadie. */
@@ -119,22 +171,18 @@ export class Gaze {
   }
 
   private draw(state: ShowState): void {
-    const { x, z } = state.band.vocals, pos = this.wedge.geometry.attributes.position!, air = this.beam.geometry.attributes.position!;
-    const solid = covers(state).filter((c) => !c.low);
-    for (let i = 0; i < RAYS; i++) {
-      const a = state.gaze.a + ((i / (RAYS - 1)) * 2 - 1) * GAZE_HALF, dx = Math.sin(a), dz = Math.cos(a);
-      let far = REACH;
-      for (const c of solid) {
-        const cx = c.x - x, cz = c.z - z, along = cx * dx + cz * dz, off = Math.abs(cx * dz - cz * dx);
-        if (along > 0.35 && off < c.r) far = Math.min(far, along - Math.sqrt(c.r * c.r - off * off) * 0.6);
-      }
-      // Not down into the crowd, nor up the back wall.
-      if (dz > 0.01) far = Math.min(far, (3.0 - z) / dz);
-      if (dz < -0.01) far = Math.min(far, (-4.7 - z) / dz);
-      [0.35, 0.35 + (far - 0.35) * 0.45, Math.max(0.36, far)].forEach((r, j) => pos.setXYZ(i * 3 + j, x + dx * r, 0.035, z + dz * r));
-      air.setXYZ(i * 2, x + dx * 0.2, EYES_Y, z + dz * 0.2);
-      air.setXYZ(i * 2 + 1, x + dx * far, 0.04, z + dz * far);
+    const { x, z } = state.band.vocals;
+    const reach = farOf();
+    reachOf(state, reach);
+    farChanged();
+    const air = this.beam.geometry.attributes.position!;
+    for (let i = 0; i < SLICES; i++) {
+      const q = i / (SLICES - 1);
+      const a = state.gaze.a + (q * 2 - 1) * GAZE_HALF;
+      const far = reach[Math.min(RAYS - 1, Math.floor(q * RAYS))]!;
+      air.setXYZ(i * 2, x + Math.sin(a) * 0.2, EYES_Y, z + Math.cos(a) * 0.2);
+      air.setXYZ(i * 2 + 1, x + Math.sin(a) * far, 0.04, z + Math.cos(a) * far);
     }
-    pos.needsUpdate = air.needsUpdate = true;
+    air.needsUpdate = true;
   }
 }

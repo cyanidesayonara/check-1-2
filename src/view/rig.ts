@@ -9,7 +9,9 @@ import { ARM, armRest, hipOf, LEG, LEG_REST, shoulderOf } from './layers.ts';
 import { buildShoe, Hand } from './hands.ts';
 import { SOFT_GLOW } from './materials.ts';
 import { clamp01, smooth, toGeometry, weld, type Field, type Hide, type V3 } from './sculpt.ts';
-import { clayMaterial, FINE } from './surface.ts';
+import { hairy } from './strands.ts';
+import { FINE, wornMaterial } from './surface.ts';
+import { heavy, solid, STAND } from './life.ts';
 import { MOVE, type Move, type Traits, traitsOf } from './heads.ts';
 import { buildEyes, buildHead, type Face } from './skull.ts';
 
@@ -33,7 +35,7 @@ export interface Limb {
 const vec = (v: V3) => new THREE.Vector3(...v);
 /** The head sits this far above the hips, a touch over life size: faces have to read from the back of the room. */
 const HEAD_Y = 0.705;
-export const HEAD_SCALE = 1.12;
+export const HEAD_SCALE = 1.04;
 /** The ankle is this far off the floor. */
 const ANKLE = 0.08;
 const MOVES = Object.keys(MOVE).length;
@@ -61,10 +63,13 @@ export class PersonRig {
   readonly locks: Hide[] = [];
   /** Ties, scarves and aprons: sculpted, and stiff enough to go where the chest goes. */
   readonly worn: Hide[] = [];
-  hip = 0.87;
+  hip = STAND;
   yaw = 0;
   lean = 0;
   twist = 0;
+  /** Hips to one side in meters, and the chest leaning back over the foot. */
+  sway = 0;
+  tilt = 0;
   phase = 0;
   /** Moved toward the crowd by this much, for the picture only. */
   closer = 0;
@@ -82,6 +87,10 @@ export class PersonRig {
   private blinkT = 1;
   private glance = 0;
   private readonly lidRest: number;
+  /** Poses are where a body is going. These are how it gets there. */
+  private readonly torso = { lean: solid(), twist: solid(), tilt: solid(), sway: solid(), hip: heavy() };
+  private readonly neck = [heavy(), heavy(), heavy()] as const;
+  private fresh = true;
   /** What the face is on its way to, and what it shows now. */
   private readonly mood = new Float32Array(MOVES);
   private readonly shown = new Float32Array(MOVES);
@@ -107,7 +116,7 @@ export class PersonRig {
     };
     this.traits = traitsOf(look);
     this.face = buildEyes(this.traits);
-    this.lidRest = -0.28 + this.traits.tired * 0.36;
+    this.lidRest = -0.62 + this.traits.tired * 0.44;
     this.blinkT = 1 + this.traits.nose * 4;
     this.head.position.y = HEAD_Y;
     this.head.scale.setScalar(HEAD_SCALE);
@@ -133,7 +142,7 @@ export class PersonRig {
       };
     };
     const arm = (s: number): Limb => {
-      const hand = new Hand(s, look.parts.includes('knight') ? look.shirt : look.skin);
+      const hand = new Hand(s, look.parts.includes('knight') ? look.shirt : look.skin, look.parts.includes('knight'));
       const end = new THREE.Group();
       end.add(live(hand.mesh));
       return limb(s, ARM, armRest(s), end, hand);
@@ -195,7 +204,7 @@ export class PersonRig {
       if (!FINE) this.castPlainly(this.skull);
     }
     if (this.worn.length) {
-      const worn = live(new THREE.Mesh(toGeometry(weld(...this.worn)), clayMaterial()));
+      const worn = live(hairy(new THREE.Mesh(toGeometry(weld(...this.worn)), wornMaterial())));
       worn.castShadow = true;
       this.body.add(worn);
     }
@@ -306,11 +315,33 @@ export class PersonRig {
     limb.end.quaternion.slerp(a.setFromRotationMatrix(m.makeBasis(x.crossVectors(y, z), y, z)), 0.45);
   }
 
+  /** Takes body and head some of the way to their pose. The first time they are simply there. */
+  private settle(dt: number): void {
+    const { lean, twist, tilt, sway, hip } = this.torso;
+    const { rotation: turn } = this.head;
+    const all = [
+      [lean, this.lean],
+      [twist, this.twist],
+      [tilt, this.tilt],
+      [sway, this.sway],
+      [hip, this.hip],
+      [this.neck[0], turn.x],
+      [this.neck[1], turn.y],
+      [this.neck[2], turn.z],
+    ] as const;
+    for (const [spring, to] of all) {
+      if (this.fresh) spring.at = to;
+      else spring.to(to, dt);
+    }
+    this.fresh = false;
+    this.body.position.set(sway.at, hip.at, 0);
+    this.body.rotation.set(lean.at, twist.at, tilt.at);
+    turn.set(this.neck[0].at, this.neck[1].at, this.neck[2].at);
+  }
+
   pose(dt: number): void {
     this.blink(dt);
-    this.body.position.y += (this.hip - this.body.position.y) * Math.min(1, dt * 14);
-    this.body.rotation.x = this.lean;
-    this.body.rotation.y = this.twist;
+    this.settle(dt);
     this.root.rotation.y = this.yaw;
     this.body.updateMatrix();
     const k = Math.min(1, dt * 22);
@@ -327,7 +358,8 @@ export class PersonRig {
 
   stand(t: number, bob = 0.02): void {
     for (const l of this.legs) l.to.set(l.s * 0.14, 0, l.s * 0.04);
-    this.hip = 0.86 + Math.sin(t) * bob;
+    this.hip = STAND - 0.01 + Math.sin(t) * bob;
+    this.sway = this.tilt = 0;
   }
 
   walk(dt: number, speed: number, crouch = false): void {
@@ -337,7 +369,12 @@ export class PersonRig {
       const q = this.phase + i * Math.PI;
       l.to.set(l.s * 0.11, Math.max(0, Math.sin(q)) * 0.17, Math.cos(q) * stride);
     });
-    this.hip = (crouch ? 0.52 : 0.86) + Math.abs(Math.sin(this.phase)) * 0.035;
+    this.hip = (crouch ? 0.52 : STAND - 0.045) + Math.abs(Math.sin(this.phase)) * 0.035;
+    // Weight goes over the foot that is down, and the shoulders turn against the hips.
+    const side = Math.sin(this.phase);
+    this.sway = side * 0.03;
+    this.tilt = side * 0.05;
+    this.twist = Math.cos(this.phase) * (crouch ? 0.06 : 0.16);
   }
 
   dispose(): void {

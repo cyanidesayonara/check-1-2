@@ -2,7 +2,7 @@
 
 import * as THREE from 'three';
 import { SKIN } from './heads.ts';
-import { Clay, skinOf, toGeometry, weld, type V3 } from './sculpt.ts';
+import { Clay, skinOf, smooth, toGeometry, weld, type V3 } from './sculpt.ts';
 import { clayMaterial, FINE } from './surface.ts';
 
 /** rest: hanging loose. fist: round a stick, a neck or a stand. keys: playing. open: pleading. point: blaming. */
@@ -33,6 +33,9 @@ const THUMB: Record<Grip, readonly [V3, V3]> = {
   ],
 };
 
+/** The last bone of a finger, which carries the nail, and how big the nail is. */
+const LAST = 0.018;
+const NAIL = 0.0085;
 const made = new Map<string, THREE.BufferGeometry>();
 
 /** side is where the thumb is: a left hand held up, palm out, has it toward minus x. */
@@ -45,6 +48,8 @@ function handGeometry(grip: Grip, side: number, skin: number): THREE.BufferGeome
     .blob([0, 0.045, -0.002], [0.042, 0.042, 0.021], 0.025)
     .blob([side * 0.022, 0.028, 0.012], [0.021, 0.03, 0.018], 0.018);
   const [knuckle, joint] = BEND[grip];
+  const nails: { at: V3; back: V3 }[] = [];
+  const knuckles: V3[] = [];
   for (let i = 0; i < 4; i++) {
     const x = side * (0.031 - i * 0.0205);
     const long = [0.95, 1.06, 1, 0.8][i]!;
@@ -55,11 +60,13 @@ function handGeometry(grip: Grip, side: number, skin: number): THREE.BufferGeome
     for (const [len, a, b] of [
       [0.036, 0.0128, 0.0118],
       [0.026, 0.0118, 0.0108],
-      [0.018, 0.0108, 0.0095],
+      [LAST, 0.0108, 0.0095],
     ] as const) {
       const L = len * long;
       const next: V3 = [at[0] + Math.sin(spread) * L * Math.cos(turn), at[1] + Math.cos(turn) * L, at[2] + Math.sin(turn) * L];
       c.tube(at, next, a, b, 0.006);
+      if (len === LAST) nails.push({ at: [next[0], next[1] + Math.sin(turn) * b, next[2] - Math.cos(turn) * b], back: next });
+      else knuckles.push(next);
       at = next;
       turn += straight ? 0.05 : joint;
     }
@@ -74,13 +81,17 @@ function handGeometry(grip: Grip, side: number, skin: number): THREE.BufferGeome
   );
   const color = new THREE.Color(skin).multiplyScalar(SKIN);
   const warm = color.clone().lerp(new THREE.Color(0xc8402c), 0.28);
+  const nail = color.clone().lerp(new THREE.Color(0xe8b9a6), 0.55);
+  const off = (p: V3, x: number, y: number, z: number) => Math.hypot(p[0] - x, p[1] - y, p[2] - z);
+  const onNail = (x: number, y: number, z: number) => nails.some((n) => off(n.at, x, y, z) < NAIL && off(n.at, x, y, z) < off(n.back, x, y, z));
   const geo = toGeometry(
-    skinOf(c.at, [-0.115, -0.06, -0.05], [0.115, 0.2, 0.13], FINE ? 0.0088 : 0.012, {
+    skinOf(c.at, [-0.115, -0.06, -0.05], [0.115, 0.2, 0.13], FINE ? 0.0064 : 0.012, {
       // Knuckles and fingertips are pinker than the back of the hand.
-      color: (out, _x, y) => {
-        out.copy(color).lerp(warm, y > 0.07 ? 0.6 : 0.1);
+      color: (out, x, y, z) => {
+        if (FINE && onNail(x, y, z)) out.copy(nail);
+        else out.copy(color).lerp(warm, 0.12 + 0.5 * smooth(0.06, 0.1, y) + (knuckles.some((k) => off(k, x, y, z) < 0.0135) ? 0.3 : 0));
       },
-      finish: 0.55,
+      finish: (x, y, z) => (FINE && onNail(x, y, z) ? 0.42 : 0.7),
       depth: 0.8,
     }),
   );
@@ -96,10 +107,10 @@ export class Hand {
   private readonly skin: number;
 
   /** s is the side of the body, 1 for the left hand. */
-  constructor(s: number, skin: number) {
+  constructor(s: number, skin: number, gauntlet = false) {
     this.side = -s;
     this.skin = skin;
-    this.mesh = new THREE.Mesh(handGeometry('rest', this.side, skin), clayMaterial());
+    this.mesh = new THREE.Mesh(handGeometry('rest', this.side, skin), gauntlet ? clayMaterial(null, 0.75) : clayMaterial(null, 0, { of: 'flesh' }));
     this.mesh.castShadow = FINE;
   }
 

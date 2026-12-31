@@ -5,7 +5,7 @@
 """
 import json, shutil, sys
 from playwright.sync_api import sync_playwright
-from play_show import check_boos, check_hiding, check_other, check_own_song, check_stage, check_tutorial, check_venues
+from play_show import check_boos, check_hiding, check_loading, check_other, check_own_song, check_stage, check_tutorial, check_venues
 from playkit import CHROME_ARGS, FAKE_PAD, Game, ready
 from verify import start_server
 
@@ -115,12 +115,42 @@ def check_menus(g):
             g.js(setup or '0')
             g.frames(2)
             seen = g.js('''(id) => {
+              // Some bands have long names and some venues a long story. Whichever is drawn, the way on stays in sight.
+              if (id === 'loadInBtn') {
+                clubDebug.setVenue('festival');
+                for (let i = 0; i < 60; i++) {
+                  document.getElementById('rerollBtn').click();
+                  if (document.getElementById(id).getBoundingClientRect().bottom > innerHeight) return false;
+                }
+                clubDebug.setVenue('cellar');
+              }
               const e = document.getElementById(id), r = e.getBoundingClientRect();
               return e.hidden || (r.width > 0 && r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth
                 && e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)));
             }''', button)
             g.expect(f'{button} in sight at {width}x{height}', seen, True)
+            # Another venue has another song, and a show waits for it.
+            g.page.wait_for_function('clubDebug.mixer.ready', timeout=30000)
         g.js("document.getElementById('resumeBtn').click()")
+
+
+def check_road(g):
+    """Between two towns there is a drive. Any press ends it, and the same band walks on with their guitars."""
+    g.title('ballroom')
+    g.js("clubDebug.road.enabled = true; document.getElementById('startBtn').click(); document.getElementById('loadInBtn').click()")
+    g.frames(3)
+    g.expect('the van is on the road', g.js("[clubDebug.road.active, document.body.hasAttribute('data-film'), document.getElementById('posterSheet').hidden]"), [True, True, True])
+    g.js("for (let i = 0; i < 60; i++) clubDebug.step(1 / 20)")
+    g.expect('the singer talks', g.js("document.getElementById('caption').textContent.startsWith(clubDebug.state.cast.vocals.short)"), True)
+    g.page.keyboard.press('Enter')
+    g.frames(3)
+    g.expect('a press ends the drive', g.js("[clubDebug.road.active, clubDebug.state.mode, document.body.hasAttribute('data-film')]"), [False, 'setup', False])
+    g.expect('everybody is back', g.js("['guitar', 'bass'].map((k) => clubDebug.view.bandRigs[k].axe.visible && clubDebug.view.bandRigs[k].root.parent === clubDebug.view.scene)"), [True, True])
+    g.title('ballroom')
+    g.js("document.getElementById('startBtn').click(); document.getElementById('loadInBtn').click()")
+    g.frames(2)
+    g.expect('nobody drives to where they are', g.js("[clubDebug.road.active, clubDebug.state.mode]"), [False, 'setup'])
+    g.js("clubDebug.road.enabled = false; clubDebug.returnToTitle()")
 
 
 def check_offline(g):
@@ -168,7 +198,10 @@ def check_phone(g):
             g.show()
             for what, code in (('hiding', 's.lookActiveT = 5; s.roadie.x = -3; s.roadie.z = 1.6;'),
                                ('carrying a plug', "s.lookActiveT = 0; s.gear.guitar.strip = null; s.gear.guitar.plug = 'hand'; s.roadie.carryingPlug = 'guitar';"),
-                               ('a broken amp', "s.roadie.carryingPlug = null; s.gear.guitar.strip = 0; s.gear.bass.fault = 'cut'; s.pastFaults = [{}]; s.badT = 2; s.roadie.x = s.gear.bass.x; s.roadie.z = s.gear.bass.z + 1;")):
+                               ('a broken amp', "s.roadie.carryingPlug = null; s.gear.guitar.strip = 0; s.gear.bass.fault = 'cut'; s.pastFaults = [{}]; s.badT = 2; s.roadie.x = s.gear.bass.x; s.roadie.z = s.gear.bass.z + 1;"),
+                               ('a tripped strip', "s.gear.bass.fault = null; s.strips[0].tripped = true; s.trippedCount = 1; s.roadie.x = s.strips[0].x; s.roadie.z = s.strips[0].z + 0.6;"),
+                               ('a strip that will trip again', "s.strips[0].tripped = false; s.strips[0].load = 9; s.strips[0].retripT = 9;"),
+                               ('a plug with one way to go', "s.gear.bass.strip = null; s.gear.bass.plug = 'hand'; s.roadie.carryingPlug = 'bass'; s.roadie.x = -2; s.roadie.z = 1.6;")):
                 g.js('(() => { const s = clubDebug.state; ' + code + ' })()')
                 g.frames(2)
                 g.expect(f'{where}, {what}', g.js(OVERLAPS), [])
@@ -188,7 +221,7 @@ def main():
     try:
         with sync_playwright() as p:
             browser = p.chromium.launch(**options)
-            checks = {f.__name__[6:]: f for f in (check_keys, check_stage, check_tutorial, check_pad, check_own_song, check_other, check_settings, check_menus, check_hiding, check_venues, check_boos, check_offline, check_phone)}
+            checks = {f.__name__[6:]: f for f in (check_keys, check_stage, check_tutorial, check_pad, check_own_song, check_loading, check_other, check_settings, check_menus, check_hiding, check_venues, check_boos, check_road, check_offline, check_phone)}
             for name in sys.argv[1:] or checks:
                 thumbs = {'viewport': {'width': 667, 'height': 375}, 'has_touch': True, 'is_mobile': True}
                 page = browser.new_context(**(thumbs if name == 'phone' else {'viewport': {'width': 800, 'height': 450}})).new_page()

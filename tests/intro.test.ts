@@ -33,13 +33,13 @@ describe('live 3D mic-check intro', () => {
     expect(intro.droopGag).toBe(false);
 
     let finished = false;
-    for (let i = 0; i < 300 && intro.phase === 'play'; i++) {
+    for (let i = 0; i < 400 && intro.phase === 'play'; i++) {
       finished = stepIntro(intro, 1 / 60, rec.hooks);
     }
 
     expect(finished).toBe(true);
     expect(intro.phase).toBe('done');
-    expect(rec.sfx).toEqual(['tap', 'roadieCheck', 'squeak', 'plug']);
+    expect(rec.sfx).toEqual(['tap', 'roadieCheck', 'squeak', 'plug', 'sticks', 'sticks', 'sticks']);
     expect(rec.counts().puffs).toBe(1);
     expect(rec.counts().bumps).toBe(3);
     expect(rec.subs[0]).toContain('tap');
@@ -76,7 +76,7 @@ describe('live 3D mic-check intro', () => {
     const camPos = new THREE.Vector3();
     const camLook = new THREE.Vector3();
 
-    const closeFov = applyIntroCamera(intro, 0.6, true, camPos, camLook, endPos, endLook);
+    const closeFov = applyIntroCamera(intro, 0.6, true, camPos, camLook, endPos, endLook, () => [1, 1.5, 0]);
     expect(closeFov).toBe(34);
     expect(camPos.z).toBeLessThan(3.0);
 
@@ -86,10 +86,27 @@ describe('live 3D mic-check intro', () => {
     expect(endVis.revealProgress).toBe(1);
     expect(endVis.roadieVisible).toBe(false);
 
-    const finalFov = applyIntroCamera(intro, INTRO_LEN_S, true, camPos, camLook, endPos, endLook);
+    const finalFov = applyIntroCamera(intro, INTRO_LEN_S, true, camPos, camLook, endPos, endLook, () => [1, 1.5, 0]);
     expect(finalFov).toBeCloseTo(41, 4);
     expect(camPos.distanceTo(endPos)).toBeLessThan(0.001);
     expect(camLook.distanceTo(endLook)).toBeLessThan(0.001);
+  });
+
+  it('cuts to three of the band between the lights and the title, and never jumps while it pulls back', () => {
+    const intro = createIntroState(true);
+    triggerIntro(intro, false);
+    const [pos, look, was, end] = [0, 0, 0, 0].map(() => new THREE.Vector3()) as [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3];
+    const at = { drums: [0, 1.6, -3], guitar: [2.4, 1.6, -1], vocals: [0.4, 1.6, 1.2] } as Record<string, [number, number, number]>;
+    const jumps: number[] = [];
+    end.set(-2, 2.15, 7.9);
+    for (let t = 0.02; t < INTRO_LEN_S; t += 1 / 60) {
+      intro.t = t;
+      applyIntroCamera(intro, t, true, pos, look, end, look.clone(), (k) => at[k]!);
+      if (t > 0.05 && pos.distanceTo(was) > 0.6) jumps.push(t);
+      was.copy(pos);
+    }
+    expect(jumps).toHaveLength(3);
+    expect(jumps[0]).toBeGreaterThan(INTRO_REVEAL_S);
   });
 
   it('supports skipping and resetting back to wait cleanly', () => {

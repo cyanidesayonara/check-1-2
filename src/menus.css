@@ -92,6 +92,8 @@
 
 /* ---------- The poster by the stage door ---------- */
 #posterSheet { padding-bottom: 20px; justify-content: safe center; }
+/* A long band name on a small phone would push the way on off the screen. */
+#posterSheet .go { position: sticky; bottom: 0; z-index: 2; padding: 10px 0; margin: -10px 0; background: linear-gradient(transparent, rgb(9 7 12 / 0.94) 24%); }
 #tonight { position: relative; padding: 20px 22px 18px; background: linear-gradient(174deg, #f3b838, #e5a120); color: var(--ink); rotate: -0.6deg; }
 /* Two bits of tape hold it up. */
 #tonight::before, #tonight::after { content: ""; position: absolute; top: -8px; width: 60px; height: 18px; background: rgb(242 236 220 / 0.82); clip-path: var(--torn); }

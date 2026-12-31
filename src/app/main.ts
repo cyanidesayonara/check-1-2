@@ -14,8 +14,11 @@ import { loadHeads } from '../view/heads.ts';
 import { ControllerInput } from './input.ts';
 import { IntroController } from './introFlow.ts';
 import { HouseSong } from './houseSong.ts';
+import { shakeHands } from './nerves.ts';
+import { tell } from './tell.ts';
 import { OwnSong } from './ownSong.ts';
 import { moveFocus, pressFocused } from './padMenu.ts';
+import { RoadTrip } from './roadTrip.ts';
 import { bindWatchPointer } from './watchPointer.ts';
 import { loadSettings, saveSettings } from './storage.ts';
 import { TourDesk } from './tourDesk.ts';
@@ -55,7 +58,7 @@ const introCtrl = new IntroController({
   bump: (strong, weak, ms) => input.bump(strong, weak, ms),
   snapCamera: () => view.snap(),
 });
-input.claimKey = (e) => introCtrl.claimKey(e);
+input.claimKey = (e) => introCtrl.claimKey(e) || road.claimKey(e);
 let paused = false;
 let pendingLaunch: 'show' | 'watch' | 'tutorial' | null = null;
 let songStarted = false;
@@ -65,37 +68,24 @@ let frozenForTest = false;
 let manualClock = false;
 let silentS = 0;
 
-function chooseVenue(id: VenueId, force = false): boolean {
-  return desk.choose(id, force);
-}
+const chooseVenue = (id: VenueId, force = false): boolean => desk.choose(id, force);
 
-function handleEvents(events: readonly SimEvent[]): void {
-  for (const ev of events) {
-    if (ev.type === 'sfx') {
-      mixer.playSfx(ev.name, ev.track, ev.quiet);
-    } else if (ev.type === 'caption') {
-      hud.showCaption(ev.text, ev.secs, Boolean(ev.lyric), state.settings.captions || !ev.aid);
-    } else if (ev.type === 'toast') {
-      hud.spawnToast(ev.text, view, state, { bad: ev.bad, boo: ev.boo, at: ev.at });
-    } else if (ev.type === 'spark') {
-      view.spawnSpark(ev.x, ev.y, ev.z);
-    } else if (ev.type === 'puff') {
-      view.spawnPuff(ev.x, ev.y, ev.z, ev.color);
-    } else if (ev.type === 'bump') {
-      input.bump(ev.strong, ev.weak, ev.ms);
-    }
-  }
-}
+const handleEvents = (events: readonly SimEvent[]): void => tell(events, { state, mixer, hud, view, input });
 
 function launch(kind: 'show' | 'watch' | 'tutorial'): void {
   mixer.unlock();
-  // The lessons are held in the cellar, with the song that is played there.
-  if (kind === 'tutorial' && state.venue !== 'cellar') chooseVenue('cellar', true);
+  // The lessons are held in the cellar, with the song that is played there, also when a player's own song is on.
+  if (kind === 'tutorial') {
+    ownSong.takeStage(true);
+    if (state.venue !== 'cellar') chooseVenue('cellar', true);
+    else if (!mixer.ready) house.open();
+  }
   if (!mixer.ready) {
     pendingLaunch = kind;
     return;
   }
   pendingLaunch = null;
+  if (kind === 'show' && road.leave()) return;
   paused = false;
   songStarted = false;
   hud.setPaused(false);
@@ -159,8 +149,9 @@ const hud = new ClubHud({
   onNextVenue: (id) => toPoster(id),
   onAgain: () => toPoster(),
   onRestart: () => {
+    const kind = state.tutorial ? 'tutorial' : state.watch ? 'watch' : 'show';
     returnToTitle();
-    launch('show');
+    launch(kind);
   },
   onRerollBand: () => reroll(),
   onCycleOther: () => {
@@ -197,10 +188,14 @@ const house = new HouseSong(mixer, state, {
   loading: (ready, share, failed) => hud.setLoading(ready, share, failed),
   arrived: () => {
     introCtrl.onAudioReady();
-    if (pendingLaunch) launch(pendingLaunch);
+    // Whoever walked on to another page while the song was on its way no longer wants to start.
+    const kind = pendingLaunch, still = kind === 'show' ? 'poster' : 'title';
+    pendingLaunch = null;
+    if (kind && state.mode === 'title' && hud.menus.page === still) launch(kind);
   },
-  failed: () => introCtrl.onAudioFailed(),
+  failed: () => { pendingLaunch = null; introCtrl.onAudioFailed(); },
 });
+const road = new RoadTrip({ state, hud: () => hud, view, tires: (share) => mixer.setRain(share), arrive: () => launch('show') });
 const ownSong = new OwnSong(mixer, state, () => hud, () => desk.sync());
 
 function reroll(): void {
@@ -260,6 +255,11 @@ function stepFrame(dt: number): void {
   }
 
   const isPad = input.device === 'pad';
+  if (road.active) {
+    if (input.take('use') || input.take('start') || input.take('crouch')) road.skip();
+    road.step(dt);
+    return;
+  }
   const mode = state.mode;
   const introActive = introCtrl.active();
   if (introActive) {
@@ -347,12 +347,7 @@ function stepFrame(dt: number): void {
       const onStage = Math.abs(state.roadie.x) < STAGE_EDGE_X;
       mixer.syncSpace(state.roadie.x, state.roadie.z, onStage && !state.watch, !onStage && !state.watch);
       if (state.endingT > 0 && state.endingT < 3.9 && mixer.playing) mixer.fadeOut(1.1);
-      if (!state.watch) {
-        const fear = Math.min(1, state.seen / 90 + (state.deadStreakT > 0 ? 0.42 : 0));
-        const q = state.t * (6 + fear * 7);
-        const beat = Math.max(0, Math.sin(q)) ** 8;
-        input.rumble(fear * 0.6 * beat + (state.lookActiveT > 0 && onStage ? 0.25 : 0), (state.inPool ? 0.42 : 0) + (state.roadie.holding ? 0.18 : 0));
-      }
+      shakeHands(state, input);
     } else if (prevMode === 'show' && state.mode === 'review') {
       mixer.stopSong();
       songStarted = false;
@@ -383,7 +378,7 @@ requestAnimationFrame(loop);
 
 if (window.location.hash === '#debug') {
   installDebug({
-    state, mixer, view, hud, input, ownSong, intro: introCtrl,
+    state, mixer, view, hud, input, ownSong, road, intro: introCtrl,
     launch, returnToTitle, handleEvents, chooseVenue, stepFrame, recordCurrentReport: () => desk.record(),
     freeze: (on) => { frozenForTest = on; manualClock = on; },
     beginSong: () => {

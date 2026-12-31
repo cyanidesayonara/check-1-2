@@ -3,10 +3,12 @@
 
 import * as THREE from 'three';
 import type { CharacterLook } from '../sim/roster.ts';
-import { eyeSpot, EYE, ROOM, shapeHead, SKIN, skinMaterial, type HeadShape, type Traits } from './heads.ts';
+import { eyeSpot, EYE, MOVE, ROOM, shapeHead, SKIN, skinMaterial, type HeadShape, type Traits } from './heads.ts';
 import { makeTexture } from './materials.ts';
+import { NOT_SKIN } from './nap-shader.ts';
 import { smooth, toGeometry, weld, type Hide } from './sculpt.ts';
-import { clayMaterial } from './surface.ts';
+import { hairy } from './strands.ts';
+import { hairMaterial } from './surface.ts';
 
 const eyeSkins = new Map<number, THREE.MeshStandardMaterial>();
 const IRIS = [0x5a3a1e, 0x3f6a86, 0x4f7a45, 0x7a5a2a, 0x37424f] as const;
@@ -79,7 +81,54 @@ export function buildEyes(t: Traits): Face {
 }
 
 const [TOOTH, GUMS, LASH] = [new THREE.Color(0xd8cfb8), new THREE.Color(0x7a2329), new THREE.Color(0x140e0e)];
-const FINISH = { skin: 0.5, lips: 0.34, mouth: 0.35, lashes: 0.7 } as const;
+const FINISH = { skin: 0.7, lips: 0.5, mouth: 0.35, lashes: 0.7 } as const;
+const OILY = 0.14;
+/** Skin farther from the middle of the eye than this many eyeballs is not the edge of a lid. */
+const NEAR_BALL = 1.25;
+
+/** How much a point belongs to the edge of an upper lid, where it turns in under itself. */
+function lidRim(h: HeadShape): (i: number) => number {
+  const eye = eyeSpot();
+  return (i) => {
+    if (h.kind[i] !== 0 || h.moves[MOVE.blink]![i * 3 + 1]! > -0.004) return 0;
+    const [x, y, z] = [Math.abs(h.pos[i * 3]!) - eye.x, h.pos[i * 3 + 1]! - eye.y, h.pos[i * 3 + 2]! - eye.z];
+    const far = Math.hypot(x, y, z);
+    if (far > eye.r * NEAR_BALL || z < 0) return 0;
+    const out = (h.normal[i * 3]! * Math.sign(h.pos[i * 3]!) * x + h.normal[i * 3 + 1]! * y + h.normal[i * 3 + 2]! * z) / far;
+    return smooth(0.45, -0.1, out);
+  };
+}
+
+/** Painted lashes, in meters: how long, and how wide at the root. */
+const [LASH_LONG, LASH_WIDE] = [0.026, 0.0034];
+/** A fan of them along both lids. They go where the lid goes, like all hair does. */
+function growLashes(h: HeadShape): Hide {
+  const out: Hide = { pos: [], normal: [], color: [], finish: [], index: [] };
+  const [eye, rim] = [eyeSpot(), lidRim(h)];
+  for (let i = 0; i < h.count; i++) {
+    if (rim(i) < 0.4) continue;
+    const s = Math.sign(h.pos[i * 3]!);
+    const root = [h.pos[i * 3]!, h.pos[i * 3 + 1]!, h.pos[i * 3 + 2]!] as const;
+    const fan = (Math.abs(root[0]) - eye.x) / eye.r;
+    const long = LASH_LONG * (0.75 + 0.45 * fan);
+    const base = out.pos.length / 3;
+    for (const [q, e] of [
+      [0, -1],
+      [0, 1],
+      [0.55, -0.6],
+      [0.55, 0.6],
+      [1, 0],
+    ] as const) {
+      // Out first and then up.
+      out.pos.push(root[0] + s * fan * long * q * 0.8 + e * LASH_WIDE * 0.5, root[1] + long * q * q * 0.85, root[2] + long * q * (1 - 0.4 * q));
+      out.normal.push(0, 0.5, 0.86);
+      out.color.push(LASH.r, LASH.g, LASH.b);
+      out.finish.push(FINISH.lashes);
+    }
+    out.index.push(base, base + 1, base + 2, base + 1, base + 3, base + 2, base + 2, base + 3, base + 4);
+  }
+  return out;
+}
 
 /** Nostrils go dark this far in, in meters. */
 const NOSTRIL = 0.017;
@@ -120,6 +169,7 @@ function paintHead(h: HeadShape, look: CharacterLook, t: Traits): Hide {
   const out: Hide = { pos: Array.from(h.pos), normal: Array.from(h.normal), color: [], finish: [], index: Array.from(h.index) };
   const c = new THREE.Color();
   const nose = nostrils(h);
+  const rim = lidRim(h);
   for (let i = 0; i < h.count; i++) {
     const [x, y, z] = [h.pos[i * 3]!, h.pos[i * 3 + 1]!, h.pos[i * 3 + 2]!];
     const kind = h.kind[i]!;
@@ -134,6 +184,10 @@ function paintHead(h: HeadShape, look: CharacterLook, t: Traits): Hide {
       c.lerp(flush, smooth(0.168, 0.195, z) * 0.6 + smooth(0.158, 0.175, ax) * smooth(0.06, 0.0, z) * 0.5);
       c.lerp(hair, (stubble * h.beard[i]!) / 255);
       c.lerp(lid, (lidPower * h.lids[i]!) / 255);
+      // Foreheads and noses shine under a lamp. Cheeks and jaws do not.
+      finish -= OILY * Math.max(Math.exp(-((ax / 0.022) ** 2)) * smooth(0.1, 0.16, z), smooth(0.2, 0.26, y) * smooth(0.02, 0.1, z) * 0.7);
+      // The upper lid is dark where it turns in under itself, which draws the line everybody's lashes make.
+      c.lerp(LASH, rim(i));
       const mouth = h.lips[i]! / 255;
       c.lerp(lip, mouth);
       finish += (FINISH.lips - finish) * mouth;
@@ -150,6 +204,8 @@ function paintHead(h: HeadShape, look: CharacterLook, t: Traits): Hide {
 
 /** Hair farther than this from the skin does not feel a face move. */
 const [HAIR_CLOSE, HAIR_FAR] = [0.025, 0.07];
+/** Hairs this close together, in meters, move alike. */
+const CRUMB = 0.005;
 const BESIDE = [-HAIR_FAR, 0, HAIR_FAR] as const;
 
 /** Gives every point of the hair the movement of the skin nearest to it, so a beard goes with the jaw and brows with the brow. */
@@ -164,24 +220,27 @@ function follow(all: Hide, h: HeadShape, moves: Float32Array[]): void {
     if (list) list.push(i);
     else cubes.set(key, [i]);
   }
-  for (let v = h.count; v < all.pos.length / 3; v++) {
-    const [x, y, z] = [all.pos[v * 3]!, all.pos[v * 3 + 1]!, all.pos[v * 3 + 2]!];
-    if (z < -0.05 || y > 0.3) continue;
+  const nearest = (x: number, y: number, z: number): number => {
     let [best, at] = [HAIR_FAR * HAIR_FAR, -1];
     for (const dx of BESIDE)
       for (const dy of BESIDE)
-        for (const dz of BESIDE) {
-          const list = cubes.get(cube(x + dx, y + dy, z + dz));
-          if (list)
-            for (const i of list) {
-              const d = (h.pos[i * 3]! - x) ** 2 + (h.pos[i * 3 + 1]! - y) ** 2 + (h.pos[i * 3 + 2]! - z) ** 2;
-              if (d < best) {
-                best = d;
-                at = i;
-              }
-            }
-        }
+        for (const dz of BESIDE)
+          for (const i of cubes.get(cube(x + dx, y + dy, z + dz)) ?? []) {
+            const d = (h.pos[i * 3]! - x) ** 2 + (h.pos[i * 3 + 1]! - y) ** 2 + (h.pos[i * 3 + 2]! - z) ** 2;
+            if (d < best) [best, at] = [d, i];
+          }
+    return at;
+  };
+  const asked = new Map<number, number>();
+  for (let v = h.count; v < all.pos.length / 3; v++) {
+    const [x, y, z] = [all.pos[v * 3]!, all.pos[v * 3 + 1]!, all.pos[v * 3 + 2]!];
+    if (z < -0.05 || y > 0.3) continue;
+    // Hairs stand so close that neighbors have the same skin under them. Asking once for each crumb is ten times faster.
+    const crumb = Math.round(x / CRUMB + 100) + Math.round(y / CRUMB + 100) * 256 + Math.round(z / CRUMB + 100) * 65536;
+    let at = asked.get(crumb);
+    if (at === undefined) asked.set(crumb, (at = nearest(x, y, z)));
     if (at < 0) continue;
+    const best = (h.pos[at * 3]! - x) ** 2 + (h.pos[at * 3 + 1]! - y) ** 2 + (h.pos[at * 3 + 2]! - z) ** 2;
     const w = smooth(HAIR_FAR, HAIR_CLOSE, Math.sqrt(best));
     for (const m of moves) for (let k = 0; k < 3; k++) m[v * 3 + k] = m[at * 3 + k]! * w;
   }
@@ -190,17 +249,17 @@ function follow(all: Hide, h: HeadShape, moves: Float32Array[]): void {
 const BELOW_EYES = 1.13;
 
 /** A blank spot in the skin picture, for everything that is not skin. */
-const BLANK = [0.9 * 65535, 0.65 * 65535];
+const BLANK = NOT_SKIN.map((v) => v * 65535);
 
 /** Skin, teeth and whatever hair was made for it, as one mesh. bald is a head with nothing but what was put on it. */
 export function buildHead(look: CharacterLook, t: Traits, hair: Hide[], bald = false): THREE.Mesh {
   if (bald) {
-    const mesh = new THREE.Mesh(toGeometry(weld(...hair)), clayMaterial());
+    const mesh = hairy(new THREE.Mesh(toGeometry(weld(...hair)), hairMaterial()));
     mesh.castShadow = true;
     return mesh;
   }
   const h = shapeHead(t);
-  const all = weld(paintHead(h, look, t), ...hair);
+  const all = weld(paintHead(h, look, t), ...hair, ...(t.lashes ? [growLashes(h)] : []));
   for (let i = h.count * 3; i < all.color.length; i++) all.color[i]! /= ROOM;
   // Hair is sculpted on a rounder skull than this one: below the eyes there is a longer face to cover.
   for (let i = h.count * 3 + 1; i < all.pos.length; i += 3) if (all.pos[i]! < EYE.y) all.pos[i] = EYE.y + (all.pos[i]! - EYE.y) * BELOW_EYES;
@@ -221,7 +280,7 @@ export function buildHead(look: CharacterLook, t: Traits, hair: Hide[], bald = f
   geo.morphAttributes.position = moves.map((m) => new THREE.BufferAttribute(m, 3));
   geo.morphAttributes.normal = full(h.moveNormals).map((m) => new THREE.BufferAttribute(m, 3));
   geo.morphTargetsRelative = true;
-  const mesh = new THREE.Mesh(geo, skinMaterial());
+  const mesh = hairy(new THREE.Mesh(geo, skinMaterial()));
   // It casts a shadow but takes none: a hat brim would hide the one thing everybody looks at.
   mesh.castShadow = true;
   return mesh;

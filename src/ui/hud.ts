@@ -2,7 +2,7 @@
 // Imports only src/sim; no three.js, no Web Audio (tools/check.mjs).
 
 import { FIX_LABEL, FOUND_LABEL } from '../sim/ears.ts';
-import { GEAR, KINDS, type GearKind, type PlayerKind } from '../sim/roster.ts';
+import { GEAR, KINDS, STRIP_CAPACITY, type GearKind, type PlayerKind } from '../sim/roster.ts';
 import { STAGE_EDGE_X, trackHealth, tutorialBanner, type ShowState, type TourProgress, type VenueId } from '../sim/show.ts';
 import { syncGauges } from './gauges.ts';
 import { Menus, type MenuCallbacks } from './menus.ts';
@@ -27,6 +27,8 @@ export interface HudCallbacks extends MenuCallbacks {
 }
 
 export interface ScreenProjector {
+  /** True while the picture is filmed and there is nothing to steer. */
+  readonly filming: boolean;
   project(x: number, y: number, z: number): { x: number; y: number };
 }
 
@@ -169,20 +171,30 @@ export class ClubHud {
     showToast(el('floats'), el('prompt'), text, projector.project(x, opts.boo ? 0.8 : 2.15, z), opts);
   }
 
-  update(state: ShowState, dt: number, projector: ScreenProjector): void {
-    if (this.captionT > 0) {
-      this.captionT -= dt;
-      if (this.captionT <= 0) {
-        el('caption').classList.remove('on');
-        this.captionLocked = false;
-      }
-    }
+  private fadeCaption(dt: number): void {
+    if (this.captionT <= 0) return;
+    this.captionT -= dt;
+    if (this.captionT > 0) return;
+    el('caption').classList.remove('on');
+    this.captionLocked = false;
+  }
 
+  /** Nothing over the picture but what is being said. */
+  film(dt: number): void {
+    this.fadeCaption(dt);
+    document.body.dataset.mode = 'play';
+    document.body.toggleAttribute('data-film', true);
+    this.menus.sync('doors');
+  }
+
+  update(state: ShowState, dt: number, projector: ScreenProjector): void {
+    this.fadeCaption(dt);
     const mode = state.mode;
     const isSetup = mode === 'setup';
     document.body.dataset.mode = isSetup || mode === 'doors' || mode === 'show' ? 'play' : mode;
     document.body.toggleAttribute('data-watch', state.watch);
     document.body.toggleAttribute('data-setup', isSetup);
+    document.body.toggleAttribute('data-film', projector.filming && !state.watch);
     this.menus.sync(mode);
     el('reviewSheet').hidden = mode !== 'review';
     el('setupBar').hidden = !isSetup;
@@ -317,6 +329,10 @@ export class ClubHud {
       tip = `Hold ${keys.use} to brace the stand until the clamp catches`;
     } else if (state.prompt?.id.startsWith('tune:')) {
       tip = `Press ${keys.use} when the needle is in the middle, twice`;
+    } else if (state.strips.some((q) => q.tripped)) {
+      tip = `A power strip is out. Hold ${keys.use} at the strip to reset it`;
+    } else if (state.trippedCount > 0 && state.strips.some((q) => q.load > STRIP_CAPACITY)) {
+      tip = 'That strip will trip again. Take a plug off it and run it to the other side';
     } else if (state.prompt?.id === 'fuse') {
       tip = 'Nobody sees you in the dark. Not for long, though';
     } else if (state.rain > 0.5 && state.songTime < state.song.len * 0.5) {
@@ -324,7 +340,9 @@ export class ClubHud {
     } else if (!state.settings.desk && state.pastFaults.length === 1 && state.badT > 0 && state.badT < 7) {
       tip = `Something broke! Walk close to amps to hear each one up close (ignore the singer) and hold ${keys.use}`;
     } else if (state.pastFaults.length < 3 && state.roadie.carryingPlug) {
-      tip = 'Run the plug to the power strip at the side of the stage';
+      const load = GEAR[state.roadie.carryingPlug].load, room = state.strips.filter((q) => q.load + load <= STRIP_CAPACITY);
+      const side = room.length === 1 ? (room[0]!.x < 0 ? 'on the left, the other is full' : 'on the right, the other is full') : 'at the side of the stage';
+      tip = `Run the plug to the power strip ${side}`;
     }
     tipEl.hidden = !tip;
     setText(tipEl, tip);

@@ -93,3 +93,39 @@ export function sheet(
   }
   return out;
 }
+
+/** How thick starched lace is, and how much darker it is deep between two loops. */
+const [LACE, DEEP] = [0.0045, 0.5];
+/** Points for each loop, and from the neck out to the edge. */
+const [ROUND, OUTWARD] = [10, 7];
+
+/** A ring of starched cloth in loops: one closed skin, over the top from the neck to the edge and back underneath. */
+export function pleats(loops: number, height: number, inner: number, outer: number, tall: number, turn: number, color: number, finish: number): Hide {
+  const [n, m] = [loops * ROUND, OUTWARD * 2];
+  const [pos, shade, index]: [number[], number[], number[]] = [[], [], []];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    // Fuller than a sine, so the loops are round and stand close together.
+    const wave = Math.sin(a * loops + turn);
+    const loop = wave * (1.35 - 0.35 * wave * wave);
+    const lean = Math.cos(a * loops + turn) * 0.35 * (Math.PI / loops);
+    for (let j = 0; j < m; j++) {
+      const over = j < OUTWARD;
+      const out = (over ? j : m - 1 - j) / (OUTWARD - 1);
+      const r = inner + (outer - inner) * out;
+      const open = Math.sin((out * Math.PI) / 2);
+      const b = a - lean * open;
+      pos.push(Math.sin(b) * r, height - out * out * 0.018 + loop * tall * open + (over ? LACE : -LACE) * (1 - 0.5 * out), Math.cos(b) * r * 0.95);
+      shade.push((DEEP + (1 - DEEP) * out) * (over ? 0.8 + 0.2 * loop : 0.62));
+      const [i2, j2] = [(i + 1) % n, (j + 1) % m];
+      const [p, q, s, t] = [i * m + j, i2 * m + j, i * m + j2, i2 * m + j2];
+      index.push(p, s, q, q, s, t);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  const c = new THREE.Color(color);
+  return { pos, normal: Array.from(g.attributes.normal!.array), color: shade.flatMap((k) => [c.r * k, c.g * k, c.b * k]), finish: shade.map(() => finish), index };
+}

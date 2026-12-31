@@ -17,9 +17,9 @@ const HUM_HZ = 100;
 const HUM_LP_HZ = 900;
 const HUM_GAIN = 0.2;
 const HUM_DUCK = 0.72;
-/** A seasick circuit: seconds of delay, how far it swings and how often. About a semitone up and down. */
-const WOBBLE_DELAY_S = 0.014;
-const WOBBLE_SWING_S = 0.0105;
+/** A seasick circuit: seconds of delay, how far it swings and how often. A semitone and a half up and down: one was easy to miss on the keys. */
+const WOBBLE_DELAY_S = 0.02;
+const WOBBLE_SWING_S = 0.0155;
 const WOBBLE_HZ = 0.95;
 /** Feedback rings at a pitch of its own on each track, and climbs in loudness for this many seconds. */
 const SQUEAL_HZ: Partial<Record<PlayerKind, number>> = { vocals: 2350, guitar: 1580, other: 1180 };

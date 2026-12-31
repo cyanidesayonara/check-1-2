@@ -1,15 +1,22 @@
 // Live 3D mic-check intro director: dark-stage extreme close-up, double tap, gruff "Check... one, two.",
-// tiny PA squeak, lights slamming on, and dolly zoom-out to the title screen.
+// tiny PA squeak, lights slamming on, three cuts to the band on a count-in, and dolly zoom-out to the title screen.
 
 import * as THREE from 'three';
+import { faceShot, heroShot, type Faces } from './director.ts';
 import type { RoadieState, SfxName } from '../sim/types.ts';
 
 export type IntroPhase = 'wait' | 'play' | 'done';
 
 /** Total duration of the live 3D mic-check reveal in seconds. */
-export const INTRO_LEN_S = 3.65;
+export const INTRO_LEN_S = 5.7;
 /** Timestamp when stage lights slam on and the camera begins pulling back to the full club. */
 export const INTRO_REVEAL_S = 2.3;
+/** After the lights, who is seen when. The sticks count along, so the steps are even. */
+const CUTS = [[2.85, 'drums'], [3.4, 'guitar'], [3.95, 'vocals']] as const;
+/** From the singer the camera pulls back over the crowd to the title. */
+const PULL_S = 4.5;
+/** Seconds the lamps need to come up. */
+const LAMPS_S = 0.7;
 
 export interface IntroState {
   phase: IntroPhase;
@@ -19,6 +26,8 @@ export interface IntroState {
   spoke: boolean;
   squeaked: boolean;
   revealed: boolean;
+  /** How many of the cuts have been made. */
+  cuts: number;
   plays: number;
 }
 
@@ -38,6 +47,7 @@ export function createIntroState(startWaiting: boolean): IntroState {
     spoke: false,
     squeaked: false,
     revealed: false,
+    cuts: 0,
     plays: 0,
   };
 }
@@ -51,6 +61,7 @@ export function triggerIntro(intro: IntroState, forceDroop?: boolean): void {
   intro.spoke = false;
   intro.squeaked = false;
   intro.revealed = false;
+  intro.cuts = 0;
 }
 
 export function resetIntroToWait(intro: IntroState): void {
@@ -60,6 +71,7 @@ export function resetIntroToWait(intro: IntroState): void {
   intro.spoke = false;
   intro.squeaked = false;
   intro.revealed = false;
+  intro.cuts = 0;
 }
 
 export function skipIntro(intro: IntroState): void {
@@ -94,6 +106,11 @@ export function stepIntro(intro: IntroState, dt: number, hooks: IntroHooks): boo
     hooks.sfx('plug');
     hooks.bump(0.85, 0.4, 160);
   }
+  const next = CUTS[intro.cuts];
+  if (next && intro.t >= next[0]) {
+    intro.cuts++;
+    hooks.sfx('sticks');
+  }
   if (intro.t >= INTRO_LEN_S) {
     intro.phase = 'done';
     hooks.subtitle('');
@@ -119,7 +136,7 @@ export interface IntroVisuals {
 export function sampleIntroVisuals(intro: IntroState, nowT: number): IntroVisuals {
   const t = intro.phase === 'wait' ? 0 : intro.t;
   const revealed = intro.phase === 'play' && t >= INTRO_REVEAL_S;
-  const revealProgress = revealed ? smooth((t - INTRO_REVEAL_S) / (INTRO_LEN_S - INTRO_REVEAL_S)) : 0;
+  const revealProgress = revealed ? smooth((t - INTRO_REVEAL_S) / LAMPS_S) : 0;
 
   let micTilt = 0;
   if (intro.phase === 'play') {
@@ -164,12 +181,13 @@ export function applyIntroCamera(
   camLook: THREE.Vector3,
   endPos: THREE.Vector3,
   endLook: THREE.Vector3,
+  face: Faces,
 ): number {
   const drift = Math.sin(nowT * 0.75) * 0.035;
   const closePos = new THREE.Vector3(1.2 + drift, 1.58, wide ? 2.62 : 2.95);
   const closeLook = new THREE.Vector3(-0.22, 1.46, 1.38);
 
-  if (intro.phase === 'wait' || intro.t < INTRO_REVEAL_S) {
+  if (intro.phase === 'wait' || intro.t < CUTS[0][0]) {
     const lean = intro.phase === 'play' && intro.t >= 0.42 && intro.t < 2.02 ? smooth((intro.t - 0.42) / 0.35) * 0.16 : 0;
     camPos.copy(closePos);
     camPos.x -= lean * 0.55;
@@ -178,10 +196,15 @@ export function applyIntroCamera(
     return wide ? 34 : 44;
   }
 
-  const p = smooth((intro.t - INTRO_REVEAL_S) / (INTRO_LEN_S - INTRO_REVEAL_S));
-  camPos.lerpVectors(closePos, endPos, p);
-  camLook.lerpVectors(closeLook, endLook, p);
-  const closeFov = wide ? 34 : 44;
-  const endFov = wide ? 41 : 56;
-  return closeFov + (endFov - closeFov) * p;
+  const n = CUTS.findLastIndex(([at]) => intro.t >= at), [at, who] = CUTS[n]!;
+  const shot = who === 'guitar' ? faceShot(face(who), 1, 1) : heroShot(face(who), n ? 1 : -1, 1);
+  const u = Math.min(1, (intro.t - at) * 0.9);
+  camPos.fromArray(shot.from).lerp(TO.fromArray(shot.to), u);
+  camLook.fromArray(shot.look);
+  const lens = shot.lens[wide ? 0 : 1];
+  const p = smooth((intro.t - PULL_S) / (INTRO_LEN_S - PULL_S));
+  camPos.lerp(endPos, p);
+  camLook.lerp(endLook, p);
+  return lens + ((wide ? 41 : 56) - lens) * p;
 }
+const TO = new THREE.Vector3();

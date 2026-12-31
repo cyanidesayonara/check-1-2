@@ -2,7 +2,8 @@
 
 import * as THREE from 'three';
 import type { CharacterLook } from '../sim/roster.ts';
-import { ARMHOLE, type G, hexCss, line, seam, speck, SQ, Y } from './brushes.ts';
+import { type G, hexCss, line, seam, speck, SQ, Y } from './brushes.ts';
+import { ARMHOLE } from './pattern.ts';
 import { makeTexture } from './materials.ts';
 import type { Outfit } from './outfits.ts';
 import { PRINTS } from './prints.ts';

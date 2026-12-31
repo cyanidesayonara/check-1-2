@@ -43,12 +43,14 @@ export class Menus {
   private under: Page = 'title';
   private mode: ShowState['mode'] = 'title';
   private wipeT = 0;
+  /** The song of the venue on the poster never arrived. */
+  private broken = false;
 
   constructor(private readonly cb: MenuCallbacks) {
-    el('startBtn').onclick = () => this.open('poster');
+    el('startBtn').onclick = () => (this.broken ? location.reload() : this.open('poster'));
     el('caseBtn').onclick = () => this.open('case');
     el('endingBtn').onclick = () => this.open('ending');
-    el('loadInBtn').onclick = () => cb.onStartShow();
+    el('loadInBtn').onclick = () => (this.broken ? location.reload() : cb.onStartShow());
     el('rerollBtn').onclick = () => cb.onRerollBand();
     el('otherBtn').onclick = () => cb.onCycleOther();
     el('muteBtn').onclick = () => cb.onToggleMute();
@@ -91,11 +93,14 @@ export class Menus {
 
   setLoading(ready: boolean, share: number, failed: boolean): void {
     const [load, watch, start] = ['loadInBtn', 'watchBtn', 'startBtn'].map((id) => el<HTMLButtonElement>(id)) as [HTMLButtonElement, HTMLButtonElement, HTMLButtonElement];
+    // Another venue may still have its song, so nothing here may outlast the next one that loads.
+    this.broken = failed;
     if (failed) {
-      for (const b of [load, start]) { b.textContent = 'Audio failed to load. Reload'; b.onclick = () => location.reload(); }
+      for (const b of [load, start]) b.textContent = 'Audio failed to load. Reload';
       put('watchBtn', 'No tracks');
       return;
     }
+    start.textContent = 'Start the show';
     load.textContent = ready ? 'Load in' : `Tuning up\u2026 ${Math.round(share * 100)}%`;
     watch.textContent = ready ? 'Just watch' : 'Tuning up\u2026';
   }

@@ -1,6 +1,8 @@
 // What things are made of: the rim light that lifts people off a dark stage, and the room the metal reflects.
 
 import * as THREE from 'three';
+import { type Made, sew } from './nap-shader.ts';
+import { letStare } from './stare.ts';
 
 /** A phone screen is too small to show the finest work, and its processor feels it. */
 export const FINE = (globalThis.innerWidth ?? 1280) >= 820;
@@ -30,34 +32,36 @@ export function withRim<T extends THREE.MeshStandardMaterial | THREE.MeshLambert
       outgoingLight += uRim * uRimPower * rimEdge * (0.25 + 0.75 * saturate(normal.y + 0.4));
       #include <opaque_fragment>`,
     )}`;
+    letStare(shader);
   };
   mat.customProgramCacheKey = () => 'rim';
   return mat;
 }
 
-/** Tinted by what it falls on, so it never turns a crease or a dark curl gray. */
-const RIM_GLOW = `float rimEdge = pow(1.0 - saturate(dot(normalize(vViewPosition), normal)), 2.6);
-      outgoingLight += uRim * rimEdge * 1.6 * (0.25 + 0.75 * saturate(normal.y + 0.4)) * (diffuseColor.rgb * 0.9 + 0.035);
-      #include <opaque_fragment>`;
-const clays = new Map<number, THREE.MeshStandardMaterial>();
+const clays = new Map<string, THREE.MeshStandardMaterial>();
 
-/** For sculpted things: color and shade come from the points, how dull it is too. A map paints cloth on top. */
-export function clayMaterial(map: THREE.Texture | null = null, metal = 0): THREE.MeshStandardMaterial {
-  const known = map ? undefined : clays.get(metal);
+/** For sculpted things: color and shade come from the points, how dull it is too. A map paints cloth or a face on top. */
+export function clayMaterial(map: THREE.Texture | null = null, metal = 0, made: Made = { of: 'plain' }): THREE.MeshStandardMaterial {
+  const key = `${metal}|${made.of}|${made.of === 'stuff' ? made.top : ''}`;
+  const known = map ? undefined : clays.get(key);
   if (known) return known;
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, map, metalness: metal });
-  mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uRim = RIM;
-    shader.vertexShader = `attribute float finish;\nvarying float vFinish;\n${shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvFinish = finish;')}`;
-    shader.fragmentShader = `uniform vec3 uRim;\nvarying float vFinish;\n${shader.fragmentShader
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vFinish;')
-      .replace('#include <opaque_fragment>', RIM_GLOW)}`;
-  };
-  mat.customProgramCacheKey = () => 'clay';
+  sew(mat, made, FINE, RIM, THREE.ShaderChunk.lights_physical_pars_fragment);
   if (metal > 0) reflects(mat);
-  if (!map) clays.set(metal, mat);
+  if (!map) clays.set(key, mat);
   return mat;
 }
+
+/** Hair, felt and feathers that are a mesh of their own. */
+export const hairMaterial = () => clayMaterial(null, 0, { of: 'stuff', top: 'strand', legs: 'felt' });
+/** Scarves, ties and boas. */
+export const wornMaterial = () => clayMaterial(null, 0, { of: 'stuff', top: 'twill', legs: 'felt' });
+/** Capes. */
+export const velvetMaterial = () => {
+  const mat = clayMaterial(null, 0, { of: 'stuff', top: 'velvet', legs: 'velvet' });
+  mat.side = THREE.DoubleSide;
+  return mat;
+};
 
 /** A dark room with three soft lamps in it, so chrome and brass have something to reflect. */
 export function buildReflections(renderer: THREE.WebGLRenderer): void {

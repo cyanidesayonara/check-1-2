@@ -5,6 +5,7 @@ import { PLAYERS, type PlayerKind } from '../sim/roster.ts';
 import { onStageTonight, trackHealth, type ShowState } from '../sim/show.ts';
 import { isTrackActive } from '../sim/song.ts';
 import { IN_FIST, NECK, STRUM, type Grip } from './hands.ts';
+import { breath, groove, STAND } from './life.ts';
 import type { Limb, PersonRig } from './rig.ts';
 
 /** The mic, as the singer sees it: where to put a hand and a mouth. */
@@ -76,7 +77,7 @@ function poseSinger(p: PersonRig, state: ShowState, t: number, beat: number, pla
       spread(L, 0.12, 1.2, 0.46, [-1, 0, 0], 'fist');
       p.head.rotation.x = 0.3;
     } else if (act === 1) {
-      p.hip = 0.6;
+      p.hip = 0.66;
       p.lean = 0.48;
       spread(R, -0.1, 1.1, 0.5, [1, 0, 0], 'fist');
       spread(L, 0.14, 1.05, 0.5, [-1, 0, 0], 'fist');
@@ -113,7 +114,7 @@ function poseSinger(p: PersonRig, state: ShowState, t: number, beat: number, pla
   p.head.rotation.x -= 0.1;
   holdStand(p, state);
   if (state.mode === 'show' && droopFrac > 0.08) {
-    p.hip = 0.87 - droopFrac * 0.22;
+    p.hip = STAND - droopFrac * 0.22;
     p.lean = 0.42 * droopFrac;
     p.head.rotation.x = 0.22 * droopFrac;
     spread(L, 0.28, 1.18 - droopFrac * 0.16, 0.34, [-0.4, 0.8, 0.3]);
@@ -193,6 +194,10 @@ function hit(limb: Limb, at: readonly [number, number, number], lift: number, sc
 /** A singer stands closer to the mic than the spot on the floor where the show keeps them, or no hand would reach it. */
 const TO_THE_MIC = 0.27;
 
+/** A singer who acts something out stands still for it, and one who looks for you must be easy to read. */
+const busy = (k: PlayerKind, s: ShowState): boolean =>
+  k === 'vocals' && (s.lookActiveT > 0 || s.warnedLook || s.splatT > 0 || s.scapegoatT > 0 || s.creditT > 0 || looksHealthy(s, k) === false);
+
 export function animateBand(
   bandRigs: Record<PlayerKind, PersonRig>,
   state: ShowState,
@@ -221,7 +226,7 @@ export function animateBand(
     singerRig.cape.geometry.computeVertexNormals();
   }
 
-  for (const k of PLAYERS) {
+  for (const [who, k] of PLAYERS.entries()) {
     const rig = bandRigs[k];
     const simM = state.band[k];
     const has = onStageTonight(state, k);
@@ -250,12 +255,12 @@ export function animateBand(
     }
 
     rig.stand(beat * Math.PI, 0);
-    rig.hip = (k === 'drums' ? 0.66 : 0.87) - (live && healthy && k !== 'other' ? bob : 0);
+    rig.hip = (k === 'drums' ? 0.66 : STAND) - (live && healthy && k !== 'other' ? bob : 0);
     const homeYaw = k === 'guitar' ? -0.24 : k === 'bass' ? 0.2 : k === 'piano' ? 0.12 : k === 'other' ? -0.16 : 0;
     rig.yaw += (homeYaw - rig.yaw) * Math.min(1, dt * 7);
     if (k === 'drums') rig.legs.forEach((l) => l.to.set(l.s * 0.3, 0, 0.42));
     rig.head.rotation.set(live && healthy ? Math.sin(beat * Math.PI * 2) * 0.13 : 0, 0, 0);
-    rig.lean = 0;
+    rig.lean = breath(t, who);
     rig.say(0);
     rig.feel(live && healthy && playingNow ? { smile: 0.35 + bob * 6, squint: 0.2 } : { smile: 0.12 });
 
@@ -274,8 +279,7 @@ export function animateBand(
       rig.feel({ up: 1, frown: 0.5 });
     } else if (rig.axe) {
       const strumming = state.bigSection || state.section === 'Solo' ? 1 : 0.6;
-      rig.lean = state.section === 'Solo' && k === 'guitar' ? -0.24 : 0.04;
-      rig.body.rotation.x = rig.lean;
+      rig.lean += state.section === 'Solo' && k === 'guitar' ? -0.24 : 0.04;
       playAxe(rig, rig.axe, beat, playingNow, strumming);
     } else if (k === 'piano') {
       const sc = rig.root.scale.x || 1;
@@ -291,6 +295,11 @@ export function animateBand(
       const swing = (f: number, off: number) => (playingNow ? Math.max(0, Math.sin(beat * f + off)) : 0.25) * (state.bigSection ? 1.5 : 1);
       hit(rig.arms[0], beat % 2 > 1.5 ? HIT.snare : HIT.hat, swing(12.57, 0), sc);
       hit(rig.arms[1], state.bigSection ? HIT.ride : HIT.tom, swing(6.28, 1), sc);
+    }
+    if (k !== 'drums' && !busy(k, state)) groove(rig, who, beat, t, live && healthy && playingNow ? (state.bigSection ? 1.3 : 0.9) : 0);
+    else if (k === 'drums' && live && playingNow) {
+      rig.twist = Math.sin(beat * Math.PI) * 0.14;
+      rig.head.rotation.z = Math.sin(beat * Math.PI) * 0.1;
     }
     rig.pose(dt);
   }
