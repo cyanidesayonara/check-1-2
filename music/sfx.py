@@ -1,10 +1,10 @@
 """Builds recorded sound effects for the club from the pinned CC0 sample libraries.
 
-    python3 music/sfx.py
+    python3 music/sfx.py [name ...]
 
 Fetches only the handful of CC0 takes it needs into music/cache/ and writes assets/sfx/*.mp3.
 """
-import pathlib, subprocess
+import pathlib, subprocess, sys
 import numpy as np
 import soundfile as sf
 from dsp import SR, band, cabinet, db, drive, gate, load, loudness, pan, peak, put, repitch, room, squeeze
@@ -49,6 +49,7 @@ NEEDED = [
     ('voice', 'samples/misc/ay_rr2.wav'),
     ('voice', 'samples/misc/oi_rr1.wav'),
     ('voice', 'samples/misc/oi_rr2.wav'),
+    ('voice', 'samples/misc/ey_rr3.wav'),
     ('voice', 'samples/consonants/c_from_cat_rr1.wav'),
     ('voice', 'samples/consonants/ch_from_chop_rr1.wav'),
     ('voice', 'samples/vowels/e_from_pet_rr1.wav'),
@@ -232,6 +233,24 @@ def squeak():
     return room(band(tone, 'low', 5500), 0.35, 0.18)
 
 
+def turn():
+    """The singer has noticed something: a short 'ey?' and a boot heel. High and dry, to be heard over a chorus."""
+    out = np.zeros(int(0.8 * SR))
+    ey = gate(repitch(take('voice', 'samples/misc/ey_rr3.wav', cut=0.04), 2.0, int(0.55 * SR)), 0.34, 0.12)
+    put(out, peak(band(drive(ey, 1.6, 0.05), 'high', 220), 2300, 4.5, 0.9), 0.0, 1.1)
+    put(out, take('drums', 'Samples/snare_14/rimshot/top/sn_rims_vl5_rr1.flac', cut=0.03)[:int(0.12 * SR)], 0.36, 0.3)
+    return room(out, 0.35, 0.12)
+
+
+def thunder():
+    """A crack, and then a cloud rolling over the field."""
+    n = int(3.2 * SR); t = np.arange(n) / SR; rng = np.random.default_rng(7)
+    noise = rng.standard_normal((n, 2))
+    roll = np.interp(t, [0, 0.05, 0.4, 0.9, 1.5, 2.2, 3.2], [0, 1, 0.45, 0.8, 0.4, 0.35, 0]) * (0.75 + 0.25 * np.sin(2 * np.pi * 3.1 * t + np.sin(t * 5)))
+    crack = np.exp(-t * 16) * (t > 0.01)
+    return np.stack([band(noise[:, c], 'low', 210) * roll * 3.2 + band(noise[:, c], 'low', 2600) * crack * 0.5 for c in (0, 1)], axis=1)
+
+
 MAKE = {
     'step': (step, 0.45, False),
     'case': (case, 0.82, False),
@@ -245,6 +264,8 @@ MAKE = {
     'cheer': (cheer, 0.85, True),
     'roadie-check': (roadie_check, 0.88, False),
     'squeak': (squeak, 0.42, False),
+    'turn': (turn, 0.9, False),
+    'thunder': (thunder, 0.8, True),
 }
 
 if __name__ == '__main__':
@@ -253,7 +274,10 @@ if __name__ == '__main__':
         raise SystemExit(f'Missing samples: {missing}')
     WORK.mkdir(parents=True, exist_ok=True)
     OUT.mkdir(parents=True, exist_ok=True)
+    only = sys.argv[1:]
     for name, (fn, peak_target, stereo) in MAKE.items():
+        if only and name not in only:
+            continue
         x = fn()
         if not stereo and x.ndim == 2:
             x = x.mean(1)

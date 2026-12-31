@@ -1,4 +1,4 @@
-"""Checks every melodic track against the score, in cents. python3 music/tune.py [track ...]"""
+"""Checks every melodic track against the score, in cents. python3 music/tune.py [venue] [track ...]"""
 import sys
 import numpy as np
 import render as R
@@ -10,7 +10,7 @@ if __name__ == '__main__':
     P = R.P; one = {'bass': [(n['t'], n['len'], n['midi']) for n in P['bass']], 'keys': None, 'lead': None}
     for kind in ('accordion', 'harmonica', 'theremin', 'keytar'): one[f'other-{kind}'] = [(n['t'], n['len'], n['midi']) for n in P['other']]
     one['guitar'] = [(n['t'], n['len'], n['midi']) for n in P['guitar'] if not n['mute'] and n['len'] > 0.4]; one['keys'] = [(n['t'], n['len'], n['midi']) for n in P['keys'] if R.where(n['t']) == 'Build']
-    for name in sys.argv[1:] or [k for k, v in one.items() if v]:
+    for name in [a for a in sys.argv[1:] if a != R.VENUE] or [k for k, v in one.items() if v]:
         x = mono(R.WORK / f'{name}.wav'); c = []
         for t, secs, midi in one[name]:
             if secs < 0.16: continue
