@@ -2,7 +2,8 @@
 // Imports only src/sim (tools/check.mjs).
 
 import { NAMES } from '../sim/roster.ts';
-import type { ShowState } from '../sim/show.ts';
+import type { ShowState, Sticker, VenueId } from '../sim/show.ts';
+import { stickerArt } from './stickers.ts';
 
 const put = (id: string, text: string) => { document.getElementById(id)!.textContent = text; };
 
@@ -28,4 +29,13 @@ export function renderReport(rep: NonNullable<ShowState['report']>): void {
     }),
   );
   (document.getElementById('againBtn') as HTMLButtonElement).focus({ preventScroll: true });
+}
+
+/** What was earned last night goes under the paper, and on the case. */
+export function renderFreshStickers(venue: VenueId, fresh: readonly Sticker[]): void {
+  const box = document.getElementById('rStickers')!;
+  box.hidden = fresh.length === 0;
+  const note = document.createElement('p');
+  note.textContent = fresh.length === 1 ? 'New on your case:' : 'New on your case, all at once:';
+  box.replaceChildren(note, ...fresh.map((s) => stickerArt(venue, s, true)));
 }

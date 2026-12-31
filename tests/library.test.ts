@@ -27,7 +27,7 @@ describe('loading the song', () => {
     const { asked } = fakeBrowser(2);
     const lib = new SongLibrary();
     let share = 0;
-    const loading = lib.preload('keytar', (p) => { share = p; });
+    const loading = lib.loadSong('cellar', 'keytar', (p) => { share = p; });
     await vi.runAllTimersAsync();
     await loading;
     expect(share).toBe(1);
@@ -38,7 +38,7 @@ describe('loading the song', () => {
   it('gives up after a few tries, so the player is told', async () => {
     vi.useFakeTimers();
     fakeBrowser(1000);
-    const loading = new SongLibrary().preload('keytar', () => {}).then(() => 'loaded', () => 'told');
+    const loading = new SongLibrary().loadSong('cellar', 'keytar', () => {}).then(() => 'loaded', () => 'told');
     await vi.runAllTimersAsync();
     expect(await loading).toBe('told');
   });
@@ -46,12 +46,35 @@ describe('loading the song', () => {
   it('keeps the last instrument asked for, whichever arrives first', async () => {
     const { doors } = fakeBrowser(0);
     const lib = new SongLibrary();
-    await lib.preload('accordion', () => {});
+    await lib.loadSong('cellar', 'accordion', () => {});
     const slow = lib.fetchOther('theremin');
     await vi.waitFor(() => expect(doors.has('theremin')).toBe(true));
     expect(await lib.fetchOther('accordion')).toBe(true);
     doors.get('theremin')!();
     expect(await slow).toBe(false);
     expect(lib.other).toBe('accordion');
+  });
+
+  it('fetches only the song of the venue on the poster, and the effects once', async () => {
+    const { asked } = fakeBrowser(0);
+    const lib = new SongLibrary();
+    await lib.loadSong('cellar', 'accordion', () => {});
+    expect(asked.some((u) => /ballroom|festival/.test(u))).toBe(false);
+    asked.length = 0;
+    await lib.loadSong('ballroom', 'keytar', () => {});
+    expect(asked).toHaveLength(6);
+    expect(asked.every((u) => u.includes('/ballroom/'))).toBe(true);
+    expect([lib.venue, lib.other]).toEqual(['ballroom', 'keytar']);
+  });
+
+  it('keeps the last venue chosen, whichever song arrives first', async () => {
+    const { doors } = fakeBrowser(0);
+    const lib = new SongLibrary();
+    const slow = lib.loadSong('ballroom', 'theremin', () => {});
+    await vi.waitFor(() => expect(doors.has('theremin')).toBe(true));
+    expect(await lib.loadSong('festival', 'accordion', () => {})).toBe(true);
+    doors.get('theremin')!();
+    expect(await slow).toBe(false);
+    expect([lib.venue, lib.other]).toEqual(['festival', 'accordion']);
   });
 });

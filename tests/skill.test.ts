@@ -1,7 +1,8 @@
 // Ears win the show and guessing does not. A sample of shows, because any four seeds can happen to agree with you.
 
 import { describe, expect, it, vi } from 'vitest';
-import { BLAME, FAULT_SOUNDS, type FaultSound } from '../src/sim/ears.ts';
+import { FAULT_SOUNDS, type FaultSound } from '../src/sim/ears.ts';
+import { BLAME } from '../src/sim/words.ts';
 import { fill, PLAYERS, type PlayerKind } from '../src/sim/roster.ts';
 import { createShow, startGig, stepShow, UNLOCK_STARS, VENUE_ORDER, type ShowState, type VenueId } from '../src/sim/show.ts';
 import { looksHealthy } from '../src/view/animate.ts';

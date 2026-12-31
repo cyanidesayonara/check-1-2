@@ -1,9 +1,10 @@
 // Guided 30-second interactive tutorial gig and two-stage Sound Desk ear hints.
 // Pure and deterministic from its seed: no browser, no clock (tools/check.mjs).
 
-import { HINT, scapegoat, VAGUE_DEEP_HINT, VAGUE_HINT, WRONG } from './ears.ts';
+import { scapegoat } from './ears.ts';
 import { fill, GEAR, pickOne, PLAYERS, type PlayerKind } from './roster.ts';
 import { DEEP_HINT_DELAY_S, gearHealth, HINT_DELAY_S, type ShowState, type SimEvent } from './types.ts';
+import { HINT, VAGUE_DEEP_HINT, VAGUE_HINT, WRONG } from './words.ts';
 
 /** Seconds of clean full-band groove before the tutorial cuts the drums so the dropout is unmistakable. */
 const TUTORIAL_GROOVE_S = 3.5;
@@ -104,6 +105,8 @@ export function stepTutorial(state: ShowState, dt: number, events: SimEvent[]): 
   if (state.tutorialStep === 4) state.tutorialHoldT += dt;
 
   if (state.tutorialStep === 3) {
+    // The singer looks straight at the lesson.
+    state.gaze.a = Math.atan2(state.roadie.x - state.band.vocals.x, state.roadie.z - state.band.vocals.z);
     state.lookActiveT = Math.max(state.lookActiveT, 1.5);
     if (state.roadie.cased) {
       state.tutorialHoldT += dt;

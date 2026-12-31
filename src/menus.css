@@ -1,0 +1,271 @@
+/* The pages around a show: title, poster, case, settings, memoirs, tea break and the morning after. */
+
+.over {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+  padding: max(26px, env(safe-area-inset-top)) max(4vw, var(--safe-l)) 0;
+  overflow: auto;
+  touch-action: auto;
+  background: linear-gradient(90deg, rgb(9 7 12 / 0.93), rgb(9 7 12 / 0.8) 32%, transparent 60%);
+}
+.rack { width: min(468px, 100%); display: grid; gap: 18px; }
+
+#titleSheet h1 {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin: 0 0 4px -6px;
+  font: 400 clamp(58px, 7vw, 92px)/1 var(--hand);
+  color: var(--ink);
+}
+#titleSheet h1 span { flex: none; background: var(--tape); padding: 0.1em 0.26em 0.07em; clip-path: var(--torn); rotate: -2deg; white-space: nowrap; }
+#titleSheet h1 span + span { background: var(--amber); rotate: 1.6deg; margin: -0.14em 0 0 0.62em; }
+#titleSheet .lede { margin: 0; font-size: 16px; line-height: 1.45; text-wrap: pretty; }
+
+.go { display: flex; flex-wrap: wrap; gap: 8px; }
+.over .go { display: grid; grid-template-columns: 1.7fr 1fr 1fr; }
+.over .go button { min-height: 56px; padding: 8px 10px; }
+.over .go .main { font-size: 20px; font-weight: 750; }
+
+#tourPick { display: flex; gap: 14px; margin-bottom: 9px; }
+#tourPick button { background: none; color: var(--tape-dim); box-shadow: none; border-radius: 0; min-height: 32px; padding: 4px 2px; border-bottom: 3px solid transparent; }
+#tourPick button[aria-pressed="true"] { color: var(--tape); border-color: var(--amber); }
+#venues { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+/* Ticket stubs: a bite out of each side, a perforation down the end. */
+.venueBtn {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  align-content: center;
+  text-align: left;
+  min-height: 66px;
+  padding: 8px 22px 8px 14px;
+  background: #3a343f;
+  color: var(--tape);
+  box-shadow: none;
+  border-radius: 2px;
+  -webkit-mask: radial-gradient(circle 6px at 0 50%, transparent 96%, #000000) left / 51% 100% no-repeat, radial-gradient(circle 6px at 100% 50%, transparent 96%, #000000) right / 51% 100% no-repeat;
+  mask: radial-gradient(circle 6px at 0 50%, transparent 96%, #000000) left / 51% 100% no-repeat, radial-gradient(circle 6px at 100% 50%, transparent 96%, #000000) right / 51% 100% no-repeat;
+}
+.venueBtn::after { content: ""; position: absolute; right: 13px; top: 6px; bottom: 6px; border-right: 2px dotted currentColor; opacity: 0.4; }
+.venueBtn:hover { background: #4b4451; }
+.venueBtn:focus-visible, [data-device="pad"] .venueBtn:focus { outline-offset: -4px; outline-color: currentColor; }
+.venueBtn b { font: 700 15px/1.1 var(--body); }
+.venueBtn small { font: 600 12px/1.1 var(--body); color: var(--amber); white-space: nowrap; }
+.venueBtn.active { background: var(--tape); color: var(--ink); }
+.venueBtn.active small { color: #a12e0c; }
+.venueBtn.locked:not(.active) { background: #29252d; color: #aaa294; }
+.venueBtn.locked small { color: inherit; }
+.venueBtn.locked .dots { display: none; }
+.dots { display: flex; gap: 4px; }
+.dots i { width: 9px; height: 9px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px currentColor; opacity: 0.45; }
+.dots i.on { background: var(--deep); box-shadow: none; opacity: 1; }
+#venueNote { font-size: 14px; margin: 9px 0 0; color: var(--tape-dim); text-wrap: pretty; }
+
+#extras { display: flex; flex-wrap: wrap; gap: 8px; }
+#extras button, #otherBtn { min-height: 38px; padding: 7px 12px; font-size: 14px; }
+#otherBtn { justify-self: start; }
+
+#ownBox { background: var(--paper); color: var(--ink); padding: 12px 14px; }
+#ownBox.over { background: var(--amber); }
+#ownBox .row { display: flex; flex-wrap: wrap; gap: 8px; }
+#ownBox button { background: var(--ink); color: var(--tape); min-height: 38px; font-size: 14px; }
+#ownBox button:hover { background: #332d3a; }
+#ownBox p { font-size: 13.5px; margin: 9px 0 0; }
+
+.how {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  align-items: center;
+  margin: 0 calc(max(4vw, var(--safe-l)) * -1);
+  padding: 10px max(4vw, var(--safe-l)) max(10px, env(safe-area-inset-bottom));
+  background: rgb(23 20 26 / 0.94);
+  font-size: 14px;
+}
+#padState { flex: 1 1 auto; color: var(--tape-dim); text-align: right; }
+
+/* ---------- The poster by the stage door ---------- */
+#posterSheet { padding-bottom: 20px; justify-content: safe center; }
+#tonight { position: relative; padding: 20px 22px 18px; background: linear-gradient(174deg, #f3b838, #e5a120); color: var(--ink); rotate: -0.6deg; }
+/* Two bits of tape hold it up. */
+#tonight::before, #tonight::after { content: ""; position: absolute; top: -8px; width: 60px; height: 18px; background: rgb(242 236 220 / 0.82); clip-path: var(--torn); }
+#tonight::before { left: 14px; rotate: -5deg; }
+#tonight::after { right: 18px; rotate: 4deg; }
+#tonight > small { font: 650 14px/1 var(--body); }
+#tonightName { display: block; font: 400 clamp(38px, 4.4vw, 54px)/0.98 var(--rocker); margin: 6px 0 4px; text-wrap: balance; }
+#tonightName.hand { font: 400 clamp(32px, 3.6vw, 44px)/1.04 var(--hand); }
+#tonightSong { margin: 0 0 12px; font-weight: 650; font-size: 15.5px; }
+#tonightWho { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 14px; border-top: 2px solid var(--ink); padding-top: 9px; }
+#tonightWho i { font-style: normal; font-size: 14px; font-weight: 650; line-height: 1.28; }
+#tonightWho small { font-size: 13px; font-weight: 500; white-space: nowrap; }
+#briefing { margin: 0; display: grid; gap: 10px; }
+#briefing dt { font: 18px/1.1 var(--hand); color: var(--amber); }
+#briefing dd { margin: 3px 0 0; font-size: 15px; line-height: 1.4; text-wrap: pretty; }
+#pocket h3 { font: 18px/1.1 var(--hand); margin: 0 0 7px; }
+#pocketRow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+#pocketRow button { background: #3a343f; color: var(--tape); box-shadow: none; padding: 9px 8px; font-size: 14.5px; }
+#pocketRow button:hover { background: #4b4451; }
+#pocketRow .active { background: var(--tape); color: var(--ink); }
+#pocketRow .locked { background: #29252d; color: #aaa294; }
+#pocketNote { margin: 7px 0 0; font-size: 14px; color: var(--tape-dim); min-height: 1.4em; }
+
+/* ---------- Tea break ---------- */
+.sheet { position: fixed; inset: 0; z-index: 9; display: grid; place-items: safe center; overflow: auto; padding: 16px; background: rgb(9 7 12 / 0.78); touch-action: auto; }
+#pauseSheet > div { background: var(--paper); color: var(--ink); padding: 24px; display: grid; gap: 12px; width: min(360px, 100%); rotate: -0.4deg; box-shadow: 0 18px 50px rgb(0 0 0 / 0.6); }
+#pauseSheet h2 { font: 400 40px/1 var(--hand); margin: 0; }
+#pauseSheet .main { min-height: 50px; font-size: 18px; }
+.knobs { display: grid; }
+.knobs button { background: none; box-shadow: none; border-radius: 0; border-bottom: 1px solid #c4b99f; text-align: left; padding: 11px 4px; }
+.knobs button:first-child { border-top: 1px solid #c4b99f; }
+.knobs button:hover { background: #e2d8c0; }
+#pauseSheet #quitBtn, #reviewSheet .go button:not(.main) { background: #d6ceba; }
+#pauseSheet button:focus-visible, [data-device="pad"] #pauseSheet button:focus { outline-color: var(--ink); }
+
+/* ---------- The morning after ---------- */
+#reviewSheet article { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 22px; width: min(900px, 100%); color: var(--ink); align-items: start; }
+#news { background: linear-gradient(172deg, #f3ecdb, #e6dcc5); padding: clamp(16px, 2.6vw, 28px) clamp(16px, 3vw, 32px); rotate: -0.7deg; box-shadow: 0 14px 40px rgb(0 0 0 / 0.55); }
+#news header { text-align: center; }
+#news header b { font: 400 clamp(38px, 5.4vw, 58px)/1 var(--rocker); }
+#news #rSong { font-size: 13.5px; text-align: center; margin: 8px 0 0; padding: 5px 0; border: solid var(--ink); border-width: 3px 0 1px; }
+#news h2 { font: 850 clamp(28px, 4.1vw, 46px)/0.98 var(--body); font-stretch: 78%; letter-spacing: -0.005em; margin: 16px 0 12px; text-wrap: balance; }
+#news p { font-size: 16px; line-height: 1.45; margin: 0 0 10px; text-wrap: pretty; }
+#rStars { font-weight: 700; font-size: 17px; border-top: 1px solid var(--ink); padding-top: 10px; margin-top: 14px; }
+
+/* Torn off the roll at the bottom. */
+#pay {
+  background: #fbf3c4;
+  padding: 18px 18px 30px;
+  rotate: 1deg;
+  --roll: linear-gradient(#000000 0 0) top / 100% calc(100% - 7px) no-repeat, conic-gradient(from -45deg at bottom, #000000 90deg, transparent 0) bottom / 14px 7px repeat-x;
+  -webkit-mask: var(--roll);
+  mask: var(--roll);
+}
+#pay h3 { font: 23px/1.1 var(--hand); margin: 0 0 10px; }
+#slip { margin: 0; font-size: 14.5px; }
+#slip div { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-bottom: 1px dashed #b7a65c; }
+#slip dd { margin: 0; font-weight: 650; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#slip .sum { border: 0; border-top: 3px double var(--ink); font-weight: 750; font-size: 17px; margin-top: 4px; padding-top: 9px; }
+#rNote { font-size: 14px; margin: 10px 0 0; text-wrap: pretty; }
+#tourBanner { grid-column: 1 / -1; background: var(--amber); color: var(--ink); font-weight: 650; padding: 11px 18px; font-size: 15.5px; clip-path: var(--torn-wide); }
+/* The paper can be longer than the screen. What to do next stays in sight. */
+#reviewSheet .go { grid-column: 1 / -1; position: sticky; bottom: -16px; z-index: 2; margin: 0 -16px; padding: 18px 16px 14px; background: linear-gradient(transparent, rgb(9 7 12 / 0.94) 34%); }
+#reviewSheet .go button { min-height: 48px; padding-inline: 20px; }
+
+#rStickers { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; }
+#rStickers p { font: 22px/1.1 var(--hand); color: var(--tape); margin: 0; }
+#rStickers .sticker { color: var(--tape); }
+
+/* ---------- The lid of the case ---------- */
+#settingsSheet, #caseSheet, #endingSheet { z-index: 10; }
+#settingsSheet > div { background: var(--paper); color: var(--ink); padding: 24px; display: grid; gap: 14px; width: min(400px, 100%); box-shadow: 0 18px 50px rgb(0 0 0 / 0.6); }
+#settingsSheet h2, #caseSheet h2 { font: 400 40px/1 var(--hand); margin: 0; }
+#settingsSheet p { font-size: 14px; line-height: 1.45; margin: 0; }
+#settingsSheet .main { min-height: 48px; }
+#settingsSheet button:focus-visible, [data-device="pad"] #settingsSheet button:focus { outline-color: var(--ink); }
+
+#caseSheet > div {
+  width: min(760px, 100%);
+  padding: 26px 30px 24px;
+  background: repeating-linear-gradient(0deg, rgb(255 255 255 / 0.018) 0 1px, transparent 1px 3px), #26232b;
+  border: 9px solid #9a9ca4;
+  border-color: #b4b6bd #84868e #6d6f77 #9a9ca4;
+  border-radius: 12px;
+  box-shadow: 0 18px 50px rgb(0 0 0 / 0.6);
+}
+#caseRank { font: 20px/1.2 var(--hand); color: var(--amber); margin: 6px 0 16px; }
+#caseTally { font-size: 15px; margin: 16px 0; }
+#stickers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+#stickers section { display: grid; gap: 12px; align-content: start; }
+#stickers h3 { font: 650 14px/1.2 var(--body); margin: 0; color: var(--tape-dim); }
+.sticker { margin: 0; display: flex; align-items: center; gap: 11px; }
+.sticker svg { width: 60px; height: 56px; flex: none; padding: 7px; background: var(--tint); border-radius: 50% 46% 52% 48%; box-shadow: 0 0 0 3px var(--tape), 0 3px 8px rgb(0 0 0 / 0.5); }
+.sticker:nth-child(odd) svg { rotate: -7deg; }
+.sticker:nth-child(even) svg { rotate: 5deg; }
+.sticker svg > * { fill: var(--ink); }
+.sticker svg .cut { fill: none; stroke: var(--tint); stroke-width: 3; stroke-linecap: round; }
+.sticker svg .line { fill: none; stroke: var(--ink); stroke-width: 4; stroke-linecap: round; }
+.sticker svg .eye { fill: var(--tape); }
+.sticker b { display: block; font: 16px/1.15 var(--hand); }
+.sticker small { display: block; font-size: 12.5px; line-height: 1.3; color: var(--tape-dim); }
+.sticker.missing svg { background: none; box-shadow: inset 0 0 0 2px rgb(242 236 220 / 0.3); opacity: 0.5; }
+.sticker.missing svg > * { fill: rgb(242 236 220 / 0.35); }
+.sticker.missing svg :is(.cut, .line) { fill: none; stroke: #26232b; }
+.sticker.missing svg .line { stroke: rgb(242 236 220 / 0.35); }
+.sticker.missing svg .eye { fill: #26232b; }
+
+/* ---------- The last page ---------- */
+#endingSheet article { width: min(600px, 100%); background: linear-gradient(100deg, #d9cdb0, #f3ecdb 9%); color: var(--ink); padding: clamp(22px, 4vw, 42px) clamp(22px, 5vw, 52px); font-family: Georgia, "Times New Roman", serif; box-shadow: 0 18px 50px rgb(0 0 0 / 0.6); }
+#endingSheet small { font: 600 14px/1 var(--body); }
+#endingSheet h2 { font: italic 700 clamp(28px, 4.4vw, 42px)/1.05 Georgia, serif; margin: 8px 0 18px; }
+#endText p { font-size: 17px; line-height: 1.55; margin: 0 0 12px; text-wrap: pretty; }
+#endCredits { border-top: 1px solid var(--ink); padding-top: 12px; font-style: italic; }
+#endNews { font: 600 15px/1.45 var(--body); }
+
+@media (max-width: 820px) {
+  .over { background: linear-gradient(90deg, rgb(9 7 12 / 0.92), rgb(9 7 12 / 0.66) 55%, rgb(9 7 12 / 0.2)); }
+  #reviewSheet article { grid-template-columns: minmax(0, 1fr); }
+  #padState { text-align: left; }
+}
+
+@media (max-width: 820px) and (orientation: portrait) {
+  .over { background: linear-gradient(rgb(9 7 12 / 0.9), rgb(9 7 12 / 0.7)); }
+}
+@media (max-width: 620px) {
+  #stickers { grid-template-columns: minmax(0, 1fr); }
+  #caseSheet > div { padding: 20px 18px; }
+}
+
+/* A phone on its side: two columns, and the buttons always in sight. */
+@media (max-height: 560px) {
+  #reviewSheet .go button { min-height: 42px; padding-inline: 14px; }
+  .over { padding-top: max(10px, env(safe-area-inset-top)); gap: 8px; }
+  .rack { width: min(440px, 100%); gap: 9px; }
+  #titleSheet h1 { flex-direction: row; font-size: 34px; margin-bottom: 0; }
+  #titleSheet h1 span + span { margin: 0.16em 0 0 -0.1em; }
+  #titleSheet .lede { font-size: 13px; line-height: 1.32; }
+  .venueBtn { min-height: 48px; padding-block: 4px; gap: 2px; }
+  .venueBtn b { font-size: 13.5px; }
+  #tourPick { margin-bottom: 4px; }
+  #tourPick button { min-height: 26px; font-size: 13px; }
+  #venueNote { font-size: 12.5px; line-height: 1.3; margin-top: 5px; }
+  .over .go button { min-height: 42px; font-size: 14px; }
+  .over .go .main { font-size: 18px; }
+  #extras button, #otherBtn { min-height: 34px; font-size: 12.5px; padding: 5px 10px; }
+  .how { padding-block: 5px; font-size: 12px; }
+  #pauseSheet > div, #settingsSheet > div { padding: 14px 18px; gap: 8px; width: min(520px, 100%); }
+  #pauseSheet h2, #settingsSheet h2, #caseSheet h2 { font-size: 28px; }
+  #settingsSheet p { font-size: 13px; }
+  #settingsSheet .main { min-height: 42px; }
+  .knobs { grid-template-columns: 1fr 1fr; column-gap: 16px; }
+  .knobs button:nth-child(2) { border-top: 1px solid #c4b99f; }
+
+  #posterSheet { padding-bottom: 10px; background: linear-gradient(90deg, rgb(9 7 12 / 0.93), rgb(9 7 12 / 0.8) 70%, rgb(9 7 12 / 0.4)); }
+  #posterSheet .rack { width: min(800px, 100%); grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 10px 20px; align-items: start; }
+  #tonight { grid-row: span 2; padding: 12px 14px; margin-top: 6px; }
+  #tonight > small { font-size: 12.5px; }
+  #tonightName { font-size: 30px; }
+  #tonightName.hand { font-size: 25px; }
+  #tonightSong { font-size: 13px; margin-bottom: 7px; }
+  #tonightWho { grid-template-columns: minmax(0, 1fr); gap: 0; padding-top: 6px; }
+  #tonightWho i { font-size: 12.5px; }
+  #tonightWho small { font-size: 12px; }
+  #briefing { gap: 6px; }
+  #briefing dt, #pocket h3 { font-size: 15px; }
+  #briefing dd { font-size: 13px; line-height: 1.32; margin-top: 1px; }
+  #pocket h3 { margin-bottom: 4px; }
+  #pocketRow button { font-size: 12.5px; min-height: 34px; padding: 6px 4px; }
+  #pocketNote { font-size: 12.5px; margin-top: 4px; }
+  #caseSheet > div { padding: 14px 18px; border-width: 6px; }
+  #caseRank { margin: 2px 0 8px; font-size: 16px; }
+  #caseTally { margin: 10px 0; font-size: 13px; }
+  .sticker svg { width: 44px; height: 42px; padding: 5px; }
+}
+@media (max-height: 560px) and (max-width: 520px) {
+  #posterSheet .rack { grid-template-columns: minmax(0, 1fr); }
+}

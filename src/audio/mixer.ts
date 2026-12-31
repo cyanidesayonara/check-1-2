@@ -4,39 +4,25 @@
 import type { FaultSound } from '../sim/ears.ts';
 import { GEAR, PLAYERS, type OtherInstrument, type PlayerKind } from '../sim/roster.ts';
 import { VENUES, type SfxName, type VenueId } from '../sim/show.ts';
-import { ACTIVITY_HZ, type SongSpec } from '../sim/song.ts';
+import { ACTIVITY_HZ } from '../sim/song.ts';
+import { CLEAR_HZ, panOf, TrackChain } from './chain.ts';
+import type { RecordedCue } from './files.ts';
 import { SongLibrary } from './library.ts';
-import { buildVenueImpulse, decodeStemmaSelection, type RecordedCue } from './tracks.ts';
+import { buildVenueImpulse, decodeStemmaSelection } from './tracks.ts';
 
-/** Low-pass cutoff in Hz when a track has gone dull ("blanket on the amp"). */
-const DULL_HZ: Partial<Record<PlayerKind, number>> = { drums: 240, guitar: 380, other: 380 };
-/** High-pass/low-pass cutoffs and gain drop when the vocal mic droops away from the singer. */
-const DROOP_HP_HZ = 760;
-const DROOP_LP_HZ = 2400;
-const DROOP_GAIN = 0.36;
-const CLEAR_HP_HZ = 20;
-/** Open low-pass cutoff in Hz when a track is healthy. */
-const CLEAR_HZ = 20000;
 /** Master output gain when unmuted. */
 const MASTER_GAIN = 0.82;
 /** Distance in meters within which walking up to an amp boosts its stem. */
 const NEAR_RADIUS_M = 3.0;
 
-interface TrackChain {
-  baseVolume: number;
-  cutGain: GainNode;
-  highpass: BiquadFilterNode;
-  filter: BiquadFilterNode;
-  crackleGain: GainNode;
-  nearGain: GainNode;
-  analyser: AnalyserNode;
-  fault: FaultSound | null;
-  nextCrackleT: number;
-  peak: number;
-}
+/** The Ballroom answers late: seconds, how much of it answers again, and how dark it is. */
+const ECHO_S = 0.21;
+const ECHO_AGAIN = 0.34;
+const ECHO_HZ = 1900;
+/** Rain on a canopy. Loud enough to notice and never loud enough to hide a player behind. */
+const RAIN_GAIN = 0.05;
 
 export class ClubMixer {
-  ready = false;
   playing = false;
   muted = false;
   custom = false;
@@ -50,6 +36,8 @@ export class ClubMixer {
   private muffleFilter: BiquadFilterNode | null = null;
   private convolver: ConvolverNode | null = null;
   private wetGain: GainNode | null = null;
+  private echoGain: GainNode | null = null;
+  private rain: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
   private customBuffers: Partial<Record<PlayerKind, AudioBuffer>> = {};
   private sources: AudioBufferSourceNode[] = [];
   private chains: Partial<Record<PlayerKind, TrackChain>> = {};
@@ -57,14 +45,14 @@ export class ClubMixer {
   private t0 = 0;
   private held = false;
 
-  async preload(other: OtherInstrument): Promise<SongSpec> {
-    await this.library.preload(other, (share) => this.onProgress?.(share));
-    this.ready = true;
-    return this.library.songSpec();
+  /** Everything a show in the venue on the poster needs is in memory. */
+  get ready(): boolean {
+    return this.library.venue === this.venueId || (this.custom && this.library.oneTwo !== null);
   }
 
-  shippedSongSpec(): SongSpec {
-    return this.library.songSpec();
+  /** Fetches the song of the venue. False when the player went on to another one meanwhile. */
+  loadSong(other: OtherInstrument): Promise<boolean> {
+    return this.library.loadSong(this.venueId, other, (share) => this.onProgress?.(share));
   }
 
   setVenue(id: VenueId): void {
@@ -73,6 +61,7 @@ export class ClubMixer {
     const v = VENUES[id];
     this.convolver.buffer = buildVenueImpulse(this.ctx, v.reverbS, v.reverbDecay);
     this.wetGain.gain.setTargetAtTime(v.reverbWet, this.ctx.currentTime, 0.08);
+    this.echoGain?.gain.setTargetAtTime(v.echo, this.ctx.currentTime, 0.08);
   }
 
   unlock(): void {
@@ -111,6 +100,17 @@ export class ClubMixer {
     bus.connect(conv);
     conv.connect(wet);
     wet.connect(out);
+    const late = c.createDelay(0.5);
+    late.delayTime.value = ECHO_S;
+    const dark = c.createBiquadFilter();
+    dark.type = 'lowpass';
+    dark.frequency.value = ECHO_HZ;
+    const again = c.createGain();
+    again.gain.value = ECHO_AGAIN;
+    const echo = (this.echoGain = c.createGain());
+    echo.gain.value = v.echo;
+    bus.connect(late).connect(dark).connect(echo).connect(out);
+    dark.connect(again).connect(late);
   }
 
   private bufferFor(kind: PlayerKind): AudioBuffer | undefined {
@@ -133,35 +133,9 @@ export class ClubMixer {
       if (!buf || buf.duration <= 0) continue;
       const src = c.createBufferSource();
       src.buffer = buf;
-      const cutGain = c.createGain();
-      const fault = initialHealth(k);
-      cutGain.gain.value = fault === 'cut' ? 0 : fault === 'droop' ? baseVolume * DROOP_GAIN : baseVolume;
-      const highpass = c.createBiquadFilter();
-      highpass.type = 'highpass';
-      highpass.frequency.value = fault === 'droop' ? DROOP_HP_HZ : CLEAR_HP_HZ;
-      const filter = c.createBiquadFilter();
-      filter.type = 'lowpass';
-      filter.frequency.value = fault === 'dull' ? (DULL_HZ[k] ?? 400) : fault === 'droop' ? DROOP_LP_HZ : CLEAR_HZ;
-      const crackleGain = c.createGain();
-      crackleGain.gain.value = 1;
-      const nearGain = c.createGain();
-      nearGain.gain.value = 1;
-      const panner = c.createStereoPanner();
-      panner.pan.value = k === 'vocals' ? 0 : Math.max(-0.7, Math.min(0.7, GEAR[k].home[0] / 6.5));
-      const analyser = c.createAnalyser();
-      analyser.fftSize = 1024;
-
-      src.connect(cutGain);
-      cutGain.connect(highpass);
-      highpass.connect(filter);
-      filter.connect(crackleGain);
-      crackleGain.connect(analyser);
-      crackleGain.connect(nearGain);
-      nearGain.connect(panner);
-      panner.connect(bus);
       src.start(this.t0 + at, at);
       this.sources.push(src);
-      this.chains[k] = { baseVolume, cutGain, highpass, filter, crackleGain, nearGain, analyser, fault, nextCrackleT: c.currentTime, peak: 0.05 };
+      this.chains[k] = new TrackChain(c, k, src, bus, baseVolume, initialHealth(k));
     }
     this.playing = true;
   }
@@ -171,7 +145,9 @@ export class ClubMixer {
       try { s.stop(); } catch { /* stopped */ }
     }
     this.sources = [];
+    for (const ch of Object.values(this.chains)) ch?.stop();
     this.playing = false;
+    this.setRain(0);
     // The next line check is heard from the stage, wherever the last show left the roadie.
     if (this.ctx) this.muffleFilter?.frequency.setTargetAtTime(CLEAR_HZ, this.ctx.currentTime, 0.05);
   }
@@ -185,7 +161,7 @@ export class ClubMixer {
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
     for (const ch of Object.values(this.chains)) {
-      if (ch) ch.cutGain.gain.setTargetAtTime(0, now, seconds / 3);
+      ch?.fade(now, seconds / 3);
     }
   }
 
@@ -194,41 +170,41 @@ export class ClubMixer {
     return Math.max(0, this.ctx.currentTime - this.t0);
   }
 
-  syncHealth(healthOf: (k: PlayerKind) => FaultSound | null): void {
+  syncHealth(healthOf: (k: PlayerKind) => FaultSound | null, secondsOf: (k: PlayerKind) => number = () => 0): void {
+    if (!this.ctx || !this.playing) return;
+    for (const k of PLAYERS) this.chains[k]?.sync(healthOf(k), secondsOf(k));
+  }
+
+  /** 0 is dry and 1 is why everybody at a festival owns the same boots. */
+  setRain(share: number): void {
     const c = this.ctx;
-    if (!c || !this.playing) return;
-    const now = c.currentTime;
-    for (const k of PLAYERS) {
-      const ch = this.chains[k];
-      if (!ch) continue;
-      const how = healthOf(k);
-      const targetVol = how === 'cut' ? 0 : how === 'droop' ? ch.baseVolume * DROOP_GAIN : ch.baseVolume;
-      if (ch.fault !== how) {
-        ch.fault = how;
-        ch.cutGain.gain.setTargetAtTime(targetVol, now, how === 'cut' ? 0.008 : 0.025);
-        ch.highpass.frequency.setTargetAtTime(how === 'droop' ? DROOP_HP_HZ : CLEAR_HP_HZ, now, 0.03);
-        ch.filter.frequency.setTargetAtTime(
-          how === 'dull' ? (DULL_HZ[k] ?? 400) : how === 'droop' ? DROOP_LP_HZ : CLEAR_HZ,
-          now,
-          0.03,
-        );
-        ch.crackleGain.gain.cancelScheduledValues(now);
-        ch.crackleGain.gain.setTargetAtTime(1, now, 0.01);
-        ch.nextCrackleT = now;
-      }
-      if (how === 'crackle') {
-        let step = 0;
-        while (ch.nextCrackleT < now + 0.22) {
-          const seed = Math.abs(Math.sin((ch.nextCrackleT + step++) * 91.7));
-          const offDur = 0.03 + seed * 0.12;
-          const onDur = 0.03 + ((seed * 7.3) % 1) * 0.15;
-          ch.nextCrackleT = Math.max(ch.nextCrackleT, now);
-          ch.crackleGain.gain.setValueAtTime(0.04, ch.nextCrackleT);
-          ch.crackleGain.gain.setValueAtTime(1.15, ch.nextCrackleT + offDur);
-          ch.nextCrackleT += offDur + onDur;
-        }
-      }
+    if (!c || !this.outGain) return;
+    if (share <= 0) {
+      if (!this.rain) return;
+      this.rain.gain.gain.setTargetAtTime(0, c.currentTime, 0.2);
+      this.rain.src.stop(c.currentTime + 1);
+      this.rain = null;
+      return;
     }
+    if (!this.rain) {
+      const buf = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), data = buf.getChannelData(0);
+      let seed = 41, soft = 0;
+      for (let i = 0; i < data.length; i++) {
+        seed = (seed * 16807) % 2147483647;
+        const n = (seed / 2147483647) * 2 - 1;
+        soft += (n - soft) * 0.35;
+        // Hiss, with a heavy drop now and then.
+        data[i] = soft * 0.8 + (seed % 2100 === 0 ? n * 2.5 : 0);
+      }
+      const src = c.createBufferSource(), gain = c.createGain();
+      src.buffer = buf;
+      src.loop = true;
+      gain.gain.value = 0;
+      src.connect(gain).connect(this.outGain);
+      src.start();
+      this.rain = { src, gain };
+    }
+    this.rain.gain.gain.setTargetAtTime(RAIN_GAIN * share, c.currentTime, 0.3);
   }
 
   syncSpace(roadieX: number, roadieZ: number, onStage: boolean, inWings: boolean): void {
@@ -250,7 +226,7 @@ export class ClubMixer {
       const ch = this.chains[k];
       if (!ch) continue;
       const prox = nearBy[k] ?? 0;
-      ch.nearGain.gain.setTargetAtTime(1 + prox * 1.75 - (maxNear - prox) * 0.48, now, 0.1);
+      ch.near.gain.setTargetAtTime(1 + (prox * 1.75 - (maxNear - prox) * 0.48) * VENUES[this.venueId].nearScale, now, 0.1);
     }
   }
 
@@ -271,7 +247,7 @@ export class ClubMixer {
   inspectTrack(kind: PlayerKind): { active: boolean; fault: FaultSound | null; cutGain: number; filterHz: number } {
     const ch = this.chains[kind];
     if (!ch) return { active: false, fault: null, cutGain: 0, filterHz: 0 };
-    return { active: true, fault: ch.fault, cutGain: ch.cutGain.gain.value, filterHz: ch.filter.frequency.value };
+    return { active: true, fault: ch.fault, cutGain: ch.cut.gain.value, filterHz: ch.filter.frequency.value };
   }
 
   playSfx(name: SfxName, track?: PlayerKind, quiet = false): void {
@@ -304,7 +280,7 @@ export class ClubMixer {
       const g = c.createGain();
       const p = c.createStereoPanner();
       src.buffer = buf;
-      p.pan.value = track === 'vocals' ? 0 : Math.max(-0.7, Math.min(0.7, GEAR[track].home[0] / 6.5));
+      p.pan.value = panOf(track);
       g.gain.setValueAtTime(0, now);
       g.gain.linearRampToValueAtTime(0.85, now + 0.025);
       g.gain.setValueAtTime(0.85, now + dur - 0.14);

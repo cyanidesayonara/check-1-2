@@ -2,30 +2,28 @@
 // Imports only src/sim; no three.js, no Web Audio (tools/check.mjs).
 
 import { FIX_LABEL, FOUND_LABEL } from '../sim/ears.ts';
-import { GEAR, KINDS, PLAYERS, type GearKind, type PlayerKind } from '../sim/roster.ts';
-import { onStageTonight, STAGE_EDGE_X, trackHealth, tutorialBanner, type ShowSettings, type ShowState, type TourProgress, type VenueId } from '../sim/show.ts';
+import { GEAR, KINDS, type GearKind, type PlayerKind } from '../sim/roster.ts';
+import { STAGE_EDGE_X, trackHealth, tutorialBanner, type ShowState, type TourProgress, type VenueId } from '../sim/show.ts';
+import { syncGauges } from './gauges.ts';
+import { Menus, type MenuCallbacks } from './menus.ts';
 import { showToast, type ToastLook } from './toast.ts';
 import { renderReport } from './review.ts';
 import { renderTourBanner, renderTourStrip } from './tour.ts';
 
 export type InputDevice = 'pad' | 'keys' | 'touch';
 
-export interface HudCallbacks {
-  onStartShow: () => void;
+export interface HudCallbacks extends MenuCallbacks {
   onStartTutorial: () => void;
   onStartWatch: () => void;
   onOpenDoors: () => void;
   onSelectVenue: (id: VenueId) => void;
   onNextVenue: (id: VenueId) => void;
-  onRerollBand: () => void;
-  onCycleOther: () => void;
+  onAgain: () => void;
+  onRestart: () => void;
   onPickFiles: (files: File[]) => void;
   onUseShippedSong: () => void;
   onTogglePause: (paused: boolean) => void;
   onQuitToTitle: () => void;
-  onToggleMute: () => void;
-  onToggleRumble: () => void;
-  onToggleSetting: (key: keyof ShowSettings) => void;
 }
 
 export interface ScreenProjector {
@@ -43,6 +41,7 @@ const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElem
 const setText = (node: Element | null, text: string) => { if (node && node.textContent !== text) node.textContent = text; };
 
 export class ClubHud {
+  readonly menus: Menus;
   private readonly cb: HudCallbacks;
   private device: InputDevice = 'keys';
   private captionT = 0;
@@ -54,6 +53,7 @@ export class ClubHud {
 
   constructor(cb: HudCallbacks) {
     this.cb = cb;
+    this.menus = new Menus(cb);
     const desk = el('desk');
     desk.replaceChildren(
       ...KINDS.map((k) => {
@@ -66,13 +66,10 @@ export class ClubHud {
       }),
     );
 
-    el<HTMLButtonElement>('startBtn').onclick = () => cb.onStartShow();
     el<HTMLButtonElement>('tutorialBtn').onclick = () => cb.onStartTutorial();
     el<HTMLButtonElement>('tutorialStartBtn').onclick = () => cb.onStartShow();
     el<HTMLButtonElement>('watchBtn').onclick = () => cb.onStartWatch();
     el<HTMLButtonElement>('openDoorsBtn').onclick = () => cb.onOpenDoors();
-    el<HTMLButtonElement>('rerollBtn').onclick = () => cb.onRerollBand();
-    el<HTMLButtonElement>('otherBtn').onclick = () => cb.onCycleOther();
     el<HTMLButtonElement>('ownBtn').onclick = () => el<HTMLInputElement>('filesInput').click();
     el<HTMLButtonElement>('ownResetBtn').onclick = () => cb.onUseShippedSong();
     el<HTMLInputElement>('filesInput').onchange = (ev) => {
@@ -100,31 +97,15 @@ export class ClubHud {
       const next = (ev.currentTarget as HTMLButtonElement).dataset.nextVenue as VenueId | undefined;
       if (next) cb.onNextVenue(next);
     };
-    el<HTMLButtonElement>('againBtn').onclick = () => cb.onStartShow();
+    el<HTMLButtonElement>('againBtn').onclick = () => cb.onAgain();
+    el<HTMLButtonElement>('restartBtn').onclick = () => cb.onRestart();
     el<HTMLButtonElement>('toTitleBtn').onclick = () => cb.onQuitToTitle();
 
-    el<HTMLButtonElement>('muteBtn').onclick = () => cb.onToggleMute();
-    el<HTMLButtonElement>('rumbleBtn').onclick = () => cb.onToggleRumble();
-    for (const btn of document.querySelectorAll<HTMLButtonElement>('[data-setting]')) {
-      btn.onclick = () => {
-        const key = btn.dataset.setting as keyof ShowSettings;
-        cb.onToggleSetting(key);
-      };
-    }
   }
 
   setLoading(ready: boolean, pct: number, failed = false): void {
     el('load').hidden = true;
-    const start = el<HTMLButtonElement>('startBtn');
-    const watch = el<HTMLButtonElement>('watchBtn');
-    if (failed) {
-      setText(start, 'Audio failed to load. Reload');
-      setText(watch, 'No tracks');
-      start.onclick = () => location.reload();
-      return;
-    }
-    setText(start, ready ? 'Start the show' : `Tuning up\u2026 ${Math.round(pct * 100)}%`);
-    setText(watch, ready ? 'Just watch' : 'Loading tracks\u2026');
+    this.menus.setLoading(ready, pct, failed);
   }
 
   setDevice(device: InputDevice, padConnected: boolean, canRumble: boolean, blocked: boolean): void {
@@ -152,47 +133,12 @@ export class ClubHud {
     el('ownResetBtn').hidden = !active;
   }
 
-  syncBandCard(state: ShowState): void {
-    setText(el('tonightName'), state.cast.band.name);
-    el('tonightName').classList.toggle('hand', state.cast.band.hand);
-    setText(el('egoName'), state.cast.vocals.short);
-    const list = el('tonightWho');
-    list.replaceChildren(
-      ...PLAYERS.filter((k) => onStageTonight(state, k)).map((k) => {
-        const item = document.createElement('i');
-        const part = document.createElement('small');
-        part.textContent = k === 'other' ? '' : GEAR[k].short.toLowerCase();
-        item.append(k === 'other' ? 'OTHER' : state.cast[k].name, ' ', part);
-        return item;
-      }),
-    );
-    const otherLabel = state.otherPick === 'random' ? 'whatever is in the case' : state.otherActive;
-    setText(el('otherBtn'), `OTHER plays: ${otherLabel}`);
-    this.syncSettingButtons(state);
-  }
-
   syncTour(state: ShowState, tour: TourProgress, unlockedNext: VenueId | null = null, lockedHint: VenueId | null = null): void {
-    renderTourStrip(el('venues'), el('venueNote'), state.venue, tour, (id) => this.cb.onSelectVenue(id), lockedHint);
+    setText(el('egoName'), state.cast.vocals.short);
+    renderTourStrip(el('venues'), el('venueNote'), state.venue, tour, (id) => this.cb.onSelectVenue(id), lockedHint, state.reunion);
     renderTourBanner(el('tourBanner'), el<HTMLButtonElement>('nextVenueBtn'), state.venue, tour, unlockedNext);
-  }
-
-  syncSettingButtons(state: ShowState): void {
-    const labels: Record<keyof ShowSettings, readonly [on: string, off: string]> = {
-      desk: ['Desk: on (shows faults)', 'Desk: off (by ear)'],
-      captions: ['Captions: on', 'Captions: off'],
-      naming: ['Hints: name it', 'Hints: vague'],
-      pointing: ['Pointing singer: on', 'Pointing singer: off'],
-    };
-    for (const btn of document.querySelectorAll<HTMLButtonElement>('[data-setting]')) {
-      const key = btn.dataset.setting as keyof ShowSettings;
-      setText(btn, labels[key][state.settings[key] ? 0 : 1]);
-      btn.setAttribute('aria-pressed', String(state.settings[key]));
-    }
-  }
-
-  syncSoundButtons(muted: boolean, rumble: boolean): void {
-    setText(el('muteBtn'), `Sound: ${muted ? 'off' : 'on'}`);
-    setText(el('rumbleBtn'), `Rumble: ${rumble ? 'on' : 'off'}`);
+    this.menus.syncTour(state, tour);
+    this.menus.syncPoster(state, tour);
   }
 
   setPaused(paused: boolean): void {
@@ -235,7 +181,7 @@ export class ClubHud {
     document.body.dataset.mode = isSetup || mode === 'doors' || mode === 'show' ? 'play' : mode;
     document.body.toggleAttribute('data-watch', state.watch);
     document.body.toggleAttribute('data-setup', isSetup);
-    el('titleSheet').hidden = mode !== 'title';
+    this.menus.sync(mode);
     el('reviewSheet').hidden = mode !== 'review';
     el('setupBar').hidden = !isSetup;
     if (isSetup) {
@@ -249,11 +195,7 @@ export class ClubHud {
     }
     if (mode === 'title' || mode === 'review') return;
 
-    const egoBar = el('egoBar');
-    egoBar.style.width = `${state.ego}%`;
-    egoBar.classList.toggle('low', state.ego < 30);
-    el('seenBar').style.width = `${state.seen}%`;
-    el('seenRow').classList.toggle('hot', state.seen > 60 || (state.lookActiveT > 0 && Math.abs(state.roadie.x) < STAGE_EDGE_X));
+    syncGauges(state);
 
     const showDesk = state.settings.desk && !state.watch;
     el('desk').hidden = !showDesk;
@@ -325,6 +267,8 @@ export class ClubHud {
     if (!p) return;
     promptEl.classList.toggle('quiet', Boolean(p.quiet));
     promptEl.classList.toggle('warn', Boolean(p.warn));
+    promptEl.classList.toggle('needle', p.needle !== undefined);
+    if (p.needle !== undefined) promptEl.style.setProperty('--at', String(p.needle));
     setText(promptEl.children[0] ?? null, `${p.hold > 0 ? 'Hold ' : ''}${keys.use}`);
     promptEl.style.setProperty('--p', String(p.progress));
     const label = state.settings.desk && p.id.startsWith('fix:')
@@ -359,8 +303,8 @@ export class ClubHud {
     const keys = KEY_LABELS[this.device];
     const onStage = Math.abs(state.roadie.x) < STAGE_EDGE_X;
     let tip = '';
-    if (state.lookActiveT > 0 && onStage && !state.roadie.cased) {
-      tip = `Freeze! Hold ${keys.crouch} and stand still to become a flight case`;
+    if (state.lookActiveT > 0 && onStage && (state.cover === 'open' || state.cover === 'lit' || state.cover === 'seen')) {
+      tip = `Hide! Hold ${keys.crouch} and stand still, or get behind something`;
     } else if (state.blackout) {
       tip = 'Lights down. Move!';
     } else if (state.prompt?.id.startsWith('wiggle:')) {
@@ -369,6 +313,12 @@ export class ClubHud {
       tip = `Tap ${keys.use} twice to give the amp a solid thump`;
     } else if (state.prompt?.id.startsWith('brace:')) {
       tip = `Hold ${keys.use} to brace the stand until the clamp catches`;
+    } else if (state.prompt?.id.startsWith('tune:')) {
+      tip = `Press ${keys.use} when the needle is in the middle, twice`;
+    } else if (state.prompt?.id === 'fuse') {
+      tip = 'Nobody sees you in the dark. Not for long, though';
+    } else if (state.rain > 0.5 && state.songTime < state.song.len * 0.5) {
+      tip = 'Rain: whatever has no tape on it crackles, and there can be two';
     } else if (!state.settings.desk && state.pastFaults.length === 1 && state.badT > 0 && state.badT < 7) {
       tip = `Something broke! Walk close to amps to hear each one up close (ignore the singer) and hold ${keys.use}`;
     } else if (state.pastFaults.length < 3 && state.roadie.carryingPlug) {

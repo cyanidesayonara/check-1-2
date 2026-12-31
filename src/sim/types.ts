@@ -1,20 +1,25 @@
 // Types, tuning constants and health helpers shared across the pure show simulation.
 
-import type { FaultSound, GigReport, PastFault } from './ears.ts';
+import type { FaultSound, PastFault } from './ears.ts';
+import type { GigReport } from './review.ts';
 import { GEAR, KINDS, STRIP_CAPACITY, type Cast, type GearKind, type OtherInstrument, type PlayerKind, type Rng } from './roster.ts';
 import type { SongSpec } from './song.ts';
+import type { Pocket } from './tour.ts';
 import type { VenueId } from './venues.ts';
 
 /** Walking speed in meters per second across the stage boards. */
 export const WALK_SPEED = 5.2;
-/** Crouched sneaking speed in meters per second. */
+/** Crouched sneaking speed in meters per second, and in soft slippers. */
 export const CROUCH_SPEED = 1.75;
+export const SLIPPER_SPEED = 2.9;
 /** Seconds crouching still before the flight-case lid drops over you. */
 export const DISGUISE_STILL_S = 0.28;
 /** Half-width of the lit stage between the wing curtains, in meters. */
 export const STAGE_EDGE_X = 6.1;
+/** The drum riser: half its width and its depth. Nobody walks over it, and somebody small fits behind it. */
+export const RISER = { x: 1.78, front: -2.18, back: -4.16 } as const;
 /** Walkable bounds including both backstage wings. */
-export const BOUNDS = { minX: -10.2, maxX: 10.2, minZ: -4.2, maxZ: 2.65 } as const;
+export const BOUNDS = { minX: -10.2, maxX: 10.2, minZ: -4.52, maxZ: 2.65 } as const;
 /** Seconds to hold when inspecting a suspected amp before its specific fix starts. */
 export const CHECK_HOLD_S = 0.5;
 /** Seconds to hold when resetting a tripped bargain power strip. */
@@ -25,36 +30,54 @@ export const WIGGLE_TAPS = 3;
 export const THUMP_HITS = 2;
 /** Seconds holding up a sagging vocal mic stand center stage while the singer keeps singing. */
 export const DROOP_HOLD_S = 1.45;
+/** How far a tired stand leans, in radians. */
+export const DROOP_TILT = 0.68;
+/** Seconds of swapping a humming adapter for one that does not. */
+export const HUM_HOLD_S = 1.15;
+/** A squeal is over at once for whoever finds the knob. Finding it is the work. */
+export const SQUEAL_HOLD_S = 0.3;
+/** Tuning a seasick amp: stop the needle in the middle, this many times. The needle swings this often a second. */
+export const TUNE_HITS = 2;
+export const NEEDLE_HZ = 0.62;
+/** Half the width of the good part, as a share of the dial. */
+export const NEEDLE_GOOD = 0.17;
 /**
  * Ego lost for each healthy thing checked in a row. One mistake is cheap and trying them all is not: with a flat price
  * a player who only guessed kept two Cellar shows out of three, and with this one about one in seven (tests/skill.test.ts).
  */
-const WRONG_CHECK_EGO = [-2.5, -5, -9, -14, -20] as const;
+const WRONG_CHECK_EGO = [-2.5, -8, -17, -26, -32] as const;
 /** From this many wrong in a row the player is told that the singer minds. */
 export const GUESSING_STREAK = 2;
 
 export function wrongCheckEgo(streak: number): number {
   return WRONG_CHECK_EGO[Math.min(streak, WRONG_CHECK_EGO.length) - 1] ?? 0;
 }
-/** Ego boost when a broken track comes back to life. */
-export const REPAIR_EGO = 6;
+/** Ego back when a broken track comes back to life: found at once, or after asking around. */
+export const REPAIR_EGO = 8;
+export const REPAIR_EGO_LATE = 3;
 /** Seconds of broken audio before the sound desk offers a helpful ear hint, and later a direct whisper. */
 export const HINT_DELAY_S = 7.5;
 export const DEEP_HINT_DELAY_S = 15;
-/** Seconds before a chorus/solo/break when stage lights black out for a clean dash. */
-export const BLACKOUT_LEAD_S = 1.75;
-/** Seconds the singer glares back upstage, and warning lead before turning. */
-export const SINGER_LOOK_S = 2.1;
-export const SINGER_WARN_S = 0.9;
 /** Starting singer ego out of 100. */
 export const INITIAL_EGO = 68;
-/** Seconds into the song when the first fault is allowed to strike so the full band groove settles first. */
-export const FIRST_FAULT_S = 8.5;
+/** The first fault strikes somewhere in here: late enough to have heard the band, and never when you expect it. */
+export const FIRST_FAULT_S = [6.5, 13] as const;
+/** Laminates round the roadie's neck. Being thrown out costs one, and without any the night is over. */
+export const PASSES = 3;
+/** Ego lost each time the singer has to share the stage with somebody in black, first, second and third time. */
+export const THROWN_EGO = [-7, -11, -15] as const;
+/** Seconds of dark after the fuse is pulled, and how long the lever has to be held down. */
+export const FUSE_DARK_S = 4.5;
+export const FUSE_HOLD_S = 0.45;
+/** Seconds a singer with a sandwich does not turn around. */
+export const SANDWICH_S = 9;
+/** Where the cellar's fuse box hangs, in the left wing. */
+export const FUSE_BOX = { x: -8.5, z: -3.55 } as const;
 /** Seconds before the end of the song when new faults stop spawning. */
 export const END_GRACE_S = 10;
 
 export type ShowMode = 'title' | 'setup' | 'doors' | 'show' | 'review';
-export type SfxName = 'step' | 'case' | 'plug' | 'pop' | 'thump' | 'tap' | 'sticks' | 'splat' | 'boo' | 'cheer' | 'roadieCheck' | 'squeak' | 'onetwo' | 'clip';
+export type SfxName = 'step' | 'case' | 'plug' | 'pop' | 'thump' | 'tap' | 'sticks' | 'splat' | 'boo' | 'cheer' | 'roadieCheck' | 'squeak' | 'turn' | 'thunder' | 'onetwo' | 'clip';
 
 export type SimEvent =
   | { type: 'sfx'; name: SfxName; track?: PlayerKind; quiet?: boolean }
@@ -94,6 +117,8 @@ export interface GearState {
   micTilt: number;
   /** True when the roadie slapped gaffer tape across this cable run during pre-show setup. */
   taped: boolean;
+  /** Seconds it has been broken. A squeal gets worse. */
+  faultT: number;
   /** True after checking this healthy amp during the current fault so you do not re-check it by mistake. */
   checkedFine: boolean;
 }
@@ -135,12 +160,27 @@ export interface PromptOption {
   progress: number;
   warn?: boolean;
   quiet?: boolean;
+  /** Where the needle is on the dial, 0 to 1, while something is being tuned. */
+  needle?: number;
 }
 
 export interface LightPool {
   x: number;
   z: number;
   r: number;
+}
+
+export interface GazeState {
+  /** Angle from straight at the crowd, in radians. */
+  a: number;
+  dir: number;
+  t: number;
+  stareT: number;
+  sees: boolean;
+  /** The side a noise came from, or 0. */
+  heardSide: number;
+  /** What the gaze took the roadie for, or null when it never came by. */
+  fooled: string | null;
 }
 
 export interface TomatoArc {
@@ -181,6 +221,30 @@ export interface ShowState {
   /** What OTHER brings to the next show. Known a show ahead, so its sound has time to load. */
   otherNext: OtherInstrument;
   settings: ShowSettings;
+  /** What is in the roadie's pocket tonight, and whether the sandwich is still in it. */
+  pocket: Pocket;
+  sandwich: boolean;
+  /** The second time round: less rest, two faults at once and one pass less. */
+  reunion: boolean;
+  passes: number;
+  /** Out of passes: walked to the van before the song was over. */
+  banned: boolean;
+  fuses: number;
+  /** Seconds left of a dark the roadie made. */
+  darkT: number;
+  /** Where the follow-spot is, and how long ago it last saw something move. */
+  spot: { x: number; z: number; x2: number; z2: number; boredT: number };
+  /** The singer's eyes, while they are on the stage: where they point, which way they go and whether they found somebody. */
+  gaze: GazeState;
+  /** What the roadie is to anyone looking: 'case', 'lit', 'seen', 'open', 'dark', 'wings', 'air' or the name of what they stand behind. */
+  cover: string;
+  /** Looks that went right over the roadie tonight. */
+  fooledCount: number;
+  /** How hard it rains, 0 to 1. */
+  rain: number;
+  rainSaid: number;
+  /** Headlines and small talk already used, so a joke is not told twice in an evening. */
+  told: Set<string>;
   ego: number;
   seen: number;
   section: string;
@@ -258,6 +322,11 @@ export function gearHealth(state: ShowState, kind: GearKind): FaultSound | null 
   if (!g.placed || g.strip === null) return 'cut';
   if (state.strips[g.strip]?.tripped) return 'cut';
   return g.fault;
+}
+
+/** The dial of whatever is being tuned: 0 is flat, 1 is sharp and the middle is right. */
+export function needleAt(t: number): number {
+  return 0.5 + 0.5 * Math.sin(t * Math.PI * 2 * NEEDLE_HZ);
 }
 
 /** Who is on stage tonight. The singer always turns up, also when the song has nothing to sing: the roadie hides from somebody. */

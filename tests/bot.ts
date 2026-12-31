@@ -3,12 +3,19 @@
 import { createRng, PLAYERS, type PlayerKind } from '../src/sim/roster.ts';
 import { applyPreShowLoads } from '../src/sim/prep.ts';
 import type { SongSpec } from '../src/sim/song.ts';
-import { createShow, setSong, STAGE_EDGE_X, startGig, stepShow, trackHealth, type ShowState, type VenueId } from '../src/sim/show.ts';
+import { coverFrom, covers } from '../src/sim/stealth.ts';
+import { NEEDLE_GOOD, RISER } from '../src/sim/types.ts';
+import { createShow, setSong, STAGE_EDGE_X, startGig, stepShow, trackHealth, VENUES, type ShowState, type VenueId } from '../src/sim/show.ts';
 
 const STEPS = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
 
-export function playSeededShow(seed: number, accuracy: number, listenSeconds: number, venue: VenueId = 'cellar', overload = false, song?: SongSpec): ShowState {
+/** What the roadie does about being looked at: nothing, a flight case when the eyes are on the stage, or what a person would do. */
+export type Hiding = 'never' | 'late' | 'wise';
+export interface BotOptions { overload?: boolean; song?: SongSpec; hide?: Hiding; reunion?: boolean }
+
+export function playSeededShow(seed: number, accuracy: number, listenSeconds: number, venue: VenueId = 'cellar', { overload = false, song, hide = 'wise', reunion = false }: BotOptions = {}): ShowState {
   const s = createShow(seed, undefined, venue);
+  s.reunion = reunion;
   if (song) setSong(s, song);
   const rng = createRng(seed ^ 0x9e3779b9);
   startGig(s, 'show', { skipSetup: true });
@@ -22,6 +29,8 @@ export function playSeededShow(seed: number, accuracy: number, listenSeconds: nu
   let guess: PlayerKind | null = null;
   let tried: PlayerKind[] = [];
   let prevUse = false;
+  /** Been in the light for too long: sit still until they forget. */
+  let shy = false;
 
   const Q = 0.25;
   const W = 83;
@@ -50,7 +59,8 @@ export function playSeededShow(seed: number, accuracy: number, listenSeconds: nu
     for (const k of PLAYERS) {
       if (s.gear[k].has) block(s.band[k].x, s.band[k].z, 0.54);
     }
-    block(0, -3.0, 2.1);
+    for (const p of VENUES[venue].props) block(p.x, p.z, p.r + 0.3);
+    for (let iz = 0; iz < H; iz++) for (let ix = 0; ix < W; ix++) if (Math.abs(ix * Q - 10.25) < RISER.x + 0.1 && iz * Q - 4.2 < RISER.front + 0.1) wall[iz * W + ix] = 1;
 
     const from = cell(s.roadie.x, s.roadie.z);
     const to = cell(tx, tz);
@@ -113,7 +123,15 @@ export function playSeededShow(seed: number, accuracy: number, listenSeconds: nu
         waitT = listenSeconds;
       }
 
-      if (s.lookActiveT > 0 && onStage) {
+      const v = s.band.vocals, looking = s.lookActiveT > 0 || (hide === 'wise' && s.warnedLook);
+      const covered = looking && coverFrom(covers(s), v.x, v.z, s.roadie.x, s.roadie.z, true) !== null;
+      if (s.seen > 50) shy = true;
+      else if (s.seen < 18) shy = false;
+      if (hide === 'wise' && covered && s.prompt && s.roadie.holding) {
+        // Behind something solid there is no hurry. Finish the job.
+        useDown = true;
+        crouchDown = true;
+      } else if (onStage && hide !== 'never' && (looking || (hide === 'wise' && shy))) {
         crouchDown = true;
       } else if (s.roadie.carryingPlug) {
         const carryKind = s.roadie.carryingPlug;
@@ -131,7 +149,8 @@ export function playSeededShow(seed: number, accuracy: number, listenSeconds: nu
         else steer(s.gear[unplugged].px, s.gear[unplugged].pz);
       } else if (diagnosed) {
         if (s.prompt?.id === `wiggle:${diagnosed}` || s.prompt?.id === `thump:${diagnosed}`) useDown = frame % 6 < 2;
-        else if (s.prompt?.id === `brace:${diagnosed}`) useDown = true;
+        else if (s.prompt?.id === `tune:${diagnosed}`) useDown = !prevUse && Math.abs(s.prompt.needle! - 0.5) < NEEDLE_GOOD * 0.6;
+        else if (['brace', 'hum', 'squeal'].some((f) => s.prompt?.id === `${f}:${diagnosed}`)) useDown = true;
         else steer(s.gear[diagnosed].x, s.gear[diagnosed].z + 0.9);
       } else if (ill && (waitT -= 1 / 60) <= 0) {
         if (!guess) {

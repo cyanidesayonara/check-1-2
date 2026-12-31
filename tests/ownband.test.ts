@@ -48,7 +48,7 @@ describe('a song without the whole band', () => {
   it('can be won by ear, with the two and four tracks a splitter writes', () => {
     for (const present of [['vocals', 'other'], ['vocals', 'drums', 'bass', 'other']] as const) {
       for (const seed of [1, 2, 3, 4]) {
-        const s = playSeededShow(seed, 0.9, 2, 'cellar', false, ownSong(present));
+        const s = playSeededShow(seed, 0.9, 2, 'cellar', { song: ownSong(present) });
         expect(s.stormedOff, `${present.join()} ${seed}`).toBe(false);
         expect(s.fixesTotal, `${present.join()} ${seed}`).toBeGreaterThan(1);
       }

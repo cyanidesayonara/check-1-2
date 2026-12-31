@@ -1,19 +1,22 @@
 // Initial show creation, song swapping, band rerolling and gig launch.
 
 import { GEAR, KINDS, OTHERS, pickOne, PLAYERS, rollCast, STRIPS, type GearKind, type OtherInstrument, type PlayerKind, type Rng } from './roster.ts';
-import { createShippedSong, type SongSpec } from './song.ts';
-import { FIRST_FAULT_S, INITIAL_EGO, recomputeLoads, type GearState, type MusicianState, type ShowState, type SimEvent, type StripState } from './types.ts';
+import type { SongSpec } from './song.ts';
+import { houseSong } from './songs.ts';
+import { passesFor } from './stealth.ts';
+import { FIRST_FAULT_S, INITIAL_EGO, recomputeLoads, type GazeState, type GearState, type MusicianState, type ShowState, type SimEvent, type StripState } from './types.ts';
 import { createRng } from './roster.ts';
 import { applyPreShowLoads, beginWalkOn, SETUP_DURATION_S, TAPE_ROLL } from './prep.ts';
-import type { VenueId } from './venues.ts';
+import { VENUES, type VenueId } from './venues.ts';
 
 export function rollOtherInstrument(rng: Rng, prev?: OtherInstrument): OtherInstrument {
   const choices = prev ? OTHERS.filter((o) => o !== prev) : OTHERS;
   return pickOne(choices, rng);
 }
 
-export function createShow(seed = 12022026, song: SongSpec = createShippedSong(), venue: VenueId = 'cellar'): ShowState {
+export function createShow(seed = 12022026, ownSong?: SongSpec, venue: VenueId = 'cellar'): ShowState {
   const rng = createRng(seed);
+  const song = ownSong ?? houseSong(venue);
   const cast = rollCast(rng);
   const otherActive = rollOtherInstrument(rng);
   const strips: StripState[] = STRIPS.map(([x, z]) => ({ x, z, load: 0, tripped: false, retripT: 0 }));
@@ -22,7 +25,7 @@ export function createShow(seed = 12022026, song: SongSpec = createShippedSong()
       const spec = GEAR[k];
       const has = k === 'wind' || song.present.has(k);
       const strip = has ? (spec.home[0] < 1 || k === 'wind' ? 0 : 1) : null;
-      return [k, { kind: k, has, placed: has, x: spec.home[0], z: spec.home[1], strip, plug: 'in', px: spec.home[0], pz: spec.home[1], fault: null, diagnosed: false, fixHits: 0, micTilt: 0, taped: false, checkedFine: false } satisfies GearState];
+      return [k, { kind: k, has, placed: has, x: spec.home[0], z: spec.home[1], strip, plug: 'in', px: spec.home[0], pz: spec.home[1], fault: null, diagnosed: false, fixHits: 0, faultT: 0, micTilt: 0, taped: false, checkedFine: false } satisfies GearState];
     }),
   ) as Record<GearKind, GearState>;
   const band = Object.fromEntries(
@@ -36,10 +39,12 @@ export function createShow(seed = 12022026, song: SongSpec = createShippedSong()
     seed, rng, venue, mode: 'title', watch: false, tutorial: false, tutorialStep: 0, tutorialHoldT: 0, t: 0, songTime: 0, song, cast,
     otherPick: 'random', otherActive, otherNext: otherActive,
     settings: { desk: false, captions: true, naming: false, pointing: true },
+    pocket: 'tape', sandwich: false, reunion: false, passes: passesFor(false), banned: false, fuses: 0, darkT: 0,
+    spot: { x: 0, z: 0.4, x2: 0, z2: 0, boredT: 9 }, gaze: calmGaze(), cover: 'wings', fooledCount: 0, rain: 0, rainSaid: 0, told: new Set(),
     ego: INITIAL_EGO, seen: 0, section: 'Intro', bigSection: false, blackout: false, inPool: false,
     stormedOff: false, endingT: 0, lookT: 11, lookActiveT: 0, warnedLook: false,
     creditT: 0, bows: 0, scapegoat: null, scapegoatT: 0, pendingBlame: null, blameTimer: 0,
-    badT: 0, hinted: false, deepHinted: false, dueFaultT: FIRST_FAULT_S, pastFaults: [],
+    badT: 0, hinted: false, deepHinted: false, dueFaultT: FIRST_FAULT_S[0], pastFaults: [],
     deadSeconds: { vocals: 0, drums: 0, bass: 0, guitar: 0, piano: 0, other: 0 },
     deadStreakT: 0, powerOutSeconds: 0, wrongStreak: 0, wrongTotal: 0, foundTotal: 0, firstTryTotal: 0, fixesTotal: 0,
     thrownCount: 0, throwT: 0, trippedCount: 0, tomatoesHit: 0, splatT: 0, booCooldown: 0, lobCooldown: 0,
@@ -55,8 +60,12 @@ export function createShow(seed = 12022026, song: SongSpec = createShippedSong()
   return state;
 }
 
+const calmGaze = (): GazeState => ({ a: 0, dir: 1, t: 0, stareT: 0, sees: false, heardSide: 0, fooled: null });
+
+/** Another stop on the tour. The house song comes with the house, a player's own song comes along. */
 export function setVenue(state: ShowState, venue: VenueId): void {
   state.venue = venue;
+  if (!state.song.custom && state.song !== houseSong(venue)) setSong(state, houseSong(venue));
 }
 
 export function setSong(state: ShowState, song: SongSpec): void {
@@ -69,6 +78,7 @@ export function setSong(state: ShowState, song: SongSpec): void {
     g.fault = null;
     g.diagnosed = false;
     g.fixHits = 0;
+    g.faultT = 0;
     g.micTilt = 0;
     g.taped = false;
     g.checkedFine = false;
@@ -101,6 +111,17 @@ export function resetStage(state: ShowState): void {
   state.seen = 0;
   state.stormedOff = false;
   state.endingT = 0;
+  state.passes = passesFor(state.reunion);
+  state.banned = false;
+  state.sandwich = state.pocket === 'sandwich';
+  state.fuses = VENUES[state.venue].fuses;
+  state.darkT = 0;
+  state.spot = { x: 0, z: 0.4, x2: 0, z2: 0, boredT: 9 };
+  state.gaze = calmGaze();
+  state.cover = 'wings';
+  state.fooledCount = 0;
+  state.rain = 0;
+  state.rainSaid = 0;
   state.lookT = 11;
   state.lookActiveT = 0;
   state.warnedLook = false;
@@ -112,7 +133,7 @@ export function resetStage(state: ShowState): void {
   state.badT = 0;
   state.hinted = false;
   state.deepHinted = false;
-  state.dueFaultT = FIRST_FAULT_S;
+  state.dueFaultT = FIRST_FAULT_S[0] + state.rng() * (FIRST_FAULT_S[1] - FIRST_FAULT_S[0]);
   state.pastFaults = [];
   state.deadSeconds = { vocals: 0, drums: 0, bass: 0, guitar: 0, piano: 0, other: 0 };
   state.deadStreakT = 0;
@@ -156,6 +177,7 @@ export function resetStage(state: ShowState): void {
     g.fault = null;
     g.diagnosed = false;
     g.fixHits = 0;
+    g.faultT = 0;
     g.micTilt = 0;
     g.taped = false;
     g.checkedFine = false;
@@ -170,7 +192,7 @@ export function startGig(state: ShowState, kind: 'show' | 'watch', opts: { skipS
   state.otherActive = state.otherNext;
   if (state.otherPick === 'random') state.otherNext = rollOtherInstrument(state.rng, state.otherActive);
   resetStage(state);
-  state.tapeLeft = TAPE_ROLL[state.venue];
+  state.tapeLeft = TAPE_ROLL[state.venue] + (state.pocket === 'tape' ? 1 : 0);
   state.setupT = SETUP_DURATION_S;
   state.smallTalkT = 1.6;
   state.smallTalkIdx = 0;
@@ -210,8 +232,8 @@ export function startGig(state: ShowState, kind: 'show' | 'watch', opts: { skipS
 }
 
 export function startTutorial(state: ShowState): SimEvent[] {
+  setVenue(state, 'cellar');
   startGig(state, 'show', { skipSetup: true });
-  state.venue = 'cellar';
   state.tutorial = true;
   state.tutorialStep = 0;
   state.tutorialHoldT = 0;

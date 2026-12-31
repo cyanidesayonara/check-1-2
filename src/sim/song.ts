@@ -1,7 +1,8 @@
 // Song structure, lyric cues and quarter-second activity maps for the pure simulation.
 // Keeps "I Did It All Myself" playable in headless tests without decoding audio first.
 
-import { NAMES, PLAYERS, type PlayerKind } from './roster.ts';
+import { PLAYERS, type PlayerKind } from './roster.ts';
+import { CELLAR_LEVEL } from './scores.ts';
 
 /** Activity envelopes sample four times a second so fault checks and stage meters stay light. */
 export const ACTIVITY_HZ = 4;
@@ -139,73 +140,18 @@ function buildLyrics(sections: readonly SongSection[]): LyricLine[] {
   return out;
 }
 
-/** Builds the default activity map from the score's bar arrangement before Web Audio decodes the MP3s. */
-function buildScoreActivity(sections: readonly SongSection[], len: number): Record<PlayerKind, Float32Array> {
-  const bins = Math.ceil(len * ACTIVITY_HZ);
-  const out = Object.fromEntries(PLAYERS.map((k) => [k, new Float32Array(bins)])) as Record<PlayerKind, Float32Array>;
-  const mark = (kind: PlayerKind, from: number, to: number, val: number) => {
-    const a = Math.max(0, Math.floor(from * ACTIVITY_HZ));
-    const b = Math.min(bins, Math.ceil(to * ACTIVITY_HZ));
-    const arr = out[kind];
-    for (let i = a; i < b; i++) arr[i] = Math.max(arr[i] ?? 0, val);
-  };
-  let verseCount = 0;
-  for (const sec of sections) {
-    const bars = Math.round((sec.end - sec.t) / BAR_S);
-    if (sec.name === 'Intro') {
-      mark('drums', sec.t, sec.end, 0.78);
-      mark('bass', sec.t, sec.end, 0.82);
-      mark('guitar', sec.t, sec.end, 0.8);
-      mark('piano', sec.t + 2 * BAR_S, sec.end, 0.65);
-      mark('other', sec.t + 2 * BAR_S, sec.end, 0.85);
-    } else if (sec.name === 'Verse') {
-      verseCount++;
-      mark('drums', sec.t, sec.end, 0.82);
-      mark('bass', sec.t, sec.end, 0.84);
-      mark('guitar', sec.t, sec.end, 0.76);
-      mark('piano', sec.t, sec.end, 0.62);
-      mark('vocals', sec.t + 0.1, sec.end - 0.15, 0.9);
-      if (verseCount > 1) mark('other', sec.t, sec.end, 0.6);
-    } else if (sec.name === 'Build') {
-      mark('drums', sec.t, sec.end, 0.88);
-      mark('bass', sec.t, sec.end, 0.88);
-      mark('guitar', sec.t, sec.end, 0.82);
-      mark('piano', sec.t, sec.end, 0.75);
-      mark('vocals', sec.t, sec.end - 0.1, 0.92);
-    } else if (sec.name === 'Chorus') {
-      mark('drums', sec.t, sec.end, 0.98);
-      mark('bass', sec.t, sec.end, 0.95);
-      mark('guitar', sec.t, sec.end, 0.95);
-      mark('piano', sec.t, sec.end, 0.88);
-      mark('vocals', sec.t, sec.end - 0.1, 1.0);
-      for (let i = 1; i < bars; i += 2) {
-        mark('other', sec.t + i * BAR_S + 4 * STEP_S, sec.t + (i + 1) * BAR_S, 0.92);
-      }
-    } else if (sec.name === 'Solo') {
-      mark('drums', sec.t, sec.end, 0.92);
-      mark('bass', sec.t, sec.end, 0.9);
-      mark('guitar', sec.t, sec.end, 1.0);
-      mark('piano', sec.t, sec.end, 0.66);
-      mark('other', sec.t + 4 * BAR_S, sec.end, 0.78);
-    } else if (sec.name === 'Break') {
-      mark('drums', sec.t, sec.end, 0.72);
-      mark('bass', sec.t, sec.end, 0.55);
-      mark('piano', sec.t, sec.end, 0.58);
-      mark('vocals', sec.t, sec.end, 0.94);
-      mark('guitar', sec.end - BAR_S, sec.end, 0.78);
-    } else if (sec.name === 'End') {
-      for (const k of PLAYERS) {
-        if (k !== 'vocals') mark(k, sec.t, sec.end + 0.5, 0.95);
-      }
-    }
-  }
-  return out;
+/** A drummer between two slow hits is still playing. Quarter seconds looked ahead and back for the louder one. */
+const HOLD_STEPS = 2;
+
+/** How loud a finished track is when, from the letters music/levels.py wrote down. */
+export function unpackLevel(letters: string): Float32Array {
+  const raw = [...letters].map((c) => parseInt(c, 36) / 35);
+  return Float32Array.from(raw, (_, i) => Math.max(...raw.slice(Math.max(0, i - HOLD_STEPS), i + HOLD_STEPS + 1)));
 }
 
-export function createShippedSong(levelOverride?: Partial<Record<PlayerKind, Float32Array>>): SongSpec {
-  const baseLevels = buildScoreActivity(BUILT.sections, SHIPPED_LEN);
+export function createShippedSong(): SongSpec {
   return {
-    title: NAMES.song,
+    title: 'I Did It All Myself',
     len: SHIPPED_LEN,
     bpm: SHIPPED_BPM,
     phase: 0,
@@ -214,6 +160,6 @@ export function createShippedSong(levelOverride?: Partial<Record<PlayerKind, Flo
     sections: BUILT.sections,
     moments: BUILT.sections.filter((s) => /Chorus|Solo|Break/.test(s.name)),
     lyrics: buildLyrics(BUILT.sections),
-    level: { ...baseLevels, ...levelOverride },
+    level: Object.fromEntries(PLAYERS.map((k) => [k, unpackLevel(CELLAR_LEVEL[k])])),
   };
 }
