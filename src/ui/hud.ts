@@ -328,7 +328,9 @@ export class ClubHud {
     } else if (!state.settings.desk && state.pastFaults.length === 1 && state.badT > 0 && state.badT < 7) {
       tip = `Something broke! Walk close to amps to hear each one up close (ignore the singer) and hold ${keys.use}`;
     } else if (state.pastFaults.length < 3 && state.roadie.carryingPlug) {
-      tip = 'Run the plug to the power strip at the side of the stage';
+      const load = GEAR[state.roadie.carryingPlug].load, room = state.strips.filter((q) => q.load + load <= STRIP_CAPACITY);
+      const side = room.length === 1 ? (room[0]!.x < 0 ? 'on the left, the other is full' : 'on the right, the other is full') : 'at the side of the stage';
+      tip = `Run the plug to the power strip ${side}`;
     }
     tipEl.hidden = !tip;
     setText(tipEl, tip);

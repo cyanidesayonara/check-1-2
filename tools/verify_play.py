@@ -168,7 +168,10 @@ def check_phone(g):
             g.show()
             for what, code in (('hiding', 's.lookActiveT = 5; s.roadie.x = -3; s.roadie.z = 1.6;'),
                                ('carrying a plug', "s.lookActiveT = 0; s.gear.guitar.strip = null; s.gear.guitar.plug = 'hand'; s.roadie.carryingPlug = 'guitar';"),
-                               ('a broken amp', "s.roadie.carryingPlug = null; s.gear.guitar.strip = 0; s.gear.bass.fault = 'cut'; s.pastFaults = [{}]; s.badT = 2; s.roadie.x = s.gear.bass.x; s.roadie.z = s.gear.bass.z + 1;")):
+                               ('a broken amp', "s.roadie.carryingPlug = null; s.gear.guitar.strip = 0; s.gear.bass.fault = 'cut'; s.pastFaults = [{}]; s.badT = 2; s.roadie.x = s.gear.bass.x; s.roadie.z = s.gear.bass.z + 1;"),
+                               ('a tripped strip', "s.gear.bass.fault = null; s.strips[0].tripped = true; s.trippedCount = 1; s.roadie.x = s.strips[0].x; s.roadie.z = s.strips[0].z + 0.6;"),
+                               ('a strip that will trip again', "s.strips[0].tripped = false; s.strips[0].load = 9; s.strips[0].retripT = 9;"),
+                               ('a plug with one way to go', "s.gear.bass.strip = null; s.gear.bass.plug = 'hand'; s.roadie.carryingPlug = 'bass'; s.roadie.x = -2; s.roadie.z = 1.6;")):
                 g.js('(() => { const s = clubDebug.state; ' + code + ' })()')
                 g.frames(2)
                 g.expect(f'{where}, {what}', g.js(OVERLAPS), [])
