@@ -153,6 +153,25 @@ def check_road(g):
     g.js("clubDebug.road.enabled = false; clubDebug.returnToTitle()")
 
 
+def check_filmed(g):
+    """A close-up may cover the show, but a thumb still finds the stick and the pause button."""
+    g.page.set_viewport_size({'width': 667, 'height': 375})
+    g.title()
+    g.js("clubDebug.input.setDevice('touch'); clubDebug.launch('show'); clubDebug.skipSetup(); for (let i = 0; i < 100; i++) clubDebug.simStep(1 / 60);")
+    g.frames(2)
+    at = "((x, y) => document.elementFromPoint(x, y)?.id)"
+    g.expect('the walk-on is filmed', g.js("[clubDebug.view.filming, document.body.hasAttribute('data-film')]"), [True, True])
+    g.expect('the stick and the pause button are there', g.js(f"(() => {{ const p = document.getElementById('pauseBtn').getBoundingClientRect(); return [{at}(80, 300), {at}(p.x + p.width / 2, p.y + p.height / 2)]; }})()"), ['zone', 'pauseBtn'])
+    g.js("""() => {
+      const zone = document.elementFromPoint(80, 300), to = (type, x) => zone.dispatchEvent(new PointerEvent(type, { pointerId: 7, pointerType: 'touch', clientX: x, clientY: 300, bubbles: true }));
+      zone.setPointerCapture = () => {};
+      to('pointerdown', 80); to('pointermove', 130);
+    }""")
+    g.frames(20)
+    g.expect('walking gives the camera back', g.js("[clubDebug.view.filming, document.body.hasAttribute('data-film')]"), [False, False])
+    g.js("document.getElementById('zone').dispatchEvent(new PointerEvent('pointerup', { pointerId: 7, pointerType: 'touch' }))")
+
+
 def check_offline(g):
     """The sound never arrives. The player is told, and is not left tapping a microphone that never wakes."""
     g.page.route('**/*.mp3', lambda route: route.abort())
@@ -221,7 +240,7 @@ def main():
     try:
         with sync_playwright() as p:
             browser = p.chromium.launch(**options)
-            checks = {f.__name__[6:]: f for f in (check_keys, check_stage, check_tutorial, check_pad, check_own_song, check_loading, check_other, check_settings, check_menus, check_hiding, check_venues, check_boos, check_road, check_offline, check_phone)}
+            checks = {f.__name__[6:]: f for f in (check_keys, check_stage, check_tutorial, check_pad, check_own_song, check_loading, check_other, check_settings, check_menus, check_hiding, check_venues, check_boos, check_road, check_filmed, check_offline, check_phone)}
             for name in sys.argv[1:] or checks:
                 thumbs = {'viewport': {'width': 667, 'height': 375}, 'has_touch': True, 'is_mobile': True}
                 page = browser.new_context(**(thumbs if name == 'phone' else {'viewport': {'width': 800, 'height': 450}})).new_page()

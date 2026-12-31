@@ -292,7 +292,7 @@ export class ClubView {
     if (intro) {
       this.targetPos.set(wide ? -2.0 + drift * 0.45 : drift * 0.35, wide ? 2.15 : 2.25, wide ? 7.9 : 9.4);
       this.targetLook.set(wide ? -1.35 : 0, wide ? 1.38 : 2.1, -1.3);
-      this.camera.fov = applyIntroCamera(intro, state.t, wide, this.camPos, this.camLook, this.targetPos, this.targetLook, this.faces);
+      this.camera.fov = applyIntroCamera(intro, state.t, wide, this.camPos, this.camLook, this.targetPos, this.targetLook, this.faces, this.reducedMotion);
       this.camera.position.copy(this.camPos);
       this.camera.aspect = aspect;
       this.camera.updateProjectionMatrix();

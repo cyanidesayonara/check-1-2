@@ -124,7 +124,9 @@ kbd {
 #hud::before { top: 0; transform: translateY(-101%); }
 #hud::after { bottom: 0; transform: translateY(101%); }
 [data-film] #hud::before, [data-film] #hud::after { transform: none; }
-[data-film] #hud > :not(#caption) { visibility: hidden; }
+/* The stick has no picture of its own and must be there for whoever wants the camera back. In the van there is nothing to stop. */
+[data-film] #hud > :not(#caption, #zone, #pauseBtn) { visibility: hidden; }
+[data-road] #hud > :not(#caption) { visibility: hidden; }
 
 #left {
   position: absolute;

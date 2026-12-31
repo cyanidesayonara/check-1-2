@@ -182,6 +182,7 @@ export function applyIntroCamera(
   endPos: THREE.Vector3,
   endLook: THREE.Vector3,
   face: Faces,
+  calm = false,
 ): number {
   const drift = Math.sin(nowT * 0.75) * 0.035;
   const closePos = new THREE.Vector3(1.2 + drift, 1.58, wide ? 2.62 : 2.95);
@@ -196,6 +197,12 @@ export function applyIntroCamera(
     return wide ? 34 : 44;
   }
 
+  // Whoever asked for less motion gets the whole stage at once and no flying about.
+  if (calm) {
+    camPos.copy(endPos);
+    camLook.copy(endLook);
+    return wide ? 41 : 56;
+  }
   const n = CUTS.findLastIndex(([at]) => intro.t >= at), [at, who] = CUTS[n]!;
   const shot = who === 'guitar' ? faceShot(face(who), 1, 1) : heroShot(face(who), n ? 1 : -1, 1);
   const u = Math.min(1, (intro.t - at) * 0.9);
