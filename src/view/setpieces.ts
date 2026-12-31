@@ -12,9 +12,10 @@ export function drape(wide: number, high: number, color: number, x: number, z: n
   const geo = new THREE.PlaneGeometry(wide, high, Math.round(wide * 26), 6), p = geo.attributes.position!;
   for (let i = 0; i < p.count; i++) {
     const along = p.getX(i), down = 0.5 - p.getY(i) / high;
+    // The folds nearest the hall come first in the list. They hide the rest, which then costs nothing: the other way round a frame took a tenth longer.
     // Two waves that never quite agree, or it looks like a tin roof.
     const fold = Math.sin(along * FOLDS * Math.PI * 2 + down * 0.7) + 0.45 * Math.sin(along * FOLDS * 3.7 + 1.3 + down);
-    p.setXYZ(i, fold * FOLD_DEEP * (0.45 + 0.75 * down), p.getY(i), along * (0.94 + 0.12 * down));
+    p.setXYZ(i, fold * FOLD_DEEP * (0.45 + 0.75 * down), p.getY(i), -along * (0.94 + 0.12 * down));
   }
   geo.computeVertexNormals();
   const m = new THREE.Mesh(geo, std(color, 0.95, { side: THREE.DoubleSide }));
@@ -23,22 +24,22 @@ export function drape(wide: number, high: number, color: number, x: number, z: n
   return m;
 }
 
-/** Grooves around a column. */
-const FLUTES = 16;
+/** Grooves around a column, fewer where nobody can count them. */
+const FLUTES = FINE ? 16 : 10;
 
-/** A column on a foot, with grooves and a heavy top. */
-export function column(high: number, r: number, mat: THREE.Material, x: number, z: number): THREE.Group {
+/** A column with grooves, on a foot and under a heavy top of something better. A shaft of metal costs a frame about a twentieth, for the mirror in it. */
+export function column(high: number, r: number, stone: THREE.Material, trim: THREE.Material, x: number, z: number): THREE.Group {
   const g = new THREE.Group(), shaft = new THREE.CylinderGeometry(r * 0.86, r, high, FLUTES * 4, 1, true), p = shaft.attributes.position!;
   for (let i = 0; i < p.count; i++) {
     const a = Math.atan2(p.getZ(i), p.getX(i)), groove = 1 - 0.09 * Math.max(0, Math.cos(a * FLUTES));
     p.setXYZ(i, p.getX(i) * groove, p.getY(i), p.getZ(i) * groove);
   }
   shaft.computeVertexNormals();
-  const profile = (pts: readonly (readonly [number, number])[]) => new THREE.LatheGeometry(pts.map(([out, y]) => new THREE.Vector2(r * out, y)), 24);
+  const profile = (pts: readonly (readonly [number, number])[]) => new THREE.LatheGeometry(pts.map(([out, y]) => new THREE.Vector2(r * out, y)), FINE ? 24 : 14);
   const foot = profile([[1.5, 0], [1.5, 0.14], [1.42, 0.17], [1.3, 0.17], [1.36, 0.25], [1.18, 0.33], [1.0, 0.36]]);
   const head = profile([[0.86, 0], [1.02, 0.03], [0.92, 0.07], [0.95, 0.12], [1.25, 0.32], [1.5, 0.38], [1.5, 0.5], [0, 0.5]]);
-  const parts = [[shaft, high / 2], [foot, 0], [head, high - 0.5]] as const;
-  for (const [geo, y] of parts) {
+  const parts = [[shaft, high / 2, stone], [foot, 0, trim], [head, high - 0.5, trim]] as const;
+  for (const [geo, y, mat] of parts) {
     const m = new THREE.Mesh(geo, mat);
     m.position.y = y;
     m.castShadow = m.receiveShadow = true;
@@ -73,7 +74,11 @@ export function truss(long: number, wide: number, mat: THREE.Material, x: number
 
 /** Wallpaper with a pattern, gold frames that catch light on one edge, and wood up to the hip. Six panels to a picture. */
 export function ballroomWall(): THREE.CanvasTexture {
-  return makeTexture(1024, 768, (q, w, h) => {
+  // A square picture, stretched on the wall: odd sizes took software drawing twice as long to look up.
+  const size = FINE ? 1 : 0.5;
+  return makeTexture(1024 * size, 1024 * size, (q) => {
+    const [w, h] = [1024, 768];
+    q.scale(size, (size * 1024) / h);
     q.fillStyle = '#35192a';
     q.fillRect(0, 0, w, h);
     // The pattern: a leaf shape, every second row shifted by half.

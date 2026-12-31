@@ -97,11 +97,11 @@ function buildBallroomShell(): THREE.Group {
   g.add(backWall);
 
   const gold = std(0xd8ad4a, 0.32, { metalness: 0.65 });
-  const velvet = std(0x6e1424, 0.94);
+  const velvet = std(0x6e1424, 0.94), ivory = std(0xb9a78a, 0.7);
   for (const s of [-1, 1]) {
     g.add(box(0.35, 9.2, 8.8, std(0x341c27, 0.85), s * 11.2, 4.6, -0.9));
     // Tall gilded hall pilasters and heavy crimson velvet wing drapes.
-    g.add(column(6.85, 0.26, gold, s * 6.45, 2.1), column(7.4, 0.22, gold, s * 5.65, -4.62));
+    g.add(column(6.85, 0.26, ivory, gold, s * 6.45, 2.1), column(7.4, 0.22, ivory, gold, s * 5.65, -4.62));
     // A lamp on the wall with two arms and one bulb that works.
     g.add(cyl(0.07, 0.07, 0.03, gold, s * 4.98, 2.75, -4.9, 14).rotateX(Math.PI / 2), cyl(0.012, 0.012, 0.3, gold, s * 4.98, 2.75, -4.78, 6).rotateZ(Math.PI / 2));
     for (const arm of [-1, 1]) g.add(cyl(0.05, 0.03, 0.05, gold, s * 4.98 + arm * 0.15, 2.8, -4.78, 10), cyl(0.026, 0.03, 0.1, std(0xfff0cc, 0.5, arm < 0 ? { emissive: 0xffc870, emissiveIntensity: 1.6 } : {}), s * 4.98 + arm * 0.15, 2.87, -4.78, 8));
