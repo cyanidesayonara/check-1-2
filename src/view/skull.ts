@@ -7,6 +7,7 @@ import { eyeSpot, EYE, MOVE, ROOM, shapeHead, SKIN, skinMaterial, type HeadShape
 import { makeTexture } from './materials.ts';
 import { NOT_SKIN } from './nap-shader.ts';
 import { smooth, toGeometry, weld, type Hide } from './sculpt.ts';
+import { hairy } from './strands.ts';
 import { hairMaterial } from './surface.ts';
 
 const eyeSkins = new Map<number, THREE.MeshStandardMaterial>();
@@ -253,7 +254,7 @@ const BLANK = NOT_SKIN.map((v) => v * 65535);
 /** Skin, teeth and whatever hair was made for it, as one mesh. bald is a head with nothing but what was put on it. */
 export function buildHead(look: CharacterLook, t: Traits, hair: Hide[], bald = false): THREE.Mesh {
   if (bald) {
-    const mesh = new THREE.Mesh(toGeometry(weld(...hair)), hairMaterial());
+    const mesh = hairy(new THREE.Mesh(toGeometry(weld(...hair)), hairMaterial()));
     mesh.castShadow = true;
     return mesh;
   }
@@ -279,7 +280,7 @@ export function buildHead(look: CharacterLook, t: Traits, hair: Hide[], bald = f
   geo.morphAttributes.position = moves.map((m) => new THREE.BufferAttribute(m, 3));
   geo.morphAttributes.normal = full(h.moveNormals).map((m) => new THREE.BufferAttribute(m, 3));
   geo.morphTargetsRelative = true;
-  const mesh = new THREE.Mesh(geo, skinMaterial());
+  const mesh = hairy(new THREE.Mesh(geo, skinMaterial()));
   // It casts a shadow but takes none: a hat brim would hide the one thing everybody looks at.
   mesh.castShadow = true;
   return mesh;

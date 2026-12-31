@@ -142,6 +142,9 @@ export interface Hide {
   color: number[];
   finish: number[];
   index: number[];
+  /** Hairs, as triangles of their own: a few wide ones to see from afar and a great many fine ones for close up. */
+  far?: number[];
+  near?: number[];
 }
 
 /** Walks a grid over the box and puts one point in every cell the surface passes through. */
@@ -251,11 +254,11 @@ function dress(h: Hide, field: Field, cell: number, paint: Paint): void {
 }
 
 export function weld(...hides: Hide[]): Hide {
-  const out: Hide = { pos: [], normal: [], color: [], finish: [], index: [] };
+  const out = { pos: [], normal: [], color: [], finish: [], index: [], far: [], near: [] } as Required<Hide>;
   for (const h of hides) {
     const base = out.pos.length / 3;
     for (const key of ['pos', 'normal', 'color', 'finish'] as const) for (const v of h[key]) out[key].push(v);
-    for (const v of h.index) out.index.push(v + base);
+    for (const key of ['index', 'far', 'near'] as const) for (const v of h[key] ?? []) out[key].push(v + base);
   }
   return out;
 }
@@ -266,7 +269,13 @@ export function toGeometry(h: Hide): THREE.BufferGeometry {
   g.setAttribute('normal', new THREE.Float32BufferAttribute(h.normal, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(h.color, 3));
   g.setAttribute('finish', new THREE.Float32BufferAttribute(h.finish, 1));
-  g.setIndex(h.index);
+  const [far, near] = [h.far ?? [], h.near ?? []];
+  g.setIndex(far.length || near.length ? far.concat(h.index, near) : h.index);
+  if (near.length) {
+    // Until somebody has looked how close it is, it is far.
+    g.userData.hairs = { far: far.length, solid: h.index.length, near: near.length };
+    g.setDrawRange(0, far.length + h.index.length);
+  }
   return g;
 }
 

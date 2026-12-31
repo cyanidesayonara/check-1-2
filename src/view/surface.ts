@@ -2,6 +2,7 @@
 
 import * as THREE from 'three';
 import { type Made, sew } from './nap-shader.ts';
+import { letStare } from './stare.ts';
 
 /** A phone screen is too small to show the finest work, and its processor feels it. */
 export const FINE = (globalThis.innerWidth ?? 1280) >= 820;
@@ -31,6 +32,7 @@ export function withRim<T extends THREE.MeshStandardMaterial | THREE.MeshLambert
       outgoingLight += uRim * uRimPower * rimEdge * (0.25 + 0.75 * saturate(normal.y + 0.4));
       #include <opaque_fragment>`,
     )}`;
+    letStare(shader);
   };
   mat.customProgramCacheKey = () => 'rim';
   return mat;

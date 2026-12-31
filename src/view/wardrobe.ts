@@ -10,7 +10,7 @@ import { cyl, M } from './materials.ts';
 import { buildOtherInstruments } from './others.ts';
 import { pleats, ribbon, sheet } from './ribbon.ts';
 import { PersonRig } from './rig.ts';
-import { bristle, COMB } from './strands.ts';
+import { bristle, COMB, hairy } from './strands.ts';
 import { Clay, egg, skinOf, smooth, toGeometry, type Field, type V3 } from './sculpt.ts';
 import { FINE, hairMaterial, velvetMaterial } from './surface.ts';
 
@@ -75,7 +75,7 @@ const PARTS: Partial<Record<PartName, Dresser>> = {
       const a = ((i / 6) * 2 - 1) * 2.05;
       const g = live(new THREE.Group());
       g.position.set(Math.sin(a) * 0.125, 0.235, -Math.cos(a) * 0.11 - 0.015);
-      const lock = new THREE.Mesh(toGeometry(lockHide(o.hair, i * 1.7)), hairMaterial());
+      const lock = hairy(new THREE.Mesh(toGeometry(lockHide(o.hair, i * 1.7)), hairMaterial()));
       lock.rotation.y = Math.PI - a;
       lock.castShadow = true;
       g.add(live(lock));

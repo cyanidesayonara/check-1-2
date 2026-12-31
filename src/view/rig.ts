@@ -9,6 +9,7 @@ import { ARM, armRest, hipOf, LEG, LEG_REST, shoulderOf } from './layers.ts';
 import { buildShoe, Hand } from './hands.ts';
 import { SOFT_GLOW } from './materials.ts';
 import { clamp01, smooth, toGeometry, weld, type Field, type Hide, type V3 } from './sculpt.ts';
+import { hairy } from './strands.ts';
 import { FINE, wornMaterial } from './surface.ts';
 import { heavy, solid, STAND } from './life.ts';
 import { MOVE, type Move, type Traits, traitsOf } from './heads.ts';
@@ -203,7 +204,7 @@ export class PersonRig {
       if (!FINE) this.castPlainly(this.skull);
     }
     if (this.worn.length) {
-      const worn = live(new THREE.Mesh(toGeometry(weld(...this.worn)), wornMaterial()));
+      const worn = live(hairy(new THREE.Mesh(toGeometry(weld(...this.worn)), wornMaterial())));
       worn.castShadow = true;
       this.body.add(worn);
     }

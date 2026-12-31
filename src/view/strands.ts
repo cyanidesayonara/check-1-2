@@ -1,5 +1,6 @@
 // Hair that is made of hairs: thin tapered ribbons growing out of a sculpted lump, which stays under them as the shade between.
 
+import * as THREE from 'three';
 import { type Hide, type V3 } from './sculpt.ts';
 import { FINE } from './surface.ts';
 
@@ -23,8 +24,11 @@ export interface Grow {
   where?: (x: number, y: number, z: number, n: V3) => boolean;
 }
 
-/** A phone draws fewer and wider ones. */
-const [SHARE, WIDER] = FINE ? [1, 1] : [0.16, 2.3];
+/** Share of the hairs and how much wider each is: close up, and from where the player stands. A phone only has the second. */
+const NEAR = [1, 1] as const;
+const FAR = [0.16, 2.3] as const;
+/** From this many dots for each meter on, hairs are worth drawing one by one. */
+const CLOSE = 420;
 /** Heads are this round, so a straight hair does not leave them. */
 const ROUND = 0.17;
 /** It is dark in between the hairs. */
@@ -42,7 +46,13 @@ const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[
 
 /** The lump with hair on it. */
 export function bristle(h: Hide, g: Grow): Hide {
-  const out: Hide = { pos: h.pos.slice(), normal: h.normal.slice(), color: h.color.map((v) => v * ROOTS), finish: h.finish.slice(), index: h.index.slice() };
+  const out: Hide = { pos: h.pos.slice(), normal: h.normal.slice(), color: h.color.map((v) => v * ROOTS), finish: h.finish.slice(), index: h.index.slice(), far: [], near: [] };
+  grow(h, g, out, out.far!, ...FAR);
+  if (FINE) grow(h, g, out, out.near!, ...NEAR);
+  return out;
+}
+
+function grow(h: Hide, g: Grow, out: Hide, index: number[], share: number, wider: number): void {
   const middle = g.middle ?? MIDDLE;
   const [lift, wild, curl] = [g.lift ?? 0.12, g.wild ?? 0.25, g.curl ?? 0];
   let [owed, seed] = [0.5, 0];
@@ -51,7 +61,7 @@ export function bristle(h: Hide, g: Grow): Hide {
     const at = (list: number[], u: number, v: number): V3 => [0, 1, 2].map((k) => list[a * 3 + k]! * (1 - u - v) + list[b * 3 + k]! * u + list[c * 3 + k]! * v) as unknown as V3;
     const [p, q, r] = [at(h.pos, 0, 0), at(h.pos, 1, 0), at(h.pos, 0, 1)];
     const area = Math.hypot(...cross([q[0] - p[0], q[1] - p[1], q[2] - p[2]], [r[0] - p[0], r[1] - p[1], r[2] - p[2]])) / 2;
-    owed += area * 1e4 * g.thick * SHARE;
+    owed += area * 1e4 * g.thick * share;
     for (; owed >= 1; owed--) {
       seed++;
       let [u, v] = [luck(seed, 1), luck(seed, 2)];
@@ -67,7 +77,7 @@ export function bristle(h: Hide, g: Grow): Hide {
       way = unit([way[0] + messy(0), way[1] + messy(1), way[2] + messy(2)]);
       const side = unit(cross(way, n));
       const long = g.long * (0.65 + 0.7 * luck(seed, 7));
-      const half = (g.wide * WIDER * (0.7 + 0.6 * luck(seed, 8))) / 2;
+      const half = (g.wide * wider * (0.7 + 0.6 * luck(seed, 8))) / 2;
       const [tone, shine] = [0.72 + 0.62 * luck(seed, 9) ** 1.5, h.finish[a]!];
       const color = at(h.color, u, v);
       // Lit as if the whole head were one ball. A hair on the underside of a lock is as light as its neighbors, not black.
@@ -90,10 +100,26 @@ export function bristle(h: Hide, g: Grow): Hide {
           out.finish.push(shine);
         }
       }
-      out.index.push(base, base + 1, base + 2, base + 1, base + 3, base + 2, base + 2, base + 3, base + 4);
+      index.push(base, base + 1, base + 2, base + 1, base + 3, base + 2, base + 2, base + 3, base + 4);
     }
   }
-  return out;
+}
+
+const eye = new THREE.Vector3();
+const here = new THREE.Vector3();
+/** Draws only as much hair as can be seen from where the camera is, and none at all in the shadow, which is the shape of the lump. */
+export function hairy(mesh: THREE.Mesh): THREE.Mesh {
+  const g = mesh.geometry;
+  const { far, solid, near } = (g.userData.hairs ?? {}) as { far: number; solid: number; near: number };
+  if (!near) return mesh;
+  mesh.onBeforeRender = (renderer, _scene, camera) => {
+    const away = eye.setFromMatrixPosition(camera.matrixWorld).distanceTo(here.setFromMatrixPosition(mesh.matrixWorld));
+    const dots = (renderer.domElement.height * camera.projectionMatrix.elements[5]!) / (2 * Math.max(0.1, away));
+    if (dots > CLOSE) g.setDrawRange(far, solid + near);
+    else g.setDrawRange(0, far + solid);
+  };
+  mesh.onBeforeShadow = () => g.setDrawRange(far, solid);
+  return mesh;
 }
 
 const DOWN: V3 = [0, -1, 0];

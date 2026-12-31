@@ -2,6 +2,7 @@
 
 import type * as THREE from 'three';
 import { SHEET } from './pattern.ts';
+import { letStare } from './stare.ts';
 import { FEEL, SLOPE, type Stuff, tileOf } from './nap.ts';
 
 /** What a surface is made of. lids is where the left eye is, and how far from its middle its lids stay. A head is skin and hair, a body is skin and two kinds of cloth. */
@@ -77,6 +78,9 @@ vec3 napBump(vec3 at, vec3 n, float side) {
 #endif
 `;
 
+/** A weave fades out between these many texels to a dot. */
+const SEEN = [7, 12] as const;
+
 const LAY = `
   {
     vec3 napW = pow(abs(normalize(vRestN)), vec3(5.0));
@@ -84,13 +88,19 @@ const LAY = `
     vec3 napX = dFdx(vRest);
     vec3 napY = dFdy(vRest);
     vec4 feel = gFlesh > 0.5 ? uFeel[2] : gLegs > 0.5 ? uFeel[1] : uFeel[0];
-    if (gFlesh > 0.5) napOf(uSkin, feel, napW, napX, napY);
+    // Texels under one dot of the screen. Past a dozen there is only an even gray left, which needs no looking up.
+    float crowd = max(length(napX), length(napY)) * 256.0 / feel.x;
+    float seen = 1.0 - smoothstep(${SEEN[0].toFixed(1)}, ${SEEN[1].toFixed(1)}, crowd);
+    if (seen <= 0.0) gNap = vec2(0.5);
+    else if (gFlesh > 0.5) napOf(uSkin, feel, napW, napX, napY);
     #ifdef CLOTH
     else if (gLegs > 0.5) napOf(uLegs, feel, napW, napX, napY);
     else napOf(uTop, feel, napW, napX, napY);
     #else
     else feel = vec4(1.0, 0.0, 0.0, 0.0);
     #endif
+    gNap = mix(vec2(0.5), gNap, seen);
+    gSlope *= seen;
     gFluff = feel.w * gWoven;
     if (gFlesh < 0.5) {
       gNap = mix(vec2(0.5), gNap, gWoven);
@@ -170,6 +180,7 @@ export function sew(mat: THREE.MeshStandardMaterial, made: Made, fine: boolean, 
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor = clamp(vFinish${nap ? ' + (gNap.y - 0.5) * 0.7' : ''}, 0.12, 1.0);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${nap ? 'normal = napBump(-vViewPosition, normal, faceDirection);' : ''}`)
       .replace('#include <opaque_fragment>', FINISH)}`;
+    letStare(shader);
   };
   mat.customProgramCacheKey = () => `clay-${made.of}`;
 }
