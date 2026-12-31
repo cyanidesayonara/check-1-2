@@ -119,6 +119,13 @@ kbd {
 #hud { position: fixed; inset: 0; z-index: 2; pointer-events: none; display: none; }
 [data-mode="play"] #hud { display: block; }
 
+/* Black bars say that this is film and nobody has to steer. */
+#hud::before, #hud::after { content: ""; position: fixed; left: 0; right: 0; height: 8vh; background: #000000; z-index: 1; pointer-events: none; transition: transform 0.25s ease-out; }
+#hud::before { top: 0; transform: translateY(-101%); }
+#hud::after { bottom: 0; transform: translateY(101%); }
+[data-film] #hud::before, [data-film] #hud::after { transform: none; }
+[data-film] #hud > :not(#caption) { visibility: hidden; }
+
 #left {
   position: absolute;
   top: var(--safe-t);

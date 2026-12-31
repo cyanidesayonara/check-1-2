@@ -27,6 +27,8 @@ export interface HudCallbacks extends MenuCallbacks {
 }
 
 export interface ScreenProjector {
+  /** True while the picture is filmed and there is nothing to steer. */
+  readonly filming: boolean;
   project(x: number, y: number, z: number): { x: number; y: number };
 }
 
@@ -183,6 +185,7 @@ export class ClubHud {
     document.body.dataset.mode = isSetup || mode === 'doors' || mode === 'show' ? 'play' : mode;
     document.body.toggleAttribute('data-watch', state.watch);
     document.body.toggleAttribute('data-setup', isSetup);
+    document.body.toggleAttribute('data-film', projector.filming && !state.watch);
     this.menus.sync(mode);
     el('reviewSheet').hidden = mode !== 'review';
     el('setupBar').hidden = !isSetup;

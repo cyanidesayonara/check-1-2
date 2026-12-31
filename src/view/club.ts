@@ -6,6 +6,7 @@ import { CAMERA_Z, followX, LOOK_SHARE, LOOK_Z } from './framing.ts';
 import { THROW_LANDS_S, trackHealth, type ShowState, type VenueId } from '../sim/show.ts';
 import { animateBand, looksHealthy } from './animate.ts';
 import { Air } from './air.ts';
+import { Director, type Faces } from './director.ts';
 import { Dread } from './dread.ts';
 import { StageEffects } from './effects.ts';
 import { Gaze } from './gaze.ts';
@@ -23,6 +24,8 @@ import { mountPlayer } from './wardrobe.ts';
 const EXPOSURE = 1.12;
 /** How much of the dread is there before the singer has turned. */
 const DREAD_WARNS = 0.45;
+/** The show camera moves in a little for a chorus, and more when the singer looks. */
+const LEANS = { chorus: 0.05, look: 0.09 } as const;
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
 export class ClubView {
@@ -48,6 +51,9 @@ export class ClubView {
   private readonly endA = new THREE.Vector3();
   private readonly endB = new THREE.Vector3();
   private readonly quality = new Quality();
+  private readonly director = new Director();
+  /** How far the show camera has leaned in, as a share of its lens. */
+  private lean = 0;
   private windSpeed = 0.7;
   private snapCamera = true;
   private readonly reducedMotion = window.matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -98,6 +104,9 @@ export class ClubView {
   noteFrame(dt: number): void {
     if (this.quality.note(dt)) this.resize();
   }
+
+  /** True while the picture is a filmed one and there is nothing to steer. */
+  get filming(): boolean { return this.director.filming; }
 
   snap(): void {
     this.snapCamera = true;
@@ -173,7 +182,7 @@ export class ClubView {
     this.dread.sync(this.renderer, this.bandRigs.vocals, watched, state.t, dt, this.reducedMotion);
     this.rain.sync(state.t, state.rain);
     this.stage.fuses.sync(dt, state.darkT > 0, state.fuses);
-    this.syncCamera(state, dt, activeIntro);
+    this.syncCamera(state, beat, dt, activeIntro);
 
     this.renderer.render(this.scene, this.camera);
   }
@@ -254,7 +263,7 @@ export class ClubView {
     this.stage.crowd.sync(!empty, state.t, beat, energy, state.booLevel);
   }
 
-  private syncCamera(state: ShowState, dt: number, intro?: IntroState): void {
+  private syncCamera(state: ShowState, beat: number, dt: number, intro?: IntroState): void {
     const aspect = window.innerWidth / Math.max(1, window.innerHeight);
     const wide = aspect > 1.05;
     const drift = this.reducedMotion ? 0 : Math.sin(state.t * 0.16);
@@ -270,7 +279,16 @@ export class ClubView {
       return;
     }
 
-    if (state.watch) {
+    const faces: Faces = (k) => {
+      const { x, y, z } = this.bandRigs[k].root.position;
+      return [x, y + this.bandRigs[k].mouthHeight, z];
+    };
+    // Whoever asked for less motion keeps the one steady picture.
+    const lens = this.reducedMotion ? null : this.director.sync(state, beat, dt, faces, wide, this.targetPos, this.targetLook);
+    if (this.director.cut && !this.reducedMotion) this.snapCamera = true;
+    if (lens !== null) {
+      this.camera.fov = lens;
+    } else if (state.watch) {
       const orbit = this.reducedMotion ? 0 : state.songTime * 0.12;
       this.camera.fov = wide ? 41 : 54;
       this.targetPos.set(Math.sin(orbit) * 2.4, 2.35 + Math.sin(orbit * 0.7) * 0.25, wide ? 9.65 : 11.4);
@@ -281,7 +299,8 @@ export class ClubView {
       this.targetLook.set(wide ? -1.35 : 0, wide ? 1.38 : 2.1, -1.3);
     } else {
       // Close club-pit camera: faces read clearly on stage, foreground crowd fills the bottom edge.
-      this.camera.fov = clamp(2 * Math.atan(0.49 / Math.max(0.65, aspect)) * 57.2958, 37, 50);
+      this.lean += ((this.reducedMotion ? 0 : Math.max(state.bigSection ? LEANS.chorus : 0, this.dread.power * LEANS.look)) - this.lean) * Math.min(1, dt * 1.6);
+      this.camera.fov = clamp(2 * Math.atan(0.49 / Math.max(0.65, aspect)) * 57.2958, 37, 50) * (1 - this.lean);
       const x = followX(state.roadie.x, state.roadie.z, this.camera.fov, aspect);
       this.targetPos.set(x, 2.75, CAMERA_Z);
       this.targetLook.set(x * LOOK_SHARE, wide ? 1.12 : 1.04, LOOK_Z);
