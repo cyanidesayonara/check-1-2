@@ -172,6 +172,32 @@ def check_filmed(g):
     g.js("document.getElementById('zone').dispatchEvent(new PointerEvent('pointerup', { pointerId: 7, pointerType: 'touch' }))")
 
 
+def check_update(g):
+    """Somebody opens the page just as a new version replaces it, and the files it asks for are gone."""
+    page, asked = g.page, []
+    code = '**/assets/index-*.js'
+
+    def gone(times):
+        asked.clear()
+
+        def answer(route):
+            asked.append(1)
+            route.fulfill(status=404, body='') if len(asked) <= times else route.continue_()
+        page.unroute(code)
+        page.route(code, answer)
+
+    gone(1)
+    page.reload(wait_until='commit')
+    page.wait_for_function('Boolean(window.clubDebug)', timeout=20000)
+    g.expect('it asks again by itself', len(asked), 2)
+    gone(99)
+    page.reload(wait_until='commit')
+    page.wait_for_function("document.getElementById('load')?.textContent.includes('Reload')", timeout=20000)
+    page.wait_for_timeout(3000)
+    g.expect('it gives up after a few times and says so', len(asked), 4)
+    page.unroute(code)
+
+
 def check_offline(g):
     """The sound never arrives. The player is told, and is not left tapping a microphone that never wakes."""
     g.page.route('**/*.mp3', lambda route: route.abort())
@@ -240,7 +266,7 @@ def main():
     try:
         with sync_playwright() as p:
             browser = p.chromium.launch(**options)
-            checks = {f.__name__[6:]: f for f in (check_keys, check_stage, check_tutorial, check_pad, check_own_song, check_loading, check_other, check_settings, check_menus, check_hiding, check_venues, check_boos, check_road, check_filmed, check_offline, check_phone)}
+            checks = {f.__name__[6:]: f for f in (check_keys, check_stage, check_tutorial, check_pad, check_own_song, check_loading, check_other, check_settings, check_menus, check_hiding, check_venues, check_boos, check_road, check_filmed, check_update, check_offline, check_phone)}
             for name in sys.argv[1:] or checks:
                 thumbs = {'viewport': {'width': 667, 'height': 375}, 'has_touch': True, 'is_mobile': True}
                 page = browser.new_context(**(thumbs if name == 'phone' else {'viewport': {'width': 800, 'height': 450}})).new_page()

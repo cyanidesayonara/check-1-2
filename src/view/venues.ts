@@ -4,8 +4,9 @@
 import * as THREE from 'three';
 import type { VenueId } from '../sim/venues.ts';
 import { bake } from './bake.ts';
-import { box, cyl, glowSprite, M, makeTexture, std } from './materials.ts';
+import { box, cyl, glowSprite, M, std } from './materials.ts';
 import { buildProps, FuseBox } from './props.ts';
+import { ballroomWall, column, drape, festivalSky, truss } from './setpieces.ts';
 import { brickSurface, posterTexture } from './textures.ts';
 
 export interface VenueLook {
@@ -60,7 +61,7 @@ function buildCellarShell(): THREE.Group {
   for (const s of [-1, 1]) {
     g.add(box(0.3, 8, 8.3, std(0x362c31, 0.95), s * 10.9, 4, -0.9));
     for (const [z, depth] of [[-4, 1.2], [-1.35, 0.9]] as const) {
-      g.add(box(0.14, 6.6, depth, M.cloth, s * 6.25, 3.3, z));
+      g.add(drape(depth, 6.6, 0x2e2836, s * 6.25, z));
     }
   }
   g.add(box(21.6, 0.4, 0.4, M.black, 0, 7.1, 2.6));
@@ -87,35 +88,28 @@ function buildCellarShell(): THREE.Group {
 
 function buildBallroomShell(): THREE.Group {
   const g = new THREE.Group();
-  const panelTex = makeTexture(512, 256, (q) => {
-    q.fillStyle = '#2d1823';
-    q.fillRect(0, 0, 512, 256);
-    for (let i = 0; i < 6; i++) {
-      const x = i * 85 + 8;
-      q.strokeStyle = '#c9a14e';
-      q.lineWidth = 4;
-      q.strokeRect(x, 18, 69, 220);
-      q.fillStyle = '#3c1e2e';
-      q.fillRect(x + 6, 24, 57, 208);
-    }
-  });
+  const panelTex = ballroomWall();
   panelTex.wrapS = THREE.RepeatWrapping;
-  panelTex.wrapT = THREE.RepeatWrapping;
-  panelTex.repeat.set(3, 1);
+  panelTex.repeat.set(2.5, 1);
   const backWall = new THREE.Mesh(new THREE.PlaneGeometry(23, 9.2), new THREE.MeshStandardMaterial({ map: panelTex, roughness: 0.72 }));
   backWall.position.set(0, 4.5, -4.95);
   backWall.receiveShadow = true;
   g.add(backWall);
 
   const gold = std(0xd8ad4a, 0.32, { metalness: 0.65 });
-  const velvet = std(0x6e1424, 0.94);
+  const velvet = std(0x6e1424, 0.94), ivory = std(0xb9a78a, 0.7);
   for (const s of [-1, 1]) {
     g.add(box(0.35, 9.2, 8.8, std(0x341c27, 0.85), s * 11.2, 4.6, -0.9));
     // Tall gilded hall pilasters and heavy crimson velvet wing drapes.
-    g.add(box(0.45, 7.4, 0.45, gold, s * 6.45, 3.7, 2.1));
-    g.add(box(0.42, 7.4, 0.42, gold, s * 5.65, 3.7, -4.7));
+    g.add(column(6.85, 0.26, ivory, gold, s * 6.45, 2.1), column(7.4, 0.22, ivory, gold, s * 5.65, -4.62));
+    // A lamp on the wall with two arms and one bulb that works.
+    g.add(cyl(0.07, 0.07, 0.03, gold, s * 4.98, 2.75, -4.9, 14).rotateX(Math.PI / 2), cyl(0.012, 0.012, 0.3, gold, s * 4.98, 2.75, -4.78, 6).rotateZ(Math.PI / 2));
+    for (const arm of [-1, 1]) g.add(cyl(0.05, 0.03, 0.05, gold, s * 4.98 + arm * 0.15, 2.8, -4.78, 10), cyl(0.026, 0.03, 0.1, std(0xfff0cc, 0.5, arm < 0 ? { emissive: 0xffc870, emissiveIntensity: 1.6 } : {}), s * 4.98 + arm * 0.15, 2.87, -4.78, 8));
+    const lamp = glowSprite(0xffc870, 0.9, 0.5);
+    lamp.position.set(s * 4.98 - 0.15, 2.9, -4.7);
+    g.add(lamp);
     for (const [z, depth] of [[-4, 1.35], [-1.35, 1.05]] as const) {
-      g.add(box(0.18, 7.0, depth, velvet, s * 6.25, 3.5, z));
+      g.add(drape(depth, 7.0, 0x6e1424, s * 6.25, z));
     }
   }
   // Gilded proscenium arch valance and three glowing hall chandeliers.
@@ -134,22 +128,7 @@ function buildBallroomShell(): THREE.Group {
 
 function buildFestivalShell(): THREE.Group {
   const g = new THREE.Group();
-  const skyTex = makeTexture(512, 256, (q) => {
-    const grad = q.createLinearGradient(0, 0, 0, 256);
-    grad.addColorStop(0, '#070d1e');
-    grad.addColorStop(0.55, '#132244');
-    grad.addColorStop(0.86, '#392848');
-    grad.addColorStop(1, '#583138');
-    q.fillStyle = grad;
-    q.fillRect(0, 0, 512, 256);
-    q.fillStyle = 'rgba(255,244,218,0.68)';
-    for (let i = 0; i < 64; i++) {
-      const sx = (i * 89 + 17) % 512;
-      const sy = (i * 53 + 11) % 130;
-      q.fillRect(sx, sy, (i % 3) === 0 ? 2 : 1, (i % 3) === 0 ? 2 : 1);
-    }
-  });
-  const sky = new THREE.Mesh(new THREE.PlaneGeometry(46, 18), new THREE.MeshBasicMaterial({ map: skyTex, fog: false }));
+  const sky = new THREE.Mesh(new THREE.PlaneGeometry(46, 18), new THREE.MeshBasicMaterial({ map: festivalSky(), fog: false }));
   sky.position.set(0, 6.6, -10.5);
   g.add(sky);
 
@@ -158,17 +137,18 @@ function buildFestivalShell(): THREE.Group {
   const paMat = std(0x1a1d24, 0.7);
   for (const s of [-1, 1]) {
     // Open steel scaffolding towers and hanging line-array PA stacks.
-    g.add(box(0.32, 8.6, 0.32, steel, s * 6.45, 4.3, -2.2), box(0.32, 8.6, 0.32, steel, s * 6.45, 4.3, 1.65));
+    g.add(truss(7.1, 0.34, steel, s * 6.45, 0, -2.2), truss(7.1, 0.34, steel, s * 6.45, 0, 1.65));
     g.add(box(0.18, 6.2, 1.0, scrim, s * 6.25, 3.1, -3.9));
     for (let row = 0; row < 5; row++) {
       g.add(box(0.88, 0.34, 0.62, paMat, s * 6.05, 4.9 - row * 0.4, 1.35));
     }
     // Distant festival floodlight towers framing the night sky.
-    g.add(box(0.28, 7.6, 0.28, steel, s * 9.2, 3.8, -7.8));
+    g.add(truss(7.6, 0.4, steel, s * 9.2, 0, -7.8));
     const flood = glowSprite(s < 0 ? 0x6ce2ff : 0xffa652, 2.8, 0.72);
     flood.position.set(s * 9.2, 6.2, -7.5);
     g.add(flood);
   }
+  g.add(truss(13, 0.34, steel, -6.5, 6.9, 1.65, true));
   // Festival canopy roofline and pennant bunting across the front rig.
   g.add(box(14.4, 0.36, 4.8, std(0x19202e, 0.85), 0, 7.25, -0.3));
   const pennantColors = [0xff4b6e, 0xf5b932, 0x2ad4ff, 0x6be668];
