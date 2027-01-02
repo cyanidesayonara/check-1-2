@@ -1,0 +1,33 @@
+# Fails if a commit credits an AI tool as author, committer or co-author.
+# Commits name people only.
+name: Commit credits
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  attribution:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: No AI tool is credited in any commit
+        run: |
+          ai='^(author|committer) .*(@anthropic\.com|cursoragent@)'
+          ai="$ai"'|^co-authored-by:.*(claude|anthropic|cursor|copilot|openai|codex|gemini)'
+          ai="$ai"'|^(claude-session|generated-by|assisted-by|made-with):'
+          ai="$ai"'|generated (with|by) \[?(claude|cursor)'
+          git log --format='commit %h %s%nauthor <%ae>%ncommitter <%ce>%n%B' > "$RUNNER_TEMP/log"
+          if grep -niE "$ai" "$RUNNER_TEMP/log"; then
+            echo "::error::AI tools must not be credited in commits. Remove the lines above from the history."
+            exit 1
+          fi
+          echo "Only people are credited."
